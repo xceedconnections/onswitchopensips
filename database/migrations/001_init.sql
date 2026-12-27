@@ -1,5 +1,5 @@
 -- 001_init: identity, audit, settings
--- Portal schema 'ownswitch'. MySQL 8.4 / MariaDB 10.6+ compatible. UTC timestamps.
+-- Portal schema 'onswitchopensips'. MySQL 8.4 / MariaDB 10.6+ compatible. UTC timestamps.
 
 CREATE TABLE IF NOT EXISTS roles (
     id          TINYINT UNSIGNED NOT NULL PRIMARY KEY,

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Reports\ConcurrentCallsService;
-use Ownswitch\Services\Reports\LiveDialStatsService;
-use Ownswitch\Services\Sip\SipPresenceService;
-use Ownswitch\Services\System\HostMetricsService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Reports\ConcurrentCallsService;
+use Onswitchopensips\Services\Reports\LiveDialStatsService;
+use Onswitchopensips\Services\Sip\SipPresenceService;
+use Onswitchopensips\Services\System\HostMetricsService;
 
 /** JSON endpoints for realtime dashboard widgets (10s poll). */
 final class LiveMetricsController extends BaseController
@@ -110,7 +110,7 @@ final class LiveMetricsController extends BaseController
         $items = (new SipPresenceService())->forAccounts($rows);
         // ASR cool-down firewall DENY → do not show stale/failing latency (OPTIONS can't reach).
         try {
-            $asrMap = (new \Ownswitch\Services\Dial\AsrCooldownService($this->db()))->activeBlocksByUsername();
+            $asrMap = (new \Onswitchopensips\Services\Dial\AsrCooldownService($this->db()))->activeBlocksByUsername();
             foreach ($items as &$it) {
                 $u = strtolower(trim((string) ($it['username'] ?? '')));
                 $block = ($u !== '' && isset($asrMap[$u])) ? $asrMap[$u] : null;

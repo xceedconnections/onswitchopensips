@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Dial\CallLimitService;
-use Ownswitch\Services\Dial\LabDialogService;
-use Ownswitch\Services\Reports\LiveDialStatsService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Dial\CallLimitService;
+use Onswitchopensips\Services\Dial\LabDialogService;
+use Onswitchopensips\Services\Reports\LiveDialStatsService;
 
 /** Staff Dial Lab — dummy concurrent calls (no trunk) + CPS / CC verification. */
 final class DialLabController extends BaseController

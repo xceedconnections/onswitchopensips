@@ -11,9 +11,9 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 require $root . '/app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Services\Dial\CallLimitService;
-use Ownswitch\Services\Dial\LabDialogService;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\Dial\CallLimitService;
+use Onswitchopensips\Services\Dial\LabDialogService;
 
 $user = isset($argv[1]) ? preg_replace('/[^A-Za-z0-9_.\-]/', '', (string) $argv[1]) : '';
 $n = isset($argv[2]) ? max(1, min(200, (int) $argv[2])) : 20;

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /** Minimal .env loader (KEY=VALUE, # comments, optional quotes). */
 final class Env

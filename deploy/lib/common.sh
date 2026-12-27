@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Ownswitch installer - shared library (SOURCE this file, do not execute it).
+# Onswitchopensips installer - shared library (SOURCE this file, do not execute it).
 #
 # Provides: logging, require_root, detect_os, config loading/persistence,
 #           secret generation, template rendering, apt/systemd/mysql helpers.
@@ -10,10 +10,10 @@
 # install.sh runs every stage through `bash <file>`, so the exec bit is optional.
 # =============================================================================
 
-if [[ -n "${OWNSWITCH_COMMON_LOADED:-}" ]]; then
+if [[ -n "${ONSWITCHOPENSIPS_COMMON_LOADED:-}" ]]; then
   return 0
 fi
-OWNSWITCH_COMMON_LOADED=1
+ONSWITCHOPENSIPS_COMMON_LOADED=1
 
 set -Eeuo pipefail
 
@@ -25,14 +25,14 @@ REPO_ROOT="$(cd "${DEPLOY_DIR}/.." && pwd)"
 TEMPLATE_DIR="${DEPLOY_DIR}/templates"
 export DEPLOY_DIR REPO_ROOT TEMPLATE_DIR
 
-OWN_ETC="${OWN_ETC:-/etc/ownswitch}"
+OWN_ETC="${OWN_ETC:-/etc/onswitchopensips}"
 OWN_SECRETS="${OWN_SECRETS:-${OWN_ETC}/secrets}"
-OWN_OPT="${OWN_OPT:-/opt/ownswitch}"
-OWN_VAR="${OWN_VAR:-/var/lib/ownswitch}"
-OWN_LOG="${OWN_LOG:-/var/log/ownswitch}"
-OWN_STATE="${OWN_STATE:-/var/lib/ownswitch-install}"
-OWN_BACKUP_CFG_DIR="${OWN_BACKUP_CFG_DIR:-/var/backups/ownswitch-config}"
-INSTALL_LOG="${INSTALL_LOG:-/var/log/ownswitch-install.log}"
+OWN_OPT="${OWN_OPT:-/opt/onswitchopensips}"
+OWN_VAR="${OWN_VAR:-/var/lib/onswitchopensips}"
+OWN_LOG="${OWN_LOG:-/var/log/onswitchopensips}"
+OWN_STATE="${OWN_STATE:-/var/lib/onswitchopensips-install}"
+OWN_BACKUP_CFG_DIR="${OWN_BACKUP_CFG_DIR:-/var/backups/onswitchopensips-config}"
+INSTALL_LOG="${INSTALL_LOG:-/var/log/onswitchopensips-install.log}"
 export OWN_ETC OWN_SECRETS OWN_OPT OWN_VAR OWN_LOG OWN_STATE OWN_BACKUP_CFG_DIR INSTALL_LOG
 
 RUN_ID="${RUN_ID:-$(date -u +%Y%m%dT%H%M%SZ)}"
@@ -57,11 +57,11 @@ die()       { log_error "$*"; exit 1; }
 
 # Tee all stdout/stderr to the install log (once per process tree).
 setup_logging() {
-  [[ -n "${OWNSWITCH_LOGGING_ACTIVE:-}" ]] && return 0
+  [[ -n "${ONSWITCHOPENSIPS_LOGGING_ACTIVE:-}" ]] && return 0
   install -d -m 0755 "$(dirname "${INSTALL_LOG}")"
   touch "${INSTALL_LOG}"; chmod 0640 "${INSTALL_LOG}"
   exec > >(tee -a "${INSTALL_LOG}") 2>&1
-  export OWNSWITCH_LOGGING_ACTIVE=1
+  export ONSWITCHOPENSIPS_LOGGING_ACTIVE=1
 }
 
 trap_err() {
@@ -118,12 +118,12 @@ detect_os() {
 }
 
 # ---------------------------------------------------------------------------
-# Configuration: environment > --config file > /etc/ownswitch/install.conf > defaults
+# Configuration: environment > --config file > /etc/onswitchopensips/install.conf > defaults
 # Only KEY=VALUE lines are read (the files are never `source`d).
 # ---------------------------------------------------------------------------
 load_config() {
   local f line k v
-  for f in "${OWNSWITCH_CONFIG:-}" "${OWN_ETC}/install.conf"; do
+  for f in "${ONSWITCHOPENSIPS_CONFIG:-}" "${OWN_ETC}/install.conf"; do
     [[ -n "$f" && -r "$f" ]] || continue
     while IFS= read -r line || [[ -n "$line" ]]; do
       [[ "$line" =~ ^[[:space:]]*# ]] && continue
@@ -203,7 +203,7 @@ prompt_install_identity() {
   fi
 
   echo
-  echo "=== Ownswitch fresh install ==="
+  echo "=== Onswitchopensips fresh install ==="
   echo "Domain drives portal HTTPS, SIP realm, and webphone (WSS)."
   echo "Hostname is the OS name shown on the dashboard."
   echo "Vendor super-admin is always: xceedconnections / Openaccount@123."
@@ -211,54 +211,54 @@ prompt_install_identity() {
   echo
 
   local ans def_host
-  if [[ -z "${OWNSWITCH_DOMAIN:-}" || "${OWNSWITCH_DOMAIN}" != *.* ]]; then
+  if [[ -z "${ONSWITCHOPENSIPS_DOMAIN:-}" || "${ONSWITCHOPENSIPS_DOMAIN}" != *.* ]]; then
     while :; do
-      read_tty ans "Domain (FQDN, e.g. voip.example.com)" "${OWNSWITCH_DOMAIN:-}"
+      read_tty ans "Domain (FQDN, e.g. voip.example.com)" "${ONSWITCHOPENSIPS_DOMAIN:-}"
       if [[ "$ans" == *.* && "$ans" != *" "* ]]; then
-        OWNSWITCH_DOMAIN="$ans"
+        ONSWITCHOPENSIPS_DOMAIN="$ans"
         break
       fi
       echo "Enter a valid FQDN (must contain a dot)." >/dev/tty 2>/dev/null || echo "Enter a valid FQDN (must contain a dot)."
     done
   fi
 
-  if [[ -z "${LETSENCRYPT_EMAIL:-}" && -z "${OWNSWITCH_CONTACT_EMAIL:-}" ]]; then
+  if [[ -z "${LETSENCRYPT_EMAIL:-}" && -z "${ONSWITCHOPENSIPS_CONTACT_EMAIL:-}" ]]; then
     while :; do
-      read_tty ans "Contact / Let's Encrypt email" "${OWNSWITCH_ADMIN_EMAIL:-}"
+      read_tty ans "Contact / Let's Encrypt email" "${ONSWITCHOPENSIPS_ADMIN_EMAIL:-}"
       if [[ "$ans" == *@*.* ]]; then
-        OWNSWITCH_CONTACT_EMAIL="$ans"
+        ONSWITCHOPENSIPS_CONTACT_EMAIL="$ans"
         LETSENCRYPT_EMAIL="$ans"
         break
       fi
       echo "Enter a valid email address." >/dev/tty 2>/dev/null || echo "Enter a valid email address."
     done
   else
-    : "${OWNSWITCH_CONTACT_EMAIL:=${LETSENCRYPT_EMAIL:-${OWNSWITCH_ADMIN_EMAIL:-}}}"
-    : "${LETSENCRYPT_EMAIL:=${OWNSWITCH_CONTACT_EMAIL}}"
+    : "${ONSWITCHOPENSIPS_CONTACT_EMAIL:=${LETSENCRYPT_EMAIL:-${ONSWITCHOPENSIPS_ADMIN_EMAIL:-}}}"
+    : "${LETSENCRYPT_EMAIL:=${ONSWITCHOPENSIPS_CONTACT_EMAIL}}"
   fi
 
-  def_host="${OWNSWITCH_HOSTNAME:-}"
+  def_host="${ONSWITCHOPENSIPS_HOSTNAME:-}"
   if [[ -z "$def_host" ]]; then
-    def_host="${OWNSWITCH_DOMAIN%%.*}"
-    [[ -n "$def_host" ]] || def_host="$(hostname -s 2>/dev/null || hostname || echo ownswitch)"
+    def_host="${ONSWITCHOPENSIPS_DOMAIN%%.*}"
+    [[ -n "$def_host" ]] || def_host="$(hostname -s 2>/dev/null || hostname || echo onswitchopensips)"
   fi
   read_tty ans "Host name (dashboard)" "$def_host"
-  OWNSWITCH_HOSTNAME="$ans"
+  ONSWITCHOPENSIPS_HOSTNAME="$ans"
 
   # Optional platform admin (role=admin). Empty = skip; vendor super-admin still works.
-  if [[ -z "${OWNSWITCH_CREATE_ADMIN:-}" ]]; then
+  if [[ -z "${ONSWITCHOPENSIPS_CREATE_ADMIN:-}" ]]; then
     read_tty ans "Create a platform admin account now? (y/N)" "N"
     if [[ "${ans,,}" =~ ^y ]]; then
-      OWNSWITCH_CREATE_ADMIN=1
+      ONSWITCHOPENSIPS_CREATE_ADMIN=1
       while :; do
-        read_tty ans "Admin email" "${OWNSWITCH_ADMIN_EMAIL:-}"
+        read_tty ans "Admin email" "${ONSWITCHOPENSIPS_ADMIN_EMAIL:-}"
         if [[ "$ans" == *@*.* ]]; then
-          OWNSWITCH_ADMIN_EMAIL="$ans"
+          ONSWITCHOPENSIPS_ADMIN_EMAIL="$ans"
           break
         fi
         echo "Enter a valid admin email." >/dev/tty 2>/dev/null || echo "Enter a valid admin email."
       done
-      if [[ -z "${OWN_SWITCH_ADMIN_PASS:-${OWNSWITCH_ADMIN_PASS:-}}" ]]; then
+      if [[ -z "${ONSWITCHOPENSIPS_ADMIN_PASS:-${ONSWITCHOPENSIPS_ADMIN_PASS:-}}" ]]; then
         local p1 p2
         while :; do
           read_tty_secret p1 "Admin password (min 12 chars)"
@@ -271,27 +271,27 @@ prompt_install_identity() {
             echo "Password too short (min 12)." >/dev/tty 2>/dev/null || echo "Password too short (min 12)."
             continue
           fi
-          OWN_SWITCH_ADMIN_PASS="$p1"
-          OWNSWITCH_ADMIN_PASS="$p1"
+          ONSWITCHOPENSIPS_ADMIN_PASS="$p1"
+          ONSWITCHOPENSIPS_ADMIN_PASS="$p1"
           break
         done
       fi
     else
-      OWNSWITCH_CREATE_ADMIN=0
+      ONSWITCHOPENSIPS_CREATE_ADMIN=0
       # Keep contact email separate from admin login when skipping admin creation.
-      OWNSWITCH_ADMIN_EMAIL=""
+      ONSWITCHOPENSIPS_ADMIN_EMAIL=""
     fi
   fi
 
-  export OWNSWITCH_DOMAIN OWNSWITCH_HOSTNAME OWNSWITCH_CONTACT_EMAIL LETSENCRYPT_EMAIL \
-         OWNSWITCH_ADMIN_EMAIL OWN_SWITCH_ADMIN_PASS OWNSWITCH_ADMIN_PASS OWNSWITCH_CREATE_ADMIN
+  export ONSWITCHOPENSIPS_DOMAIN ONSWITCHOPENSIPS_HOSTNAME ONSWITCHOPENSIPS_CONTACT_EMAIL LETSENCRYPT_EMAIL \
+         ONSWITCHOPENSIPS_ADMIN_EMAIL ONSWITCHOPENSIPS_ADMIN_PASS ONSWITCHOPENSIPS_ADMIN_PASS ONSWITCHOPENSIPS_CREATE_ADMIN
 }
 
 apply_system_hostname() {
-  local hn="${OWNSWITCH_HOSTNAME:-}"
+  local hn="${ONSWITCHOPENSIPS_HOSTNAME:-}"
   [[ -n "$hn" ]] || return 0
   if ! [[ "$hn" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]{0,61}[A-Za-z0-9])?$ ]]; then
-    log_warn "OWNSWITCH_HOSTNAME='${hn}' looks invalid; leaving system hostname unchanged"
+    log_warn "ONSWITCHOPENSIPS_HOSTNAME='${hn}' looks invalid; leaving system hostname unchanged"
     return 0
   fi
   local cur
@@ -317,11 +317,11 @@ apply_system_hostname() {
 init_config() {
   load_config
 
-  : "${OWNSWITCH_DOMAIN:=$(hostname -f 2>/dev/null || hostname)}"
-  : "${OWNSWITCH_HOSTNAME:=}"
-  : "${OWNSWITCH_CONTACT_EMAIL:=}"
-  : "${OWNSWITCH_ADMIN_EMAIL:=}"
-  : "${OWNSWITCH_CREATE_ADMIN:=}"
+  : "${ONSWITCHOPENSIPS_DOMAIN:=$(hostname -f 2>/dev/null || hostname)}"
+  : "${ONSWITCHOPENSIPS_HOSTNAME:=}"
+  : "${ONSWITCHOPENSIPS_CONTACT_EMAIL:=}"
+  : "${ONSWITCHOPENSIPS_ADMIN_EMAIL:=}"
+  : "${ONSWITCHOPENSIPS_CREATE_ADMIN:=}"
   : "${LETSENCRYPT_EMAIL:=}"
   : "${SIP_PORT:=5060}"
   # 30000 UDP ports: a relayed call can use 4 (RTP+RTCP on each leg). 3000 calls need ~12000.
@@ -331,10 +331,9 @@ init_config() {
   : "${SSH_ALLOW_CIDRS:=}"      # comma separated; empty = any source may reach SSH
   : "${ADMIN_ALLOW_CIDRS:=}"    # reserved: restrict 80/443 (empty = public)
   : "${FAIL2BAN_ENABLED:=1}"
-  : "${FREESWITCH_ENABLED:=0}"
-  : "${FREESWITCH_VERSION:=v1.10.12}"
+  : "${OPENSIPS_ENABLED:=1}"
   : "${CGRATES_VERSION:=v0.10.4}"
-  : "${CGRATES_TENANT:=ownswitch.local}"
+  : "${CGRATES_TENANT:=onswitchopensips.local}"
   : "${CGRATES_BIN_TARBALL_URL:=}"
   : "${CGRATES_BIN_TARBALL_SHA256:=}"
   : "${OPENSIPS_VERSION_SERIES:=3.6}"
@@ -387,14 +386,14 @@ init_config() {
   fi
 
   # Contact email feeds Let's Encrypt; admin email is optional platform login.
-  if [[ -z "${OWNSWITCH_CONTACT_EMAIL}" && -n "${LETSENCRYPT_EMAIL}" ]]; then
-    OWNSWITCH_CONTACT_EMAIL="${LETSENCRYPT_EMAIL}"
+  if [[ -z "${ONSWITCHOPENSIPS_CONTACT_EMAIL}" && -n "${LETSENCRYPT_EMAIL}" ]]; then
+    ONSWITCHOPENSIPS_CONTACT_EMAIL="${LETSENCRYPT_EMAIL}"
   fi
-  if [[ -z "${LETSENCRYPT_EMAIL}" && -n "${OWNSWITCH_CONTACT_EMAIL}" ]]; then
-    LETSENCRYPT_EMAIL="${OWNSWITCH_CONTACT_EMAIL}"
+  if [[ -z "${LETSENCRYPT_EMAIL}" && -n "${ONSWITCHOPENSIPS_CONTACT_EMAIL}" ]]; then
+    LETSENCRYPT_EMAIL="${ONSWITCHOPENSIPS_CONTACT_EMAIL}"
   fi
-  if [[ -z "${OWNSWITCH_HOSTNAME}" && -n "${OWNSWITCH_DOMAIN}" && "${OWNSWITCH_DOMAIN}" == *.* ]]; then
-    OWNSWITCH_HOSTNAME="${OWNSWITCH_DOMAIN%%.*}"
+  if [[ -z "${ONSWITCHOPENSIPS_HOSTNAME}" && -n "${ONSWITCHOPENSIPS_DOMAIN}" && "${ONSWITCHOPENSIPS_DOMAIN}" == *.* ]]; then
+    ONSWITCHOPENSIPS_HOSTNAME="${ONSWITCHOPENSIPS_DOMAIN%%.*}"
   fi
 
   # Fixed internal endpoints (all loopback only)
@@ -402,14 +401,14 @@ init_config() {
   CGR_GOB_ADDR="127.0.0.1:2013"
   CGR_BIJSON_ADDR="127.0.0.1:2014"
   CGR_HTTP_ADDR="127.0.0.1:2080"
-  DB_OWNSWITCH="ownswitch"; DB_OPENSIPS="opensips"; DB_CGRATES="cgrates"
-  PHP_FPM_SOCK="/run/php/ownswitch.sock"
+  DB_ONSWITCHOPENSIPS="onswitchopensips"; DB_OPENSIPS="opensips"; DB_CGRATES="cgrates"
+  PHP_FPM_SOCK="/run/php/onswitchopensips.sock"
   INTERNAL_HTTP_ADDR="127.0.0.1:8081"
   OPENSIPS_FIFO="/run/opensips/opensips_fifo"
 
-  export OWNSWITCH_DOMAIN OWNSWITCH_HOSTNAME OWNSWITCH_CONTACT_EMAIL OWNSWITCH_ADMIN_EMAIL OWNSWITCH_CREATE_ADMIN \
+  export ONSWITCHOPENSIPS_DOMAIN ONSWITCHOPENSIPS_HOSTNAME ONSWITCHOPENSIPS_CONTACT_EMAIL ONSWITCHOPENSIPS_ADMIN_EMAIL ONSWITCHOPENSIPS_CREATE_ADMIN \
          LETSENCRYPT_EMAIL SIP_PORT RTP_PORT_MIN RTP_PORT_MAX \
-         SIP_ALLOW_CIDRS SSH_ALLOW_CIDRS ADMIN_ALLOW_CIDRS FAIL2BAN_ENABLED FREESWITCH_ENABLED FREESWITCH_VERSION \
+         SIP_ALLOW_CIDRS SSH_ALLOW_CIDRS ADMIN_ALLOW_CIDRS FAIL2BAN_ENABLED OPENSIPS_ENABLED \
          CGRATES_VERSION CGRATES_TENANT CGRATES_BIN_TARBALL_URL CGRATES_BIN_TARBALL_SHA256 \
          OPENSIPS_VERSION_SERIES MYSQL_INSTALL_METHOD MYSQL_APT_CONFIG_VERSION MYSQL_APT_CONFIG_SHA256 \
          MYSQL_OPENSIPS_AUTH_PLUGIN MYSQL_BUFFER_POOL_PCT REDIS_CGR_DB REDIS_PORTAL_DB \
@@ -417,17 +416,17 @@ init_config() {
          PHP_VERSION APP_SRC APP_RELEASES_KEEP \
          SET_TIMEZONE_UTC PUBLIC_IP_DETECT HEALTH_FAIL_EXIT MIN_RAM_MB MIN_DISK_GB MIN_CPUS FORCE NON_INTERACTIVE \
          PRIVATE_IP PUBLIC_IP SSH_PORT CGR_JSONRPC_ADDR CGR_GOB_ADDR CGR_BIJSON_ADDR CGR_HTTP_ADDR \
-         DB_OWNSWITCH DB_OPENSIPS DB_CGRATES PHP_FPM_SOCK INTERNAL_HTTP_ADDR OPENSIPS_FIFO
+         DB_ONSWITCHOPENSIPS DB_OPENSIPS DB_CGRATES PHP_FPM_SOCK INTERNAL_HTTP_ADDR OPENSIPS_FIFO
 }
 
 persist_defaults() {
-  persist_if_absent OWNSWITCH_DOMAIN "${OWNSWITCH_DOMAIN}"
-  persist_if_absent OWNSWITCH_HOSTNAME "${OWNSWITCH_HOSTNAME}"
-  persist_if_absent OWNSWITCH_CONTACT_EMAIL "${OWNSWITCH_CONTACT_EMAIL}"
+  persist_if_absent ONSWITCHOPENSIPS_DOMAIN "${ONSWITCHOPENSIPS_DOMAIN}"
+  persist_if_absent ONSWITCHOPENSIPS_HOSTNAME "${ONSWITCHOPENSIPS_HOSTNAME}"
+  persist_if_absent ONSWITCHOPENSIPS_CONTACT_EMAIL "${ONSWITCHOPENSIPS_CONTACT_EMAIL}"
   persist_if_absent PUBLIC_IP "${PUBLIC_IP}"
   persist_if_absent PRIVATE_IP "${PRIVATE_IP}"
   persist_if_absent SSH_PORT "${SSH_PORT}"
-  persist_if_absent FREESWITCH_ENABLED "${FREESWITCH_ENABLED}"
+  persist_if_absent OPENSIPS_ENABLED "${OPENSIPS_ENABLED}"
   persist_if_absent CGRATES_VERSION "${CGRATES_VERSION}"
   persist_if_absent CGRATES_TENANT "${CGRATES_TENANT}"
   persist_if_absent RTP_PORT_MIN "${RTP_PORT_MIN}"
@@ -450,18 +449,18 @@ ensure_system_user() { # user home [extra useradd args...]
 }
 
 ensure_base_layout() {
-  ensure_system_user ownswitch "${OWN_OPT}"
-  install -d -m 0750 -o root -g ownswitch "${OWN_ETC}"
+  ensure_system_user onswitchopensips "${OWN_OPT}"
+  install -d -m 0750 -o root -g onswitchopensips "${OWN_ETC}"
   install -d -m 0700 -o root -g root "${OWN_SECRETS}"
   install -d -m 0755 -o root -g root "${OWN_OPT}" "${OWN_OPT}/releases"
-  install -d -m 0750 -o ownswitch -g ownswitch "${OWN_VAR}" "${OWN_VAR}/storage" "${OWN_VAR}/sessions" "${OWN_VAR}/tmp"
-  install -d -m 0750 -o ownswitch -g ownswitch "${OWN_LOG}"
+  install -d -m 0750 -o onswitchopensips -g onswitchopensips "${OWN_VAR}" "${OWN_VAR}/storage" "${OWN_VAR}/sessions" "${OWN_VAR}/tmp"
+  install -d -m 0750 -o onswitchopensips -g onswitchopensips "${OWN_LOG}"
   install -d -m 0750 -o root -g root "${OWN_STATE}" "${OWN_STATE}/runs" "${OWN_STATE}/reports"
   install -d -m 0750 -o root -g root "${OWN_BACKUP_CFG_DIR}"
 }
 
 # ---------------------------------------------------------------------------
-# Secrets: one file per secret in /etc/ownswitch/secrets (root:root 0600).
+# Secrets: one file per secret in /etc/onswitchopensips/secrets (root:root 0600).
 # Values are alphanumeric only so they are safe in SQL, JSON, URLs and env files.
 # ---------------------------------------------------------------------------
 gen_secret() { # length (default 40) -> alnum string

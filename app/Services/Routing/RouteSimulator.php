@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Routing;
+namespace Onswitchopensips\Services\Routing;
 
-use Ownswitch\Services\Billing\RateResolver;
-use Ownswitch\Services\Billing\RatingService;
-use Ownswitch\Support\Destination;
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\Services\Billing\RateResolver;
+use Onswitchopensips\Services\Billing\RatingService;
+use Onswitchopensips\Support\Destination;
+use Onswitchopensips\Support\TenantScope;
 use PDO;
 
 /**
@@ -158,7 +158,7 @@ final class RouteSimulator
             $rr['dnc_blocked'] = false;
             if ($dncGid > 0) {
                 try {
-                    $rr['dnc_blocked'] = (new \Ownswitch\Services\Dnc\DncService($this->pdo))->isBlocked($dncGid, $dst);
+                    $rr['dnc_blocked'] = (new \Onswitchopensips\Services\Dnc\DncService($this->pdo))->isBlocked($dncGid, $dst);
                     if ($rr['dnc_blocked']) {
                         $rr['dnc_note'] = 'DNC group #' . $dncGid . ' blocks this destination';
                     }

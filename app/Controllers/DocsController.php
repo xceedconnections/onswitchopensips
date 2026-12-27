@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Support\DocsCatalog;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Support\DocsCatalog;
 
 /** In-portal operator documentation (Settings → Documentation). */
 final class DocsController extends BaseController

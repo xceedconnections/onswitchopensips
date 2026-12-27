@@ -1,0 +1,2 @@
+# Onswitchopensips portal may sync IP-based SIP peer firewall allows.
+onswitchopensips ALL=(root) NOPASSWD: /usr/local/sbin/onswitchopensips-sip-peer-fw

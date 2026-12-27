@@ -4,7 +4,7 @@
 declare(strict_types=1);
 
 /**
- * Minimal Ownswitch CLI used by ownswitch-scheduler.timer.
+ * Minimal Onswitchopensips CLI used by onswitchopensips-scheduler.timer.
  *
  *   php bin/console schedule:run
  *
@@ -24,10 +24,10 @@ if ($cmd !== 'schedule:run') {
 
 require __DIR__ . '/../app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Services\Reports\CallSummaryRollupService;
-use Ownswitch\Services\Reports\StatsRollupService;
-use Ownswitch\Services\System\SystemToolsService;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\Reports\CallSummaryRollupService;
+use Onswitchopensips\Services\Reports\StatsRollupService;
+use Onswitchopensips\Services\System\SystemToolsService;
 
 $pdo = App::db();
 $stateDir = App::basePath('storage/scheduler');

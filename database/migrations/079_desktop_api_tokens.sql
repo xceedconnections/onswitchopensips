@@ -1,4 +1,4 @@
--- Tokens for Ownswitch Windows Softphone / Desktop API
+-- Tokens for Onswitchopensips Windows Softphone / Desktop API
 CREATE TABLE IF NOT EXISTS desktop_api_tokens (
     id            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     user_id       BIGINT UNSIGNED NOT NULL,

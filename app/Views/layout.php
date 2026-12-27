@@ -5,7 +5,7 @@ $roleLabels = [
     'super_admin' => 'Super Admin', 'admin' => 'Admin', 'reseller' => 'Reseller',
     'customer_owner' => 'Customer', 'customer_tech' => 'Customer Tech', 'reporter' => 'Reporter',
 ];
-$currentPath = \Ownswitch\App::request()?->path ?? '/';
+$currentPath = \Onswitchopensips\App::request()?->path ?? '/';
 // Longest menu-path match only — avoids /reports/summary-day lighting up summary-day-trunk too.
 $menuPaths = ['/'];
 foreach ($menu as $section) {
@@ -47,16 +47,16 @@ $initials = static function (string $name): string {
     return $a . $b;
 };
 $logoUrl = null;
-$footerBrand = 'ON Switch';
+$footerBrand = 'Onswitch OpenSIPS';
 try {
-    $settingsSvc = new \Ownswitch\Services\Settings\SettingsService(\Ownswitch\App::db());
+    $settingsSvc = new \Onswitchopensips\Services\Settings\SettingsService(\Onswitchopensips\App::db());
     $logoUrl = switch_logo_url();
     $sn = $settingsSvc->get('switch_name', '');
     if (is_string($sn) && trim($sn) !== '') {
         $footerBrand = trim($sn);
-        // Legacy product name → ON Switch
-        if (preg_match('/^own[\s_-]*switch$/i', $footerBrand)) {
-            $footerBrand = 'ON Switch';
+        // Legacy product name → Onswitch OpenSIPS
+        if (preg_match('/^(own[\s_-]*switch|on[\s_-]*switch|ownswitch|onswitch)$/i', $footerBrand)) {
+            $footerBrand = 'Onswitch OpenSIPS';
         }
     }
 } catch (\Throwable) {
@@ -65,7 +65,7 @@ try {
 $headerBalance = null;
 if ($user && in_array($user['role'] ?? '', ['customer_owner', 'customer_tech'], true) && !empty($user['customer_id'])) {
     try {
-        $led = new \Ownswitch\Services\Billing\LedgerService(\Ownswitch\App::db());
+        $led = new \Onswitchopensips\Services\Billing\LedgerService(\Onswitchopensips\App::db());
         $headerBalance = $led->balance((int) $user['customer_id']);
     } catch (\Throwable) {
         $headerBalance = null;
@@ -118,8 +118,8 @@ if ($user && $isCustomerClosed) {
 $permView = $permAdd = $permEdit = $permDelete = '1';
 if ($user) {
     try {
-        $permSvc = new \Ownswitch\Services\Access\FeatureVisibilityService(\Ownswitch\App::db());
-        $permReq = \Ownswitch\App::request();
+        $permSvc = new \Onswitchopensips\Services\Access\FeatureVisibilityService(\Onswitchopensips\App::db());
+        $permReq = \Onswitchopensips\App::request();
         $permPath = $permReq ? (string) $permReq->path : '/';
         $permQuery = $permReq ? $permReq->query : [];
         $permKey = $permSvc->pageKeyForPath($permPath, is_array($permQuery) ? $permQuery : []);
@@ -294,7 +294,7 @@ if ($user) {
     <?php
     $navVersion = '';
     try {
-        $navVersion = (new \Ownswitch\Services\System\VersionService())->installedShort();
+        $navVersion = (new \Onswitchopensips\Services\System\VersionService())->installedShort();
     } catch (\Throwable) {
         $navVersion = '';
     }
@@ -450,7 +450,7 @@ if ($tabPath === '/') {
     <div class="os-footer-inner">
         <span class="os-footer-brand"><?= e($footerBrand) ?></span>
         <span class="os-footer-sep" aria-hidden="true">·</span>
-        <span class="os-footer-meta">ON-Switch - Powered By <a href="https://xceedconnections.com/onswitch-hosted-switch-cloud.php" target="_blank" rel="noopener noreferrer">Xceed Connections</a></span>
+        <span class="os-footer-meta">Onswitch OpenSIPS - Powered By <a href="https://xceedconnections.com/onswitch-hosted-switch-cloud.php" target="_blank" rel="noopener noreferrer">Xceed Connections</a></span>
     </div>
 </footer>
 </div>
@@ -461,7 +461,7 @@ if ($tabPath === '/') {
             <div class="alert alert-<?= e(in_array($f['type'], ['success', 'danger', 'warning', 'info'], true) ? $f['type'] : 'info') ?> os-login-flash" role="alert"><?= e($f['message']) ?></div>
         <?php endforeach; ?>
         <?= $content ?>
-        <p class="os-auth-foot mb-0">ON-Switch - Powered By <a href="https://xceedconnections.com/onswitch-hosted-switch-cloud.php" target="_blank" rel="noopener noreferrer">Xceed Connections</a></p>
+        <p class="os-auth-foot mb-0">Onswitch OpenSIPS - Powered By <a href="https://xceedconnections.com/onswitch-hosted-switch-cloud.php" target="_blank" rel="noopener noreferrer">Xceed Connections</a></p>
     </div>
 </main>
 <?php endif; ?>
@@ -486,7 +486,7 @@ $tawkPropertyId = '';
 $tawkWidgetId = '';
 $tawkEnabled = false;
 try {
-    $tawkSettings = new \Ownswitch\Services\Settings\SettingsService(\Ownswitch\App::db());
+    $tawkSettings = new \Onswitchopensips\Services\Settings\SettingsService(\Onswitchopensips\App::db());
     $tawkEnabled = $tawkSettings->bool('tawk_enabled');
     $tawkPropertyId = trim((string) ($tawkSettings->get('tawk_property_id', '') ?? ''));
     $tawkWidgetId = trim((string) ($tawkSettings->get('tawk_widget_id', '') ?? ''));

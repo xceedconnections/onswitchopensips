@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Auth;
+namespace Onswitchopensips\Services\Auth;
 
-use Ownswitch\App;
+use Onswitchopensips\App;
 
 /**
  * Session wrapper. Pass an array to the constructor for tests (no native session).
@@ -33,7 +33,7 @@ final class SessionService
             return;
         }
         $cfg = (array) App::config('security.session', []);
-        $wantedName = (string) ($cfg['name'] ?? 'OWNSWITCHSESS');
+        $wantedName = (string) ($cfg['name'] ?? 'ONSWITCHOPENSIPSSESS');
         $secureCfg = $cfg['secure'] ?? null;
         if ($secureCfg === null) {
             $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')

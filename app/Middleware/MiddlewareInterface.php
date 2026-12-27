@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Middleware;
+namespace Onswitchopensips\Middleware;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
 
 interface MiddlewareInterface
 {

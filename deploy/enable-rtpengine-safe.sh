@@ -8,16 +8,16 @@
 #   - Does NOT restart OpenSIPS unless rtpengine_sock is missing from cfg
 #
 # Usage (as root on the switch):
-#   cd /opt/ownswitch-src && git fetch origin && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin && git reset --hard origin/main \
 #     && bash deploy/enable-rtpengine-safe.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-OWN_ETC="${OWN_ETC:-/etc/ownswitch}"
-OWN_VAR="${OWN_VAR:-/var/lib/ownswitch}"
-ENVF="${OWN_ETC}/ownswitch.env"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+OWN_ETC="${OWN_ETC:-/etc/onswitchopensips}"
+OWN_VAR="${OWN_VAR:-/var/lib/onswitchopensips}"
+ENVF="${OWN_ETC}/onswitchopensips.env"
 IC="${OWN_ETC}/install.conf"
 
 cd "$SRC"
@@ -55,7 +55,7 @@ bash "${SRC}/deploy/stages/70_rtpengine.sh"
 # 2. Host firewall: RTP media range (do not touch SIP rules)
 # ---------------------------------------------------------------------------
 if command -v ufw >/dev/null 2>&1; then
-  ufw allow "${RTP_PORT_MIN}:${RTP_PORT_MAX}/udp" comment 'ownswitch-rtpengine-media' >/dev/null 2>&1 || true
+  ufw allow "${RTP_PORT_MIN}:${RTP_PORT_MAX}/udp" comment 'onswitchopensips-rtpengine-media' >/dev/null 2>&1 || true
   ufw status | grep -E "${RTP_PORT_MIN}|rtpengine" || true
   echo "UFW: allowed ${RTP_PORT_MIN}:${RTP_PORT_MAX}/udp"
 else
@@ -67,7 +67,7 @@ fi
 # ---------------------------------------------------------------------------
 touch "$ENVF"
 chmod 0640 "$ENVF"
-chown root:ownswitch "$ENVF" 2>/dev/null || true
+chown root:onswitchopensips "$ENVF" 2>/dev/null || true
 grep -vE '^(RTPENGINE_HOST|RTPENGINE_PORT)=' "$ENVF" > /tmp/own.env.$$ || true
 {
   cat /tmp/own.env.$$
@@ -75,7 +75,7 @@ grep -vE '^(RTPENGINE_HOST|RTPENGINE_PORT)=' "$ENVF" > /tmp/own.env.$$ || true
   echo "RTPENGINE_PORT=${RTPENGINE_NG_PORT}"
 } > "$ENVF"
 rm -f /tmp/own.env.$$
-chown root:ownswitch "$ENVF" 2>/dev/null || true
+chown root:onswitchopensips "$ENVF" 2>/dev/null || true
 chmod 0640 "$ENVF"
 echo "Portal env: RTPENGINE_HOST=127.0.0.1 RTPENGINE_PORT=${RTPENGINE_NG_PORT}"
 
@@ -94,7 +94,7 @@ fi
 # ---------------------------------------------------------------------------
 # 4. Keep media Direct by default (no sudden relay for all users)
 # ---------------------------------------------------------------------------
-if [[ -f /opt/ownswitch/current/bin/migrate.php ]] || [[ -f "$SRC/bin/migrate.php" ]]; then
+if [[ -f /opt/onswitchopensips/current/bin/migrate.php ]] || [[ -f "$SRC/bin/migrate.php" ]]; then
   PHP_BIN="$(command -v php || true)"
   ENV_FILE="$ENVF"
   SQL="INSERT INTO system_settings (setting_key, setting_value) VALUES ('default_media_policy', 'direct')

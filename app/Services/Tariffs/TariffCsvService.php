@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Tariffs;
+namespace Onswitchopensips\Services\Tariffs;
 
-use Ownswitch\Repositories\RatePlanRepository;
-use Ownswitch\Repositories\TariffRepository;
-use Ownswitch\Services\Billing\RatingService;
-use Ownswitch\Support\SpreadsheetReader;
+use Onswitchopensips\Repositories\RatePlanRepository;
+use Onswitchopensips\Repositories\TariffRepository;
+use Onswitchopensips\Services\Billing\RatingService;
+use Onswitchopensips\Support\SpreadsheetReader;
 use PDO;
 use RuntimeException;
 

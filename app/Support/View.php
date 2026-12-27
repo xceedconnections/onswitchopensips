@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
-use Ownswitch\App;
+use Onswitchopensips\App;
 
 final class View
 {
@@ -20,7 +20,7 @@ final class View
         $role = is_array($user) ? (string) ($user['role'] ?? '') : '';
         $killSwitch = false;
         try {
-            $killSwitch = (new \Ownswitch\Services\Settings\SettingsService(App::db()))->bool('kill_switch');
+            $killSwitch = (new \Onswitchopensips\Services\Settings\SettingsService(App::db()))->bool('kill_switch');
         } catch (\Throwable) {
             $killSwitch = false;
         }
@@ -29,7 +29,7 @@ final class View
             try {
                 $st = App::db()->prepare('SELECT status FROM customers WHERE id = ? LIMIT 1');
                 $st->execute([(int) $user['customer_id']]);
-                $customerAccountStatus = \Ownswitch\Support\CustomerAccountStatus::normalize(
+                $customerAccountStatus = \Onswitchopensips\Support\CustomerAccountStatus::normalize(
                     (string) ($st->fetchColumn() ?: 'active')
                 );
             } catch (\Throwable) {
@@ -44,7 +44,7 @@ final class View
             'menuSearch' => Menu::searchIndex($role, $menuUser),
             'killSwitch' => $killSwitch,
             'customerAccountStatus' => $customerAccountStatus,
-        ] + ['title' => 'ON Switch']);
+        ] + ['title' => 'Onswitch OpenSIPS']);
     }
 
     /** @param array<string,mixed> $data */

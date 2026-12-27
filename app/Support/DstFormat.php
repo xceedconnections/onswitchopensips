@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 use PDO;
 
@@ -55,11 +55,11 @@ final class DstFormat
                             "ALTER TABLE `{$table}` ADD COLUMN dst_format VARCHAR(16) NOT NULL DEFAULT 'as_is'"
                         );
                     } catch (\Throwable $e) {
-                        error_log('[ownswitch] dst_format ensure ' . $table . ': ' . $e->getMessage());
+                        error_log('[onswitchopensips] dst_format ensure ' . $table . ': ' . $e->getMessage());
                     }
                 }
             } catch (\Throwable $e) {
-                error_log('[ownswitch] dst_format ensure ' . $table . ': ' . $e->getMessage());
+                error_log('[onswitchopensips] dst_format ensure ' . $table . ': ' . $e->getMessage());
             }
         }
         $done = true;

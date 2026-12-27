@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Routing;
+namespace Onswitchopensips\Services\Routing;
 
-use Ownswitch\Services\Reports\AsrAcdService;
+use Onswitchopensips\Services\Reports\AsrAcdService;
 use PDO;
 
 /**
@@ -95,7 +95,7 @@ final class TrunkHourStatsService
             }
             return $out;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] trunk window stats: ' . $e->getMessage());
+            error_log('[onswitchopensips] trunk window stats: ' . $e->getMessage());
             return [];
         }
     }

@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Seeders;
+namespace Onswitchopensips\Seeders;
 
-use Ownswitch\Controllers\SipUserController;
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Repositories\CdrRepository;
-use Ownswitch\Repositories\RatePlanRepository;
-use Ownswitch\Services\Billing\LedgerService;
-use Ownswitch\Services\Billing\PrepaidService;
-use Ownswitch\Services\Billing\RateResolver;
-use Ownswitch\Services\Billing\RatingService;
-use Ownswitch\Services\Cdr\CdrIngestService;
-use Ownswitch\Services\Settings\SettingsService;
+use Onswitchopensips\Controllers\SipUserController;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Repositories\CdrRepository;
+use Onswitchopensips\Repositories\RatePlanRepository;
+use Onswitchopensips\Services\Billing\LedgerService;
+use Onswitchopensips\Services\Billing\PrepaidService;
+use Onswitchopensips\Services\Billing\RateResolver;
+use Onswitchopensips\Services\Billing\RatingService;
+use Onswitchopensips\Services\Cdr\CdrIngestService;
+use Onswitchopensips\Services\Settings\SettingsService;
 use PDO;
 
 /**
@@ -78,7 +78,7 @@ final class DemoSeeder
         $ledger->post(['customer_id' => $preId, 'entry_type' => 'initial_credit', 'amount' => '100.000000', 'currency' => 'USD', 'idempotency_key' => 'demo:initial:' . $preId, 'description' => 'DEMO initial credit']);
 
         // SIP account (HA1 only is stored; password shown once)
-        $domain = (string) \Ownswitch\App::config('app.integrations.opensips.sip_domain', 'sip.example.test');
+        $domain = (string) \Onswitchopensips\App::config('app.integrations.opensips.sip_domain', 'sip.example.test');
         $sipPass = SipUserController::generatePassword();
         [$ha1, $ha1b] = OpensipsProvisioner::ha1('demo1001', $domain, $sipPass);
         $pdo->prepare('INSERT INTO sip_accounts (reseller_id, customer_id, username, domain, ha1, ha1b, caller_id, max_channels, notes) VALUES (NULL,?,?,?,?,?,?,2,?)')

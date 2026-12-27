@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Support;
+namespace Onswitchopensips\Tests\Support;
 
-use Ownswitch\Services\Billing\RatingService;
-use Ownswitch\Support\DelayedBye;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Services\Billing\RatingService;
+use Onswitchopensips\Support\DelayedBye;
+use Onswitchopensips\Tests\TestCase;
 
 final class DelayedByeTest extends TestCase
 {

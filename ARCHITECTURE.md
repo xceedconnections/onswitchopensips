@@ -1,4 +1,4 @@
-# Ownswitch — Architecture
+# Onswitchopensips — Architecture
 
 Multi-tenant VoIP billing platform: native PHP portal + OpenSIPS + CGRateS + optional RTPengine/OpenSIPS.
 
@@ -11,12 +11,12 @@ Multi-tenant VoIP billing platform: native PHP portal + OpenSIPS + CGRateS + opt
 └────────────────────────────┬────────────────────────────────────┘
                              │
 ┌────────────────────────────▼────────────────────────────────────┐
-│ Native PHP application (Ownswitch)                               │
+│ Native PHP application (Onswitchopensips)                               │
 │ Controllers → Middleware (authz/CSRF) → Services → Repositories │
 │ Integrations: OpenSIPS | CGRateS | RTPengine | OpenSIPS | Fraud│
 └───────┬───────────────────┬───────────────────┬─────────────────┘
         │                   │                   │
-   MySQL ownswitch     JSON-RPC/MI          Files / notify
+   MySQL onswitchopensips     JSON-RPC/MI          Files / notify
         │                   │                   │
         │         ┌─────────▼─────────┐   ┌─────▼──────┐
         │         │ OpenSIPS 3.6      │   │ RTPengine  │
@@ -36,12 +36,12 @@ Multi-tenant VoIP billing platform: native PHP portal + OpenSIPS + CGRateS + opt
 
 | Database | Writer | Reader | Contents |
 |---|---|---|---|
-| `ownswitch` | Portal, workers | Portal, reports | Tenants, users, tariffs, ledger, unified CDRs, fraud, audit |
+| `onswitchopensips` | Portal, workers | Portal, reports | Tenants, users, tariffs, ledger, unified CDRs, fraud, audit |
 | `opensips` | OpenSIPS; portal provisioner (controlled) | OpenSIPS | subscriber, location, address, dialog helpers |
 | `cgrates` | CGRateS only | CGRateS; portal read-only ops if needed | TP versioning, CGRateS CDRs |
 | Redis | CGRateS | CGRateS | Runtime accounts/balances/cache |
 
-**Source of truth for commercial data:** `ownswitch`.  
+**Source of truth for commercial data:** `onswitchopensips`.  
 **OpenSIPS / CGRateS** receive projected provisioning; they are not edited by hand in production.
 
 ## 3. Call flows
@@ -52,7 +52,7 @@ Multi-tenant VoIP billing platform: native PHP portal + OpenSIPS + CGRateS + opt
 2. Authenticate (digest or IP allowlist).
 3. Normalize destination; check destination policy / fraud signaling rules.
 4. `cgrates_auth` / `SessionSv1.AuthorizeEvent` → max usage.
-5. Select carrier (LCR / priority / failover) via Ownswitch routing data loaded into OpenSIPS (or REST lookup).
+5. Select carrier (LCR / priority / failover) via Onswitchopensips routing data loaded into OpenSIPS (or REST lookup).
 6. Relay signaling to carrier; **do not** engage RTPengine if policy=`direct`.
 7. On BYE/response: accounting → CDR ingest → dual rate settlement → ledger.
 

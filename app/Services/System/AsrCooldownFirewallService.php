@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\System;
+namespace Onswitchopensips\Services\System;
 
 /**
- * Temporary SIP:5060 DROP for ASR cool-down (via ownswitch-asr-fw helper).
+ * Temporary SIP:5060 DROP for ASR cool-down (via onswitchopensips-asr-fw helper).
  */
 final class AsrCooldownFirewallService
 {
-    private const HELPER = '/usr/local/sbin/ownswitch-asr-fw';
+    private const HELPER = '/usr/local/sbin/onswitchopensips-asr-fw';
 
     public function available(): bool
     {

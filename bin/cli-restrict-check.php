@@ -11,7 +11,7 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 require $root . '/app/bootstrap.php';
 
-use Ownswitch\App;
+use Onswitchopensips\App;
 
 $user = isset($argv[1]) ? preg_replace('/[^A-Za-z0-9_.\-]/', '', (string) $argv[1]) : '';
 $cli = isset($argv[2]) ? preg_replace('/\D+/', '', (string) $argv[2]) : '';
@@ -21,14 +21,14 @@ if ($user === '' || $cli === '' || strlen($cli) < 3) {
     exit(0);
 }
 
-$snap = \Ownswitch\Services\Dial\DialSnapshotCache::sipByUsername($user);
+$snap = \Onswitchopensips\Services\Dial\DialSnapshotCache::sipByUsername($user);
 if (is_array($snap)) {
     $sipId = (int) ($snap['id'] ?? 0);
     if ($sipId <= 0) {
         fwrite(STDOUT, "ALLOW no-sip\n");
         exit(0);
     }
-    $hit = \Ownswitch\Services\Dial\DialSnapshotCache::cliRestricted($sipId, $cli);
+    $hit = \Onswitchopensips\Services\Dial\DialSnapshotCache::cliRestricted($sipId, $cli);
     if ($hit === true) {
         fwrite(STDOUT, "DENY CLI restricted\n");
         fwrite(STDERR, "DENY CLI restricted user={$user} cli={$cli}\n");

@@ -12,8 +12,8 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Services\System\HealthService;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\System\HealthService;
 
 try {
     $pdo = App::db();

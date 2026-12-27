@@ -39,7 +39,7 @@ if ($routeAttempts === 0) {
     </div>
     <?php
     $dashUser = function_exists('current_user') ? current_user() : null;
-    if (is_array($dashUser) && \Ownswitch\Services\Access\FeatureVisibilityService::isVendorUser($dashUser)): ?>
+    if (is_array($dashUser) && \Onswitchopensips\Services\Access\FeatureVisibilityService::isVendorUser($dashUser)): ?>
         <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('/system/status')) ?>">System status</a>
     <?php endif; ?>
 </div>

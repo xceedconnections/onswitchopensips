@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /**
  * Field-spec driven validation used by generic CRUD controllers.

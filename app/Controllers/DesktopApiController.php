@@ -2,21 +2,21 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\App;
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Repositories\UserRepository;
-use Ownswitch\Services\Desktop\DesktopApiGate;
-use Ownswitch\Services\Desktop\DesktopTokenService;
-use Ownswitch\Services\System\SslService;
-use Ownswitch\Services\System\WebrtcService;
-use Ownswitch\Support\CallerIp;
-use Ownswitch\Support\Crypto;
-use Ownswitch\Support\Menu;
-use Ownswitch\Support\TenantScope;
-use Ownswitch\Support\Timezone;
+use Onswitchopensips\App;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Repositories\UserRepository;
+use Onswitchopensips\Services\Desktop\DesktopApiGate;
+use Onswitchopensips\Services\Desktop\DesktopTokenService;
+use Onswitchopensips\Services\System\SslService;
+use Onswitchopensips\Services\System\WebrtcService;
+use Onswitchopensips\Support\CallerIp;
+use Onswitchopensips\Support\Crypto;
+use Onswitchopensips\Support\Menu;
+use Onswitchopensips\Support\TenantScope;
+use Onswitchopensips\Support\Timezone;
 
 /** JSON API for the Windows Softphone (Bearer token). */
 final class DesktopApiController extends BaseController
@@ -330,7 +330,7 @@ final class DesktopApiController extends BaseController
 <head>
 <meta charset="utf-8"/>
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>ON Switch Softphone Engine</title>
+<title>Onswitch OpenSIPS Softphone Engine</title>
 <style>html,body{margin:0;background:#0b1220;color:#9fb3c8;font:14px Segoe UI,sans-serif}#log{padding:8px;white-space:pre-wrap;font-size:11px;opacity:.7}</style>
 </head>
 <body>
@@ -601,7 +601,7 @@ HTML;
         if ($ip !== '') {
             return $ip;
         }
-        foreach (['x-ownswitch-client-ip', 'x-real-ip', 'cf-connecting-ip', 'x-forwarded-for'] as $name) {
+        foreach (['x-onswitchopensips-client-ip', 'x-real-ip', 'cf-connecting-ip', 'x-forwarded-for'] as $name) {
             foreach (explode(',', (string) $r->header($name)) as $part) {
                 $ip = CallerIp::usable($part);
                 if ($ip !== '') {

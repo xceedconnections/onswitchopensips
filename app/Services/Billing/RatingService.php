@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Billing;
+namespace Onswitchopensips\Services\Billing;
 
 use InvalidArgumentException;
-use Ownswitch\Support\RoundingMethod;
+use Onswitchopensips\Support\RoundingMethod;
 
 /**
  * CANONICAL billing formula (BILLING_RULES.md). Every preview, CDR settlement and test uses this class.

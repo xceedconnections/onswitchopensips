@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Security;
+namespace Onswitchopensips\Tests\Security;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Middleware\CsrfMiddleware;
-use Ownswitch\Services\Auth\AuthService;
-use Ownswitch\Services\Auth\SessionService;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Middleware\CsrfMiddleware;
+use Onswitchopensips\Services\Auth\AuthService;
+use Onswitchopensips\Services\Auth\SessionService;
+use Onswitchopensips\Tests\TestCase;
 
 final class CsrfTest extends TestCase
 {

@@ -1,11 +1,11 @@
-# Ownswitch — Operations
+# Onswitchopensips — Operations
 
 ## Daily checks
 
 ```bash
-sudo -u ownswitch php /opt/ownswitch/current/bin/health_check.php
-systemctl status opensips cgrates rtpengine php8.3-fpm nginx mysql redis-server ownswitch-worker
-tail -n 100 /var/log/ownswitch/*.log
+sudo -u onswitchopensips php /opt/onswitchopensips/current/bin/health_check.php
+systemctl status opensips cgrates rtpengine php8.3-fpm nginx mysql redis-server onswitchopensips-worker
+tail -n 100 /var/log/onswitchopensips/*.log
 ```
 
 Confirm deployment report exposure audit still clean: no public bind on MySQL/Redis/CGRateS/ESL/MI.
@@ -14,11 +14,11 @@ Confirm deployment report exposure audit still clean: no public bind on MySQL/Re
 
 | Task | Command |
 |---|---|
-| Migrate | `sudo ownswitch-migrate` (works from any directory, including `/root`) |
+| Migrate | `sudo onswitchopensips-migrate` (works from any directory, including `/root`) |
 | Create admin | `sudo -E ./deploy/install.sh --create-admin` |
 | CDR worker once | `php bin/worker_cdr.php` |
 | Stats rollup | `php bin/rollup_stats.php` |
-| Backup now | `sudo systemctl start ownswitch-backup.service` |
+| Backup now | `sudo systemctl start onswitchopensips-backup.service` |
 | OpenSIPS config test | `opensips -c -f /etc/opensips/opensips.cfg` |
 | Reload OpenSIPS | backup cfg first, then `systemctl reload opensips` |
 | CGRateS console | `cgr-console` (localhost only) |
@@ -44,4 +44,4 @@ Confirm deployment report exposure audit still clean: no public bind on MySQL/Re
 
 ## Rollback
 
-See `docs/UPGRADE.md`. App releases under `/opt/ownswitch/releases` with `current` symlink.
+See `docs/UPGRADE.md`. App releases under `/opt/onswitchopensips/releases` with `current` symlink.

@@ -12,8 +12,8 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 require $root . '/app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Services\Dial\CallLimitService;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\Dial\CallLimitService;
 
 $tid = isset($argv[1]) ? (int) preg_replace('/\D+/', '', (string) $argv[1]) : 0;
 if ($tid <= 0) {

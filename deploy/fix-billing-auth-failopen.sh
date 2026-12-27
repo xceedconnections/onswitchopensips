@@ -2,13 +2,13 @@
 # Eyebeam: 403 Billing Authorization Failed → CGRateS refuse/unreachable.
 # Temporarily allow calls (fail-open) so PSTN works while rates are set up.
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/fix-billing-auth-failopen.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
 cd "$SRC"
 git fetch origin main

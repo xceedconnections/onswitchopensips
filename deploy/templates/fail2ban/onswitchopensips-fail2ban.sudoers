@@ -1,0 +1,3 @@
+# Onswitchopensips portal (php-fpm user=onswitchopensips) may run the SIP fail2ban helper.
+# The helper validates arguments (IP / thresholds) before calling fail2ban-client.
+onswitchopensips ALL=(root) NOPASSWD: /usr/local/sbin/onswitchopensips-fail2ban

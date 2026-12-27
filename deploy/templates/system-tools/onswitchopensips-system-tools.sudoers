@@ -1,0 +1,2 @@
+# Onswitchopensips portal Settings → System Tools
+onswitchopensips ALL=(root) NOPASSWD: /usr/local/sbin/onswitchopensips-system-tools

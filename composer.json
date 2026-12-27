@@ -1,6 +1,6 @@
 {
-    "name": "ownswitch/ownswitch",
-    "description": "Ownswitch - native PHP VoIP billing portal (no framework, zero runtime dependencies)",
+    "name": "onswitchopensips/onswitchopensips",
+    "description": "Onswitchopensips - native PHP VoIP billing portal (no framework, zero runtime dependencies)",
     "type": "project",
     "license": "proprietary",
     "require": {
@@ -11,7 +11,7 @@
     },
     "autoload": {
         "psr-4": {
-            "Ownswitch\\": "app/"
+            "Onswitchopensips\\": "app/"
         }
     },
     "scripts": {

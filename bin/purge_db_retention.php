@@ -20,8 +20,8 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Services\System\DbRetentionPurgeService;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\System\DbRetentionPurgeService;
 
 $force = false;
 $override = [];

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\StirShaken;
+namespace Onswitchopensips\Services\StirShaken;
 
 /**
  * Build a SHAKEN PASSporT and SIP Identity header (RFC 8224 / ATIS SHAKEN).

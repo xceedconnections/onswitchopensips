@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\System\SslService;
-use Ownswitch\Services\System\WebrtcService;
-use Ownswitch\Support\CallerIp;
-use Ownswitch\Support\Crypto;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\System\SslService;
+use Onswitchopensips\Services\System\WebrtcService;
+use Onswitchopensips\Support\CallerIp;
+use Onswitchopensips\Support\Crypto;
 
 /** Browser dialer for username/password SIP users. */
 final class DialerController extends BaseController
@@ -24,11 +24,11 @@ final class DialerController extends BaseController
             $webrtc = (new WebrtcService())->status();
         } catch (\Throwable) {
         }
-        $switchName = 'ON Switch';
+        $switchName = 'Onswitch OpenSIPS';
         try {
-            $sn = trim((string) (new \Ownswitch\Services\Settings\SettingsService($this->db()))->get('switch_name', ''));
+            $sn = trim((string) (new \Onswitchopensips\Services\Settings\SettingsService($this->db()))->get('switch_name', ''));
             if ($sn !== '') {
-                $switchName = preg_match('/^own[\s_-]*switch$/i', $sn) ? 'ON Switch' : $sn;
+                $switchName = preg_match('/^(own[\s_-]*switch|on[\s_-]*switch|ownswitch|onswitch)$/i', $sn) ? 'Onswitch OpenSIPS' : $sn;
             }
         } catch (\Throwable) {
         }
@@ -55,7 +55,7 @@ final class DialerController extends BaseController
         if ($row === null) {
             return $this->json(['ok' => false, 'error' => self::NO_ACCOUNT, 'rows' => []], 403);
         }
-        $tz = \Ownswitch\Support\Timezone::fromUser($this->user($r));
+        $tz = \Onswitchopensips\Support\Timezone::fromUser($this->user($r));
         $q = preg_replace('/\D+/', '', (string) $r->input('q', '')) ?: '';
         $limit = (int) $r->input('limit', $q !== '' ? 30 : 20);
         if ($limit < 1) {
@@ -99,7 +99,7 @@ final class DialerController extends BaseController
                         'connected' => $connected,
                         'duration' => (int) ($c['duration_actual'] ?? 0),
                         'sip' => (int) ($c['sip_response'] ?? 0),
-                        'at' => \Ownswitch\Support\Timezone::format((string) ($c['setup_at'] ?? ''), $tz),
+                        'at' => \Onswitchopensips\Support\Timezone::format((string) ($c['setup_at'] ?? ''), $tz),
                     ];
                     if (count($rows) >= $limit) {
                         break;
@@ -133,7 +133,7 @@ final class DialerController extends BaseController
                     'connected' => $connected,
                     'duration' => (int) ($c['duration_actual'] ?? 0),
                     'sip' => (int) ($c['sip_response'] ?? 0),
-                    'at' => \Ownswitch\Support\Timezone::format((string) ($c['setup_at'] ?? ''), $tz),
+                    'at' => \Onswitchopensips\Support\Timezone::format((string) ($c['setup_at'] ?? ''), $tz),
                 ];
             }
             return $this->json(['ok' => true, 'rows' => $rows]);
@@ -250,7 +250,7 @@ final class DialerController extends BaseController
             }
         } catch (\Throwable) {
         }
-        $conf = '/etc/ownswitch/ssl.conf';
+        $conf = '/etc/onswitchopensips/ssl.conf';
         if (is_readable($conf)) {
             $raw = (string) file_get_contents($conf);
             if (preg_match('/^SSL_DOMAIN=(.+)$/m', $raw, $m)) {

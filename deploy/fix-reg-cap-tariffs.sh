@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Fix SIP registration status, Rate CAP (SIP+trunk), tariff/provider-rate bulk delete.
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/fix-reg-cap-tariffs.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
-ENV_FILE=/etc/ownswitch/ownswitch.env
-APP=/opt/ownswitch/current
+SRC=/opt/onswitchopensips-src
+ENV_FILE=/etc/onswitchopensips/onswitchopensips.env
+APP=/opt/onswitchopensips/current
 CFG=/etc/opensips/opensips.cfg
 cd "$SRC"
 git fetch origin main
@@ -19,8 +19,8 @@ bash "$SRC/deploy/refresh-ui.sh"
 
 # Migration 028 rate_cap
 set -a; [[ -f "$ENV_FILE" ]] && . "$ENV_FILE"; set +a
-DB_NAME="${DB_DATABASE:-ownswitch}"
-DB_USER="${DB_USERNAME:-ownswitch}"
+DB_NAME="${DB_DATABASE:-onswitchopensips}"
+DB_USER="${DB_USERNAME:-onswitchopensips}"
 DB_PASS="${DB_PASSWORD:-}"
 if [[ -n "$DB_PASS" && -f "$SRC/database/migrations/028_rate_cap.sql" ]]; then
   mysql -u"$DB_USER" -p"$DB_PASS" "$DB_NAME" < "$SRC/database/migrations/028_rate_cap.sql" && echo "OK migration 028"
@@ -31,8 +31,8 @@ apt-get install -y opensips-module-exec 2>/dev/null || apt-get install -y opensi
 
 # Patch live opensips.cfg for check_rate_cap + exec (safe stub if module missing)
 chattr -i "$CFG" 2>/dev/null || true
-cp -a "$CFG" "/var/backups/ownswitch-config/opensips.cfg.pre-cap.$(date -u +%Y%m%dT%H%M%SZ)" 2>/dev/null \
-  || { mkdir -p /var/backups/ownswitch-config; cp -a "$CFG" "/var/backups/ownswitch-config/opensips.cfg.pre-cap.$(date -u +%Y%m%dT%H%M%SZ)"; }
+cp -a "$CFG" "/var/backups/onswitchopensips-config/opensips.cfg.pre-cap.$(date -u +%Y%m%dT%H%M%SZ)" 2>/dev/null \
+  || { mkdir -p /var/backups/onswitchopensips-config; cp -a "$CFG" "/var/backups/onswitchopensips-config/opensips.cfg.pre-cap.$(date -u +%Y%m%dT%H%M%SZ)"; }
 
 PHP_BIN="$(command -v php || echo /usr/bin/php)"
 CAP_SCRIPT="$APP/bin/dial-cap-check.php"
@@ -128,7 +128,7 @@ systemctl is-active --quiet opensips || { journalctl -u opensips -n 40 --no-page
 
 # Purge obviously expired location rows so portal stops showing stale "registered"
 PW=""
-[[ -f /etc/ownswitch/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/ownswitch/secrets/mysql_opensips_password)"
+[[ -f /etc/onswitchopensips/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/onswitchopensips/secrets/mysql_opensips_password)"
 [[ -n "$PW" ]] || PW="opensips"
 mysql -uopensips -p"$PW" opensips -e "DELETE FROM location WHERE expires IS NOT NULL AND expires <= UNIX_TIMESTAMP();" 2>/dev/null || true
 

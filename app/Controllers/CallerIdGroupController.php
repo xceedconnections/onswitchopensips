@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Repositories\BaseRepository;
-use Ownswitch\Repositories\CallerIdGroupRepository;
-use Ownswitch\Support\SpreadsheetReader;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Repositories\BaseRepository;
+use Onswitchopensips\Repositories\CallerIdGroupRepository;
+use Onswitchopensips\Support\SpreadsheetReader;
 
 /**
  * Settings → CallerID: pools of outbound CLIs, assignable to a SIP user or forced on a trunk.
@@ -184,7 +184,7 @@ final class CallerIdGroupController extends CrudController
             return $this->redirect($r, $back, 'That CLI is already in this group.', 'danger');
         }
         $this->audit($r, 'create', 'callerid_group_numbers', (int) $group['id'], null, $row + ['callerid_group_id' => (int) $group['id']]);
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('callerid');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('callerid');
         return $this->redirect($r, $back, 'Number added.');
     }
 
@@ -205,7 +205,7 @@ final class CallerIdGroupController extends CrudController
         }
         $this->groups()->deleteNumber((int) $group['id'], $numberId);
         $this->audit($r, 'delete', 'callerid_group_numbers', $numberId, $row, null);
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('callerid');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('callerid');
         return $this->redirect($r, $back, 'Number removed.');
     }
 
@@ -226,7 +226,7 @@ final class CallerIdGroupController extends CrudController
         $n = $this->groups()->deleteByIds((int) $group['id'], $ids);
         $this->audit($r, 'delete', 'callerid_group_numbers', (int) $group['id'], null, ['count' => $n]);
         if ($n > 0) {
-            \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('callerid');
+            \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('callerid');
         }
         return $this->redirect($r, $back, $n > 0 ? "Removed {$n} number(s)." : 'Nothing selected.');
     }
@@ -270,7 +270,7 @@ final class CallerIdGroupController extends CrudController
                 if ($norm['invalid'] > 0) {
                     $msg .= " Skipped {$norm['invalid']} invalid line(s).";
                 }
-                \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('callerid');
+                \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('callerid');
                 return $this->redirect($r, $back, $msg);
             }
             $status = (string) ($r->post['status'] ?? 'active');
@@ -284,10 +284,10 @@ final class CallerIdGroupController extends CrudController
             if ($skip > 0) {
                 $msg .= " Skipped {$skip} (already in the group or invalid).";
             }
-            \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('callerid');
+            \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('callerid');
             return $this->redirect($r, $back, $msg);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] callerid import: ' . $e->getMessage());
+            error_log('[onswitchopensips] callerid import: ' . $e->getMessage());
             return $this->redirect($r, $back, 'Import failed. Check the file and try again.', 'danger');
         }
     }

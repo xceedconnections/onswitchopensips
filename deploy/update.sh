@@ -2,8 +2,8 @@
 # Full server update: pull from GitHub → deploy UI release → migrate → refresh OpenSIPS + health.
 #
 # On the server (as root), run ONE of:
-#   sudo bash /opt/ownswitch-src/deploy/update.sh
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/update.sh | sudo bash
+#   sudo bash /opt/onswitchopensips-src/deploy/update.sh
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/update.sh | sudo bash
 #
 set -euo pipefail
 
@@ -12,11 +12,11 @@ if [[ "$(id -u)" -ne 0 ]]; then
   exit 1
 fi
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-REPO_URL="${OWN_REPO_URL:-https://github.com/xceedconnections/OWNswitchOpensips.git}"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+REPO_URL="${OWN_REPO_URL:-https://github.com/xceedconnections/onswitchopensips.git}"
 BRANCH="${OWN_BRANCH:-main}"
 
-echo "== Ownswitch update =="
+echo "== Onswitchopensips update =="
 echo "SRC=$SRC  BRANCH=$BRANCH  REPO=$REPO_URL"
 
 if [[ ! -d "$SRC/.git" ]]; then
@@ -47,12 +47,12 @@ bash "$SRC/deploy/refresh-ui.sh"
 echo
 echo "== 2/2 OpenSIPS config + health (stages 50,99) =="
 # Already root — call install.sh by absolute path (sudo ./relative fails with "command not found")
-if [[ -f /etc/ownswitch/install.conf ]]; then
-  export OWNSWITCH_CONFIG=/etc/ownswitch/install.conf
+if [[ -f /etc/onswitchopensips/install.conf ]]; then
+  export ONSWITCHOPENSIPS_CONFIG=/etc/onswitchopensips/install.conf
 fi
 # Skip apt on routine updates (OpenSIPS packages already present). Force with:
-#   OWNSWITCH_FORCE_APT=1 sudo bash deploy/update.sh
-export OWNSWITCH_SKIP_APT="${OWNSWITCH_SKIP_APT:-1}"
+#   ONSWITCHOPENSIPS_FORCE_APT=1 sudo bash deploy/update.sh
+export ONSWITCHOPENSIPS_SKIP_APT="${ONSWITCHOPENSIPS_SKIP_APT:-1}"
 cd "$SRC"
 bash "$SRC/deploy/install.sh" --yes --only 50,99
 
@@ -62,4 +62,4 @@ echo "Commit: $HEAD"
 echo "Hard-refresh browser: Ctrl+Shift+R"
 echo "Checks:"
 echo "  curl -k -I https://voip.xceedconnections.com/assets/css/app.css"
-echo "  readlink -f /opt/ownswitch/current"
+echo "  readlink -f /opt/onswitchopensips/current"

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Unit\Payments;
+namespace Onswitchopensips\Tests\Unit\Payments;
 
-use Ownswitch\Services\Payments\BankAccountService;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Services\Payments\BankAccountService;
+use Onswitchopensips\Tests\TestCase;
 use PDO;
 
 final class BankAccountServiceTest extends TestCase

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
 
 /** Read-only audit trail. Staff see the full log; a customer sees only that account. */
 final class AuditLogController extends BaseController
@@ -18,7 +18,7 @@ final class AuditLogController extends BaseController
         $page = max(1, (int) $r->query('page', 1));
         $per = 50;
         $sortKey = is_string($r->query('sort')) ? (string) $r->query('sort') : 'created_at';
-        $dir = \Ownswitch\Support\Sql::dir(is_string($r->query('dir')) ? (string) $r->query('dir') : 'desc');
+        $dir = \Onswitchopensips\Support\Sql::dir(is_string($r->query('dir')) ? (string) $r->query('dir') : 'desc');
         $sortMap = [
             'id' => 'a.id',
             'created_at' => 'a.created_at',
@@ -76,7 +76,7 @@ final class AuditLogController extends BaseController
             $st->execute($params);
             $rows = $st->fetchAll(\PDO::FETCH_ASSOC) ?: [];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] audit log: ' . $e->getMessage());
+            error_log('[onswitchopensips] audit log: ' . $e->getMessage());
             $total = 0;
             $rows = [];
         }

@@ -1,8 +1,8 @@
-# Ownswitch — Database Design
+# Onswitchopensips — Database Design
 
 MySQL **8.4 LTS**, `utf8mb4`, InnoDB. Event timestamps stored in **UTC** (`DATETIME(3)` or `TIMESTAMP(3)`); display timezone is a user/org setting.
 
-Portal schema database name: **`ownswitch`**.  
+Portal schema database name: **`onswitchopensips`**.  
 Separate databases: **`opensips`**, **`cgrates`** (see ownership in `ARCHITECTURE.md`).
 
 ## 1. Conventions
@@ -41,7 +41,7 @@ Separate databases: **`opensips`**, **`cgrates`** (see ownership in `ARCHITECTUR
 | `sip_credential_events` | reset/revoke audit |
 | `registration_snapshots` | optional tracking mirrored from usrloc |
 
-OpenSIPS `subscriber` / `address` tables are **projections**; Ownswitch tables remain authoritative.
+OpenSIPS `subscriber` / `address` tables are **projections**; Onswitchopensips tables remain authoritative.
 
 ### 2.3 Rate plans and tariffs
 
@@ -148,14 +148,14 @@ Managed by OpenSIPS schema tools. Portal provisioner writes only supported table
 
 - `subscriber` — SIP digest users
 - `address` / `trusted` — IP auth
-- `dispatcher` or custom `ownswitch_routes` (if used)
+- `dispatcher` or custom `onswitchopensips_routes` (if used)
 - `version` — schema version
 
-No Ownswitch ledger tables here.
+No Onswitchopensips ledger tables here.
 
 ## 4. CGRateS StorDB (separate)
 
-Created by CGRateS scripts (`setup_cgr_db.sh`, `cgr-migrator`). Portal must not create conflicting tables inside `cgrates`. Mapping of Ownswitch rate plans → TP CSVs/API is an integration concern.
+Created by CGRateS scripts (`setup_cgr_db.sh`, `cgr-migrator`). Portal must not create conflicting tables inside `cgrates`. Mapping of Onswitchopensips rate plans → TP CSVs/API is an integration concern.
 
 ## 5. Retention
 

@@ -1,0 +1,2 @@
+# Onswitchopensips diald/portal may temporarily deny SIP IPs during ASR cool-down.
+onswitchopensips ALL=(root) NOPASSWD: /usr/local/sbin/onswitchopensips-asr-fw

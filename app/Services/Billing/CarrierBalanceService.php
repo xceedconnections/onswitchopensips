@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Billing;
+namespace Onswitchopensips\Services\Billing;
 
 use PDO;
 use PDOException;
@@ -56,7 +56,7 @@ final class CarrierBalanceService
             );
             self::$schemaReady = true;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] carrier balance schema: ' . $e->getMessage());
+            error_log('[onswitchopensips] carrier balance schema: ' . $e->getMessage());
         }
     }
 
@@ -237,7 +237,7 @@ final class CarrierBalanceService
         try {
             $this->applyCallDebit($carrierId, $cost, $currency);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] carrier call charge: ' . $e->getMessage());
+            error_log('[onswitchopensips] carrier call charge: ' . $e->getMessage());
         }
     }
 }

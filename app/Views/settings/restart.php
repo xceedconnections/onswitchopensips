@@ -17,7 +17,7 @@ $uptime = (string) ($s['host_uptime'] ?? '');
 <?php if (!$helper): ?>
     <div class="alert alert-warning">
         The restart helper is not installed on this server yet. As root run:
-        <pre class="mb-0 mt-2 small">sudo bash /opt/ownswitch-src/deploy/install-restart-helper.sh</pre>
+        <pre class="mb-0 mt-2 small">sudo bash /opt/onswitchopensips-src/deploy/install-restart-helper.sh</pre>
         Or open <a href="<?= e(url('/settings/version')) ?>">Update</a> and click Update now after the latest main is pulled, then reload this page.
     </div>
 <?php endif; ?>

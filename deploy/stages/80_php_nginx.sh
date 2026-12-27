@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Stage 80 - PHP 8.3 FPM (dedicated pool/user) + nginx (TLS front door).
 # TLS: self-signed bootstrap certificate; upgraded to Let's Encrypt automatically when
-#      LETSENCRYPT_EMAIL is set and OWNSWITCH_DOMAIN resolves to PUBLIC_IP.
+#      LETSENCRYPT_EMAIL is set and ONSWITCHOPENSIPS_DOMAIN resolves to PUBLIC_IP.
 #      Provide your own certificate with TLS_CERT_FILE / TLS_KEY_FILE.
 set -Eeuo pipefail
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/common.sh"
@@ -30,7 +30,7 @@ log_ok "PHP ${php_v} with required extensions"
 # ---------------------------------------------------------------------------
 # 2. PHP-FPM pool
 # ---------------------------------------------------------------------------
-# Scale FPM with RAM+CPU (same math as ownswitch-autotune). No hard low caps like 14.
+# Scale FPM with RAM+CPU (same math as onswitchopensips-autotune). No hard low caps like 14.
 ram_mb="$(awk '/MemTotal/ {printf "%d", $2/1024}' /proc/meminfo)"
 cpus="$(nproc 2>/dev/null || echo 1)"
 # Rough reserve for MySQL+OpenSIPS; leftover → FPM children @ ~128MB each
@@ -51,14 +51,14 @@ export PHP_FPM_START_SERVERS="$fpm_start"
 export PHP_FPM_MIN_SPARE="$fpm_min"
 export PHP_FPM_MAX_SPARE="$fpm_max"
 export PHP_VERSION OWN_ETC OWN_VAR OWN_LOG OWN_OPT PHP_FPM_SOCK
-log_info "PHP-FPM max_children=${children} (cpus=${cpus} ram_mb=${ram_mb}) — ownswitch-autotune will re-scale after resize"
+log_info "PHP-FPM max_children=${children} (cpus=${cpus} ram_mb=${ram_mb}) — onswitchopensips-autotune will re-scale after resize"
 
 pool="/etc/php/${PHP_VERSION}/fpm/pool.d"
 if [[ -f "${pool}/www.conf" ]]; then
-  mv -f "${pool}/www.conf" "${pool}/www.conf.disabled-by-ownswitch"
+  mv -f "${pool}/www.conf" "${pool}/www.conf.disabled-by-onswitchopensips"
   note_change "disabled default PHP-FPM www pool"
 fi
-render_template "${TEMPLATE_DIR}/php-fpm-pool.conf" "${pool}/ownswitch.conf" 0644 root root
+render_template "${TEMPLATE_DIR}/php-fpm-pool.conf" "${pool}/onswitchopensips.conf" 0644 root root
 fpm_changed="${RENDER_CHANGED}"
 php-fpm"${PHP_VERSION}" -t >/dev/null 2>&1 || { php-fpm"${PHP_VERSION}" -t || true; die "PHP-FPM configuration test failed"; }
 svc_apply "php${PHP_VERSION}-fpm" "${fpm_changed}"
@@ -66,14 +66,14 @@ svc_apply "php${PHP_VERSION}-fpm" "${fpm_changed}"
 # ---------------------------------------------------------------------------
 # 3. TLS certificate
 # ---------------------------------------------------------------------------
-TLS_DIR="/etc/ssl/ownswitch"
+TLS_DIR="/etc/ssl/onswitchopensips"
 install -d -m 0750 -o root -g root "${TLS_DIR}"
 install -d -m 0755 /var/www/letsencrypt
 
 export TLS_CERT="${TLS_DIR}/fullchain.pem" TLS_KEY="${TLS_DIR}/privkey.pem"
 export HSTS_HEADER='# HSTS disabled (self-signed bootstrap certificate)'
 
-LE_LIVE="/etc/letsencrypt/live/${OWNSWITCH_DOMAIN}"
+LE_LIVE="/etc/letsencrypt/live/${ONSWITCHOPENSIPS_DOMAIN}"
 if [[ -n "${TLS_CERT_FILE:-}" && -n "${TLS_KEY_FILE:-}" ]]; then
   [[ -r "${TLS_CERT_FILE}" && -r "${TLS_KEY_FILE}" ]] || die "TLS_CERT_FILE/TLS_KEY_FILE not readable"
   export TLS_CERT="${TLS_CERT_FILE}" TLS_KEY="${TLS_KEY_FILE}"
@@ -82,11 +82,11 @@ elif [[ -r "${LE_LIVE}/fullchain.pem" ]]; then
   export TLS_CERT="${LE_LIVE}/fullchain.pem" TLS_KEY="${LE_LIVE}/privkey.pem"
   export HSTS_HEADER='add_header Strict-Transport-Security "max-age=31536000" always;'
 elif [[ ! -s "${TLS_CERT}" || ! -s "${TLS_KEY}" ]]; then
-  log_info "Generating self-signed bootstrap certificate for ${OWNSWITCH_DOMAIN}"
-  san="DNS:${OWNSWITCH_DOMAIN}"; valid_ipv4 "${PUBLIC_IP}" && san="${san},IP:${PUBLIC_IP}"
+  log_info "Generating self-signed bootstrap certificate for ${ONSWITCHOPENSIPS_DOMAIN}"
+  san="DNS:${ONSWITCHOPENSIPS_DOMAIN}"; valid_ipv4 "${PUBLIC_IP}" && san="${san},IP:${PUBLIC_IP}"
   ( umask 077
     openssl req -x509 -newkey rsa:3072 -sha256 -nodes -days 825 \
-      -subj "/CN=${OWNSWITCH_DOMAIN}/O=Ownswitch" -addext "subjectAltName=${san}" \
+      -subj "/CN=${ONSWITCHOPENSIPS_DOMAIN}/O=Onswitchopensips" -addext "subjectAltName=${san}" \
       -keyout "${TLS_KEY}" -out "${TLS_CERT}" >/dev/null 2>&1 )
   chmod 0640 "${TLS_KEY}"; chmod 0644 "${TLS_CERT}"
   note_change "generated self-signed certificate ${TLS_CERT}"
@@ -96,11 +96,11 @@ fi
 # 4. nginx vhost
 # ---------------------------------------------------------------------------
 export APP_ROOT="${OWN_OPT}/current"
-export OWNSWITCH_DOMAIN INTERNAL_HTTP_ADDR
+export ONSWITCHOPENSIPS_DOMAIN INTERNAL_HTTP_ADDR
 
-render_template "${TEMPLATE_DIR}/nginx-ownswitch.conf" /etc/nginx/sites-available/ownswitch.conf 0644 root root
+render_template "${TEMPLATE_DIR}/nginx-onswitchopensips.conf" /etc/nginx/sites-available/onswitchopensips.conf 0644 root root
 nginx_changed="${RENDER_CHANGED}"
-ln -sfn /etc/nginx/sites-available/ownswitch.conf /etc/nginx/sites-enabled/ownswitch.conf
+ln -sfn /etc/nginx/sites-available/onswitchopensips.conf /etc/nginx/sites-enabled/onswitchopensips.conf
 if [[ -e /etc/nginx/sites-enabled/default ]]; then
   rm -f /etc/nginx/sites-enabled/default; nginx_changed=1; note_change "removed nginx default site"
 fi
@@ -109,7 +109,7 @@ fi
 # `current` only if nothing is deployed yet; stage 90 replaces it atomically.
 if [[ ! -e "${OWN_OPT}/current" ]]; then
   install -d -m 0755 "${OWN_OPT}/bootstrap/public"
-  [[ -f "${OWN_OPT}/bootstrap/public/index.php" ]] || printf '<?php http_response_code(503); echo "Ownswitch: application not deployed yet\\n";\n' >"${OWN_OPT}/bootstrap/public/index.php"
+  [[ -f "${OWN_OPT}/bootstrap/public/index.php" ]] || printf '<?php http_response_code(503); echo "Onswitchopensips: application not deployed yet\\n";\n' >"${OWN_OPT}/bootstrap/public/index.php"
   ln -sfn "${OWN_OPT}/bootstrap" "${OWN_OPT}/current"
 fi
 
@@ -121,21 +121,21 @@ systemctl reload nginx || true
 # 5. Let's Encrypt (optional, only when it can possibly succeed)
 # ---------------------------------------------------------------------------
 if [[ -n "${LETSENCRYPT_EMAIL}" && "${TLS_CERT}" == "${TLS_DIR}/fullchain.pem" && -z "${TLS_CERT_FILE:-}" ]]; then
-  resolved="$(getent ahostsv4 "${OWNSWITCH_DOMAIN}" 2>/dev/null | awk 'NR==1{print $1}' || true)"
-  if [[ "${OWNSWITCH_DOMAIN}" != *.* || "${resolved}" != "${PUBLIC_IP}" ]]; then
-    log_warn "Skipping Let's Encrypt: ${OWNSWITCH_DOMAIN} does not resolve to ${PUBLIC_IP} (resolved: ${resolved:-none})"
+  resolved="$(getent ahostsv4 "${ONSWITCHOPENSIPS_DOMAIN}" 2>/dev/null | awk 'NR==1{print $1}' || true)"
+  if [[ "${ONSWITCHOPENSIPS_DOMAIN}" != *.* || "${resolved}" != "${PUBLIC_IP}" ]]; then
+    log_warn "Skipping Let's Encrypt: ${ONSWITCHOPENSIPS_DOMAIN} does not resolve to ${PUBLIC_IP} (resolved: ${resolved:-none})"
   else
     apt_install certbot
-    if certbot certonly --webroot -w /var/www/letsencrypt -d "${OWNSWITCH_DOMAIN}" \
+    if certbot certonly --webroot -w /var/www/letsencrypt -d "${ONSWITCHOPENSIPS_DOMAIN}" \
          --non-interactive --agree-tos -m "${LETSENCRYPT_EMAIL}" --keep-until-expiring; then
       install -d /etc/letsencrypt/renewal-hooks/deploy
-      printf '#!/bin/sh\nsystemctl reload nginx\n' >/etc/letsencrypt/renewal-hooks/deploy/ownswitch-nginx
-      chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/ownswitch-nginx
+      printf '#!/bin/sh\nsystemctl reload nginx\n' >/etc/letsencrypt/renewal-hooks/deploy/onswitchopensips-nginx
+      chmod 0755 /etc/letsencrypt/renewal-hooks/deploy/onswitchopensips-nginx
       export TLS_CERT="${LE_LIVE}/fullchain.pem" TLS_KEY="${LE_LIVE}/privkey.pem"
       export HSTS_HEADER='add_header Strict-Transport-Security "max-age=31536000" always;'
-      render_template "${TEMPLATE_DIR}/nginx-ownswitch.conf" /etc/nginx/sites-available/ownswitch.conf 0644 root root
+      render_template "${TEMPLATE_DIR}/nginx-onswitchopensips.conf" /etc/nginx/sites-available/onswitchopensips.conf 0644 root root
       nginx -t 2>&1 && systemctl reload nginx
-      note_change "Let's Encrypt certificate installed for ${OWNSWITCH_DOMAIN}"
+      note_change "Let's Encrypt certificate installed for ${ONSWITCHOPENSIPS_DOMAIN}"
     else
       log_warn "certbot failed - keeping the self-signed certificate. Re-run stage 80 after fixing DNS/port 80."
     fi
@@ -145,7 +145,7 @@ fi
 # ---------------------------------------------------------------------------
 # 6. Smoke test
 # ---------------------------------------------------------------------------
-code="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 10 --resolve "${OWNSWITCH_DOMAIN}:443:127.0.0.1" "https://${OWNSWITCH_DOMAIN}/" || true)"
-log_info "GET https://${OWNSWITCH_DOMAIN}/ -> HTTP ${code}"
+code="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 10 --resolve "${ONSWITCHOPENSIPS_DOMAIN}:443:127.0.0.1" "https://${ONSWITCHOPENSIPS_DOMAIN}/" || true)"
+log_info "GET https://${ONSWITCHOPENSIPS_DOMAIN}/ -> HTTP ${code}"
 [[ "$code" =~ ^[0-9]{3}$ && "$code" != "000" ]] || die "nginx did not answer on 443"
 log_ok "PHP ${php_v}-FPM + nginx ready"

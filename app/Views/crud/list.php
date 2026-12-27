@@ -113,7 +113,7 @@ $cell = static function (array $f, mixed $v): string {
         $key = ($v === null || $v === '') ? '' : (string) $v;
         // Empty/default → show effective Settings policy (e.g. Default (Direct)).
         if ($key === '' || $key === 'default' || $key === 'inherit') {
-            $eff = \Ownswitch\Support\MediaPolicy::defaultLabel();
+            $eff = \Onswitchopensips\Support\MediaPolicy::defaultLabel();
             return e('Default (' . $eff . ')');
         }
         $labels = $f['list_options'] ?? [

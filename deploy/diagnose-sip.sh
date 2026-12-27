@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Full SIP registration diagnosis + auto-repair for Ownswitch.
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/diagnose-sip.sh | sudo bash
+# Full SIP registration diagnosis + auto-repair for Onswitchopensips.
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/diagnose-sip.sh | sudo bash
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-OWN_ETC="${OWN_ETC:-/etc/ownswitch}"
-ENV_FILE="${OWN_ETC}/ownswitch.env"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+OWN_ETC="${OWN_ETC:-/etc/onswitchopensips}"
+ENV_FILE="${OWN_ETC}/onswitchopensips.env"
 SIP_PORT="${SIP_PORT:-5060}"
 
 cd "$SRC"
 git fetch origin main >/dev/null 2>&1 || true
 git reset --hard origin/main >/dev/null 2>&1 || true
 
-DOMAIN="$(grep -E '^OWNSWITCH_DOMAIN=' "${OWN_ETC}/install.conf" 2>/dev/null | cut -d= -f2- || true)"
+DOMAIN="$(grep -E '^ONSWITCHOPENSIPS_DOMAIN=' "${OWN_ETC}/install.conf" 2>/dev/null | cut -d= -f2- || true)"
 DOMAIN="${DOMAIN:-voip.xceedconnections.com}"
 DNS_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk '{print $1; exit}' || true)"
 DETECT_IP="$(curl -4 -s --max-time 5 ifconfig.me 2>/dev/null || curl -4 -s --max-time 5 icanhazip.com 2>/dev/null || true)"
@@ -66,9 +66,9 @@ ss -tlnp | grep -E ":${SIP_PORT}\\b" || echo "(no TCP ${SIP_PORT})"
 echo
 echo "== Firewall =="
 if command -v ufw >/dev/null; then
-  ufw allow "${SIP_PORT}/udp" comment 'Ownswitch SIP' || true
-  ufw allow "${SIP_PORT}/tcp" comment 'Ownswitch SIP TCP' || true
-  ufw allow 30000:40000/udp comment 'Ownswitch RTP' || true
+  ufw allow "${SIP_PORT}/udp" comment 'Onswitchopensips SIP' || true
+  ufw allow "${SIP_PORT}/tcp" comment 'Onswitchopensips SIP TCP' || true
+  ufw allow 30000:40000/udp comment 'Onswitchopensips RTP' || true
   ufw status numbered | head -n 40 || true
 fi
 # Hetzner cloud firewall cannot be changed from here — print reminder
@@ -107,8 +107,8 @@ SELECT l_uuid,l_username,r_domain,auth_proxy FROM uac_registrant LIMIT 10;
 " 2>/dev/null || echo "MySQL opensips query failed"
 
 echo
-echo "== ownswitch sip_accounts =="
-mysql --protocol=socket -uroot ownswitch -e "SELECT id,username,domain,status FROM sip_accounts;" 2>/dev/null || true
+echo "== onswitchopensips sip_accounts =="
+mysql --protocol=socket -uroot onswitchopensips -e "SELECT id,username,domain,status FROM sip_accounts;" 2>/dev/null || true
 
 echo
 echo "== local SIP OPTIONS probe =="
@@ -125,9 +125,9 @@ echo
 echo "== recent OpenSIPS log (REGISTER) =="
 journalctl -u opensips -n 80 --no-pager 2>/dev/null | grep -iE 'REGISTER|auth|subscriber|error|fail' | tail -n 40 || true
 
-CUR=$(readlink -f /opt/ownswitch/current)
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-trunks.php" || true
+CUR=$(readlink -f /opt/onswitchopensips/current)
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-trunks.php" || true
 
 echo
 echo "============================================================"

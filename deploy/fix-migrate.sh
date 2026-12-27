@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Force-pull Ownswitch migrations and apply them. Survives stale /opt/ownswitch-src copies.
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/fix-migrate.sh | sudo bash
+# Force-pull Onswitchopensips migrations and apply them. Survives stale /opt/onswitchopensips-src copies.
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/fix-migrate.sh | sudo bash
 set -euo pipefail
 
 if [[ "$(id -u)" -ne 0 ]]; then
@@ -8,14 +8,14 @@ if [[ "$(id -u)" -ne 0 ]]; then
   exit 1
 fi
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-OWN_OPT="${OWNSWITCH_OPT:-/opt/ownswitch}"
-OWN_ETC="${OWNSWITCH_ETC:-/etc/ownswitch}"
-ENV_FILE="${OWN_ETC}/ownswitch.env"
-REPO_URL="${OWN_REPO_URL:-https://github.com/xceedconnections/OWNswitchOpensips.git}"
-RAW="https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+OWN_OPT="${ONSWITCHOPENSIPS_OPT:-/opt/onswitchopensips}"
+OWN_ETC="${ONSWITCHOPENSIPS_ETC:-/etc/onswitchopensips}"
+ENV_FILE="${OWN_ETC}/onswitchopensips.env"
+REPO_URL="${OWN_REPO_URL:-https://github.com/xceedconnections/onswitchopensips.git}"
+RAW="https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main"
 
-echo "== Ownswitch fix-migrate =="
+echo "== Onswitchopensips fix-migrate =="
 echo "SRC=$SRC"
 
 [[ -f "$ENV_FILE" ]] || { echo "FATAL: $ENV_FILE missing" >&2; exit 1; }
@@ -68,13 +68,13 @@ MIG="${CUR}/bin/migrate.php"
 
 echo
 echo "Running: $MIG"
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$MIG" --status 2>/dev/null \
-  || env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$MIG" --status || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$MIG" --status 2>/dev/null \
+  || env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$MIG" --status || true
 
 echo "Applying…"
-if runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$MIG"; then
+if runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$MIG"; then
   echo "Migrations OK"
-elif env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$MIG"; then
+elif env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$MIG"; then
   echo "Migrations OK (root)"
 else
   echo "FATAL: migrate failed" >&2
@@ -82,6 +82,6 @@ else
 fi
 
 echo
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$MIG" --status 2>/dev/null \
-  || env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$MIG" --status || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$MIG" --status 2>/dev/null \
+  || env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$MIG" --status || true
 echo "Done. Hard-refresh browser."

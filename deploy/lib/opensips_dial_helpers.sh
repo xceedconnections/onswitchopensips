@@ -3,20 +3,20 @@
 # Requires: HAVE_EXEC, _php_dial (php + opcache flags)
 # Exports OPENSIPS_*_ROUTE placeholders for opensips.cfg.tpl
 
-_invite_script="/opt/ownswitch/current/bin/dial-invite.php"
-[[ -f "${_invite_script}" ]] || _invite_script="/opt/ownswitch-src/bin/dial-invite.php"
-_trunk_gate_script="/opt/ownswitch/current/bin/dial-trunk-gate.php"
-[[ -f "${_trunk_gate_script}" ]] || _trunk_gate_script="/opt/ownswitch-src/bin/dial-trunk-gate.php"
-_cli_script="/opt/ownswitch/current/bin/cli-restrict-check.php"
-[[ -f "${_cli_script}" ]] || _cli_script="/opt/ownswitch-src/bin/cli-restrict-check.php"
-_sip_lim_script="/opt/ownswitch/current/bin/dial-sip-limit-check.php"
-[[ -f "${_sip_lim_script}" ]] || _sip_lim_script="/opt/ownswitch-src/bin/dial-sip-limit-check.php"
-_cid_script="/opt/ownswitch/current/bin/dial-callerid-pick.php"
-[[ -f "${_cid_script}" ]] || _cid_script="/opt/ownswitch-src/bin/dial-callerid-pick.php"
+_invite_script="/opt/onswitchopensips/current/bin/dial-invite.php"
+[[ -f "${_invite_script}" ]] || _invite_script="/opt/onswitchopensips-src/bin/dial-invite.php"
+_trunk_gate_script="/opt/onswitchopensips/current/bin/dial-trunk-gate.php"
+[[ -f "${_trunk_gate_script}" ]] || _trunk_gate_script="/opt/onswitchopensips-src/bin/dial-trunk-gate.php"
+_cli_script="/opt/onswitchopensips/current/bin/cli-restrict-check.php"
+[[ -f "${_cli_script}" ]] || _cli_script="/opt/onswitchopensips-src/bin/cli-restrict-check.php"
+_sip_lim_script="/opt/onswitchopensips/current/bin/dial-sip-limit-check.php"
+[[ -f "${_sip_lim_script}" ]] || _sip_lim_script="/opt/onswitchopensips-src/bin/dial-sip-limit-check.php"
+_cid_script="/opt/onswitchopensips/current/bin/dial-callerid-pick.php"
+[[ -f "${_cid_script}" ]] || _cid_script="/opt/onswitchopensips-src/bin/dial-callerid-pick.php"
 # Prefer warm diald client (falls back to php CLI if daemon down)
 _dial_ask="/usr/local/sbin/os-dial-ask"
-[[ -x "${_dial_ask}" ]] || _dial_ask="/opt/ownswitch/current/bin/os-dial-ask"
-[[ -x "${_dial_ask}" ]] || _dial_ask="/opt/ownswitch-src/deploy/templates/update/os-dial-ask"
+[[ -x "${_dial_ask}" ]] || _dial_ask="/opt/onswitchopensips/current/bin/os-dial-ask"
+[[ -x "${_dial_ask}" ]] || _dial_ask="/opt/onswitchopensips-src/deploy/templates/update/os-dial-ask"
 _use_dial_ask=0
 if [[ -x "${_dial_ask}" ]]; then
   _use_dial_ask=1
@@ -240,7 +240,7 @@ if [[ -z "${OPENSIPS_PREPARE_DIAL_ROUTE:-}" ]]; then
 	xlog("L_DBG", "dial-invite OK user=$var(prep_user) dst=$rU pp=$dlg_val(os_pp) tg=$avp(os_rplan) dnc=$dlg_val(has_dnc) cli=$dlg_val(has_cli) cidg=$dlg_val(has_usercidg) cap=$dlg_val(has_usercap) lim=$dlg_val(has_siplim)\n");
 }'
     chmod 644 "${_invite_script}" 2>/dev/null || true
-    usermod -aG ownswitch opensips 2>/dev/null || true
+    usermod -aG onswitchopensips opensips 2>/dev/null || true
     log_info "Dial invite (unified): exec → ${_invite_script}"
   else
     export OPENSIPS_PREPARE_DIAL_ROUTE='route[prepare_customer_dial] {
@@ -269,8 +269,8 @@ if [[ -z "${OPENSIPS_CUSTOMER_RATE_ROUTE:-}" ]]; then
 }'
 fi
 if [[ -z "${OPENSIPS_SIP_LIMIT_ROUTE:-}" ]]; then
-  _sip_lim_script="/opt/ownswitch/current/bin/dial-sip-limit-check.php"
-  [[ -f "${_sip_lim_script}" ]] || _sip_lim_script="/opt/ownswitch-src/bin/dial-sip-limit-check.php"
+  _sip_lim_script="/opt/onswitchopensips/current/bin/dial-sip-limit-check.php"
+  [[ -f "${_sip_lim_script}" ]] || _sip_lim_script="/opt/onswitchopensips-src/bin/dial-sip-limit-check.php"
   if (( HAVE_EXEC )) && [[ -f "${_sip_lim_script}" ]]; then
     export OPENSIPS_SIP_LIMIT_ROUTE='route[check_sip_limits] {
 	if ($dlg_val(os_sip_lim_done) == "1") {
@@ -307,8 +307,8 @@ fi
 
 # CallerID: apply dial-invite result; only re-exec when has_usercidg and no cached sip_cid
 if [[ -z "${OPENSIPS_CALLERID_ROUTE:-}" ]]; then
-  _cid_script="/opt/ownswitch/current/bin/dial-callerid-pick.php"
-  [[ -f "${_cid_script}" ]] || _cid_script="/opt/ownswitch-src/bin/dial-callerid-pick.php"
+  _cid_script="/opt/onswitchopensips/current/bin/dial-callerid-pick.php"
+  [[ -f "${_cid_script}" ]] || _cid_script="/opt/onswitchopensips-src/bin/dial-callerid-pick.php"
   export OPENSIPS_CALLERID_ROUTE='route[apply_callerid_group] {
 	$var(cid_cli) = NULL;
 	if ($dlg_val(os_sip_cid) != NULL && $(dlg_val(os_sip_cid){s.len}) >= 3) {
@@ -593,11 +593,11 @@ if (( _use_dial_ask )); then
   _dial_cli_exec="${_dial_ask} CLI"
   log_info "Dial helpers: os-dial-ask → ${_dial_ask} (INVITE/GATE/SIPLIM/CID/CLI via diald, php fallback)"
 else
-  _dial_invite_exec="env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env ${_php_dial} ${_invite_script}"
-  _dial_gate_exec="env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env ${_php_dial} ${_trunk_gate_script}"
-  _dial_siplim_exec="env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env ${_php_dial} ${_sip_lim_script}"
-  _dial_cid_exec="env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env ${_php_dial} ${_cid_script}"
-  _dial_cli_exec="env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env ${_php_dial} ${_cli_script}"
+  _dial_invite_exec="env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env ${_php_dial} ${_invite_script}"
+  _dial_gate_exec="env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env ${_php_dial} ${_trunk_gate_script}"
+  _dial_siplim_exec="env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env ${_php_dial} ${_sip_lim_script}"
+  _dial_cid_exec="env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env ${_php_dial} ${_cid_script}"
+  _dial_cli_exec="env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env ${_php_dial} ${_cli_script}"
 fi
 
 _os_dial_expand() {

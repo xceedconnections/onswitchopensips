@@ -1,0 +1,13 @@
+# Managed by Onswitchopensips (portal Firewall / deploy)
+# Auto-bans IPs that hammer portal login (wrong password or CAPTCHA)
+[onswitchopensips-portal]
+enabled  = true
+filter   = onswitchopensips-portal
+port     = http,https
+protocol = tcp
+backend  = systemd
+journalmatch = SYSLOG_IDENTIFIER=onswitchopensips-portal
+maxretry = 5
+findtime = 10m
+bantime  = 1h
+action   = %(action_)s

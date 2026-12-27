@@ -32,7 +32,7 @@ if (($s['not_after'] ?? '') !== '') {
             <?php if (empty($s['helper'])): ?>
                 <div class="alert alert-warning mt-3 mb-0">
                     The SSL helper is not installed on this server yet. As root run:
-                    <pre class="mb-0 mt-2 small">sudo bash /opt/ownswitch-src/deploy/install-ssl-webrtc-helpers.sh</pre>
+                    <pre class="mb-0 mt-2 small">sudo bash /opt/onswitchopensips-src/deploy/install-ssl-webrtc-helpers.sh</pre>
                     Or open Version and click Update now after the latest main is pulled, then reload this page.
                 </div>
             <?php endif; ?>

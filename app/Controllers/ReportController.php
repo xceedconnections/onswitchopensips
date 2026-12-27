@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Reports\CallSummaryService;
-use Ownswitch\Services\Reports\DashboardMetricsService;
-use Ownswitch\Support\SipCode;
-use Ownswitch\Services\Reports\FinancialReportService;
-use Ownswitch\Support\Menu;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Reports\CallSummaryService;
+use Onswitchopensips\Services\Reports\DashboardMetricsService;
+use Onswitchopensips\Support\SipCode;
+use Onswitchopensips\Services\Reports\FinancialReportService;
+use Onswitchopensips\Support\Menu;
 
 final class ReportController extends BaseController
 {
@@ -27,11 +27,11 @@ final class ReportController extends BaseController
         try {
             $items = $svc->buildAttention($scope, []);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] reports alerts: ' . $e->getMessage());
+            error_log('[onswitchopensips] reports alerts: ' . $e->getMessage());
         }
         $catalog = [];
         try {
-            $catalog = (new \Ownswitch\Services\Dashboard\AttentionAlertService($this->db()))->catalogWithState();
+            $catalog = (new \Onswitchopensips\Services\Dashboard\AttentionAlertService($this->db()))->catalogWithState();
         } catch (\Throwable) {
             $catalog = [];
         }
@@ -61,10 +61,10 @@ final class ReportController extends BaseController
         if ($slug === 'summary-hour') {
             try {
                 @set_time_limit(0);
-                $rollup = new \Ownswitch\Services\Reports\CallSummaryRollupService($this->db());
+                $rollup = new \Onswitchopensips\Services\Reports\CallSummaryRollupService($this->db());
                 $rollup->rollupRecent($rollup->cronCatchupWindowMinutes(), 5000);
             } catch (\Throwable $e) {
-                error_log('[ownswitch] hourly summary rollup: ' . $e->getMessage());
+                error_log('[onswitchopensips] hourly summary rollup: ' . $e->getMessage());
             }
         }
         $res = (new CallSummaryService($this->db()))->run($slug, $scope, $from, $to, $this->userTimezone($r));
@@ -81,7 +81,7 @@ final class ReportController extends BaseController
 
         $lastRollup = '';
         try {
-            $lastRollup = (new \Ownswitch\Services\Reports\CallSummaryRollupService($this->db()))->lastRollupAt();
+            $lastRollup = (new \Onswitchopensips\Services\Reports\CallSummaryRollupService($this->db()))->lastRollupAt();
         } catch (\Throwable) {
         }
 
@@ -116,7 +116,7 @@ final class ReportController extends BaseController
         try {
             @set_time_limit(0);
             if ((string) $r->input('hourly_sync', '') === '1') {
-                $svc = new \Ownswitch\Services\Reports\CallSummaryRollupService($this->db());
+                $svc = new \Onswitchopensips\Services\Reports\CallSummaryRollupService($this->db());
                 $window = $svc->cronCatchupWindowMinutes();
                 $res = $svc->rollupRecent($window, 5000);
                 try {
@@ -141,7 +141,7 @@ final class ReportController extends BaseController
             if ($from > $to) {
                 [$from, $to] = [$to, $from];
             }
-            $res = (new \Ownswitch\Services\Reports\CallSummaryRollupService($this->db()))
+            $res = (new \Onswitchopensips\Services\Reports\CallSummaryRollupService($this->db()))
                 ->rollup($from, $to, true);
             try {
                 $this->audit($r, 'report_rollup', 'cdr_summary', null, null, $res);
@@ -158,7 +158,7 @@ final class ReportController extends BaseController
             );
             return $this->redirect($r, $back, $msg, 'success');
         } catch (\Throwable $e) {
-            error_log('[ownswitch] report rollup: ' . $e->getMessage());
+            error_log('[onswitchopensips] report rollup: ' . $e->getMessage());
             return $this->redirect(
                 $r,
                 $back,
@@ -257,7 +257,7 @@ final class ReportController extends BaseController
             $answeredAll = (int) ($agg['answered'] ?? 0);
             $seconds = (int) ($agg['seconds'] ?? 0);
             $pddCount = (int) ($agg['pdd_count'] ?? 0);
-            $stats = \Ownswitch\Services\Reports\AsrAcdService::compute($attempts, $answeredAll, $seconds);
+            $stats = \Onswitchopensips\Services\Reports\AsrAcdService::compute($attempts, $answeredAll, $seconds);
             $res['attempts'] = $attempts;
             $res['answered'] = $answeredAll;
             $res['failed'] = (int) ($agg['failed'] ?? max(0, $attempts - $answeredAll));
@@ -288,7 +288,7 @@ final class ReportController extends BaseController
                 $res['rows'] = $byTrunk->fetchAll(\PDO::FETCH_ASSOC) ?: [];
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] pdd report: ' . $e->getMessage());
+            error_log('[onswitchopensips] pdd report: ' . $e->getMessage());
         }
         $sortable = ['label', 'answered', 'avg_pdd_ms'];
         [$res, $result, $query] = $this->paginateRows($res, $r, 50, ['from' => $from, 'to' => $to], $sortable);
@@ -378,7 +378,7 @@ final class ReportController extends BaseController
                 ];
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] sip response report: ' . $e->getMessage());
+            error_log('[onswitchopensips] sip response report: ' . $e->getMessage());
         }
         $sort = is_string($r->query('sort')) ? (string) $r->query('sort') : 'calls';
         $dir = strtolower((string) ($r->query('dir') ?? 'desc')) === 'asc' ? 'asc' : 'desc';
@@ -436,12 +436,12 @@ final class ReportController extends BaseController
         $total = 0;
         $rows = [];
         $sortable = ['id', 'setup_at', 'disposition', 'settlement_status', 'customer_charge', 'carrier_cost'];
-        $sort = \Ownswitch\Support\Sql::ident(
+        $sort = \Onswitchopensips\Support\Sql::ident(
             is_string($r->query('sort')) ? (string) $r->query('sort') : 'setup_at',
             $sortable,
             'setup_at'
         );
-        $dir = \Ownswitch\Support\Sql::dir(is_string($r->query('dir')) ? (string) $r->query('dir') : 'desc');
+        $dir = \Onswitchopensips\Support\Sql::dir(is_string($r->query('dir')) ? (string) $r->query('dir') : 'desc');
         try {
             $cst = $this->db()->prepare(
                 "SELECT
@@ -473,7 +473,7 @@ final class ReportController extends BaseController
             $st->execute([...$tp, $fromTs, $toTs]);
             $rows = $st->fetchAll(\PDO::FETCH_ASSOC) ?: [];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] cdr reconciliation: ' . $e->getMessage());
+            error_log('[onswitchopensips] cdr reconciliation: ' . $e->getMessage());
         }
         $query = is_array($r->query) ? $r->query : [];
         $query['from'] = $from;

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\System;
+namespace Onswitchopensips\Services\System;
 
 final class RestartService
 {
-    private const BIN = '/usr/local/sbin/ownswitch-restart';
+    private const BIN = '/usr/local/sbin/onswitchopensips-restart';
 
     /** @return array{ok:bool,detail:string,helper:bool,opensips_active:bool,opensips_state:string,host_uptime:string} */
     public function status(): array
@@ -40,7 +40,7 @@ final class RestartService
         if (!is_file(self::BIN)) {
             return [
                 'ok' => false,
-                'detail' => 'Restart helper is not installed. As root run: sudo bash /opt/ownswitch-src/deploy/install-restart-helper.sh',
+                'detail' => 'Restart helper is not installed. As root run: sudo bash /opt/onswitchopensips-src/deploy/install-restart-helper.sh',
             ];
         }
         $res = SudoHelper::run(self::BIN, ['opensips']);
@@ -53,7 +53,7 @@ final class RestartService
         if (!is_file(self::BIN)) {
             return [
                 'ok' => false,
-                'detail' => 'Restart helper is not installed. As root run: sudo bash /opt/ownswitch-src/deploy/install-restart-helper.sh',
+                'detail' => 'Restart helper is not installed. As root run: sudo bash /opt/onswitchopensips-src/deploy/install-restart-helper.sh',
             ];
         }
         $res = SudoHelper::run(self::BIN, ['server']);

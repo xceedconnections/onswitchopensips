@@ -32,7 +32,7 @@
   var lastOfferKey = '';
   var pollIv = 0;
   var spyChannel = null;
-  try { spyChannel = new BroadcastChannel('ownswitch-spy'); } catch (e) { spyChannel = null; }
+  try { spyChannel = new BroadcastChannel('onswitchopensips-spy'); } catch (e) { spyChannel = null; }
 
   function setStatus(text) {
     if (statusEl) statusEl.textContent = text;

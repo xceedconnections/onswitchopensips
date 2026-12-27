@@ -1,5 +1,5 @@
 /**
- * Hidden WebRTC engine for Ownswitch Windows Softphone.
+ * Hidden WebRTC engine for Onswitchopensips Windows Softphone.
  * Hosted in WebView2; controlled via chrome.webview postMessage.
  */
 (function () {
@@ -107,11 +107,11 @@
         });
         ua.on('disconnected', function () {
             post({ type: 'status', state: 'offline', label: 'Disconnected' });
-            post({ type: 'notify', kind: 'registration', title: 'ON Switch', message: 'SIP disconnected' });
+            post({ type: 'notify', kind: 'registration', title: 'Onswitch OpenSIPS', message: 'SIP disconnected' });
         });
         ua.on('registered', function () {
             post({ type: 'status', state: 'online', label: 'Registered' });
-            post({ type: 'notify', kind: 'registration', title: 'ON Switch', message: 'Registered as ' + cred.username });
+            post({ type: 'notify', kind: 'registration', title: 'Onswitch OpenSIPS', message: 'Registered as ' + cred.username });
         });
         ua.on('unregistered', function () {
             post({ type: 'status', state: 'offline', label: 'Unregistered' });
@@ -178,11 +178,11 @@
         }
         var headers = [];
         if (forcedCli !== '') {
-            headers.push('X-Ownswitch-Cli: ' + forcedCli);
+            headers.push('X-Onswitchopensips-Cli: ' + forcedCli);
             headers.push('P-Preferred-Identity: <sip:' + forcedCli + '@' + ua.configuration.uri.host + '>');
         }
         if (clientIp !== '') {
-            headers.push('X-Ownswitch-Client-IP: ' + clientIp);
+            headers.push('X-Onswitchopensips-Client-IP: ' + clientIp);
         }
         var domain = ua.configuration.uri.host;
         session = ua.call('sip:' + dest + '@' + domain, {
@@ -261,7 +261,7 @@
             onHostMessage(ev.data);
         });
     }
-    window.ownswitchEngine = { startUa: startUa, dial: dial, hangup: hangup, answer: answer, mute: mute, stopUa: stopUa };
+    window.onswitchopensipsEngine = { startUa: startUa, dial: dial, hangup: hangup, answer: answer, mute: mute, stopUa: stopUa };
     post({ type: 'ready' });
     log('Engine ready');
 })();

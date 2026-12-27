@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Repositories;
+namespace Onswitchopensips\Repositories;
 
-use Ownswitch\Support\Destination;
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\Support\Destination;
+use Onswitchopensips\Support\TenantScope;
 use PDO;
 
 final class AreaCodeRepository extends BaseRepository

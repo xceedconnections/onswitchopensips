@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-use Ownswitch\Support\Env;
+use Onswitchopensips\Support\Env;
 
 return [
     'session' => [
-        'name'     => 'OWNSWITCHSESS',
+        'name'     => 'ONSWITCHOPENSIPSSESS',
         'lifetime' => (int) Env::get('SESSION_LIFETIME', 7200),
         // Prefer explicit env; otherwise auto-enable Secure when the request is HTTPS.
         'secure'   => Env::get('SESSION_SECURE') !== null

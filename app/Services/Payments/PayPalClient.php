@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Payments;
+namespace Onswitchopensips\Services\Payments;
 
 /** PayPal Orders API v2 (sandbox/live) via raw HTTP. */
 final class PayPalClient
@@ -84,7 +84,7 @@ final class PayPalClient
         $body = $json === null ? null : json_encode($json, JSON_THROW_ON_ERROR);
         $resp = $this->http->request($method, $this->config->paypalApiBase() . $path, $headers, $body);
         if ($resp['status'] < 200 || $resp['status'] >= 300 || !is_array($resp['json'])) {
-            error_log('[ownswitch] paypal api http=' . $resp['status']);
+            error_log('[onswitchopensips] paypal api http=' . $resp['status']);
             throw new \RuntimeException('PayPal request failed.');
         }
         return $resp['json'];
@@ -113,7 +113,7 @@ final class PayPalClient
         );
         $token = (string) ($resp['json']['access_token'] ?? '');
         if ($token === '') {
-            error_log('[ownswitch] paypal oauth http=' . $resp['status']);
+            error_log('[onswitchopensips] paypal oauth http=' . $resp['status']);
             throw new \RuntimeException('PayPal authentication failed.');
         }
         $this->accessToken = $token;

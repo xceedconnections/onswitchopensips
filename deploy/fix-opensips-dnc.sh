@@ -14,10 +14,10 @@ apt-get install -y opensips-module-cachedb-redis opensips-cachedb-redis-module \
   opensips-module-sqlops opensips-sqlops-module >/dev/null 2>&1 || true
 
 REDIS_PASS=""
-[[ -s /etc/ownswitch/secrets/redis_password ]] && REDIS_PASS="$(tr -d '\n' </etc/ownswitch/secrets/redis_password)"
+[[ -s /etc/onswitchopensips/secrets/redis_password ]] && REDIS_PASS="$(tr -d '\n' </etc/onswitchopensips/secrets/redis_password)"
 REDIS_DB="${REDIS_PORTAL_DB:-1}"
 PW=""
-[[ -s /etc/ownswitch/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/ownswitch/secrets/mysql_opensips_password)"
+[[ -s /etc/onswitchopensips/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/onswitchopensips/secrets/mysql_opensips_password)"
 DB_URL="mysql://opensips:${PW}@127.0.0.1/opensips"
 
 mysql -uroot opensips -e \
@@ -68,8 +68,8 @@ if "route(check_sip_dnc)" not in text:
     for needle, repl in (
         ("if (!do_routing(1", "route(check_sip_dnc);\n\n\tif (!do_routing(1"),
         ("if (!do_routing(", "route(check_sip_dnc);\n\n\tif (!do_routing("),
-        ('xlog("L_WARN", "OWNSWITCH INVITE $fU', 'route(check_sip_dnc);\n\txlog("L_WARN", "OWNSWITCH INVITE $fU'),
-        ('xlog("L_INFO", "OWNSWITCH: cgrates bypassed', 'route(check_sip_dnc);\n\txlog("L_INFO", "OWNSWITCH: cgrates bypassed'),
+        ('xlog("L_WARN", "ONSWITCHOPENSIPS INVITE $fU', 'route(check_sip_dnc);\n\txlog("L_WARN", "ONSWITCHOPENSIPS INVITE $fU'),
+        ('xlog("L_INFO", "ONSWITCHOPENSIPS: cgrates bypassed', 'route(check_sip_dnc);\n\txlog("L_INFO", "ONSWITCHOPENSIPS: cgrates bypassed'),
     ):
         if needle in text:
             text = text.replace(needle, repl, 1)
@@ -80,7 +80,7 @@ if "route(check_sip_dnc)" not in text:
         print("WARN: could not find do_routing anchor for check_sip_dnc")
 
 # Ensure route(check_dnc) is CALLED on the outbound path (definition alone is useless).
-# Custom Magnus/Ownswitch hybrids often lack apply_ruri_strip — inject before relay markers.
+# Custom Magnus/Onswitchopensips hybrids often lack apply_ruri_strip — inject before relay markers.
 # NOTE: CLI/CDR fix may rewrite ACC xlog lines; keep many anchors so DNC survives CLI patches.
 if "route(check_dnc);" not in text:
     inserted = False
@@ -91,8 +91,8 @@ if "route(check_dnc);" not in text:
         ("route(apply_outbound_cid);", "route(check_dnc);\n\troute(apply_outbound_cid);"),
         ("route(acc_cli_gw);", "route(check_dnc);\n\troute(acc_cli_gw);"),
         (
-            'xlog("L_INFO", "OWNSWITCH acc_extra before relay',
-            'route(check_dnc);\n\txlog("L_INFO", "OWNSWITCH acc_extra before relay',
+            'xlog("L_INFO", "ONSWITCHOPENSIPS acc_extra before relay',
+            'route(check_dnc);\n\txlog("L_INFO", "ONSWITCHOPENSIPS acc_extra before relay',
         ),
         (
             'xlog("L_INFO", "ACC cli=',
@@ -113,7 +113,7 @@ if "route(check_dnc);" not in text:
 # Prefer acc_cli_gw / ACC markers — do NOT prefer apply_sip_cid (runs before os_cli is set).
 for anchor in (
     "route(acc_cli_gw);",
-    'xlog("L_INFO", "OWNSWITCH acc_extra before relay',
+    'xlog("L_INFO", "ONSWITCHOPENSIPS acc_extra before relay',
     'xlog("L_INFO", "ACC cli=',
     "route(apply_trunk_attrs);",
     "route(apply_sip_dst_format);",
@@ -139,7 +139,7 @@ CLI_BLOCK = (
 if "$acc_extra(cli) = $fU;" in text:
     text = text.replace("$acc_extra(cli) = $fU;", CLI_BLOCK)
     print("preserved CLI: rewrote acc_extra(cli)=$fU → os_cli")
-if "$acc_extra(src) = $fU;" in text and "OWNSWITCH acc_extra before relay" in text:
+if "$acc_extra(src) = $fU;" in text and "ONSWITCHOPENSIPS acc_extra before relay" in text:
     text = text.replace("$acc_extra(src) = $fU;", "$acc_extra(src) = $dlg_val(os_src);")
     print("preserved CLI: before-relay src=$fU → os_src")
 
@@ -166,7 +166,7 @@ modparam("cachedb_redis", "cachedb_url", "redis:dnc=>{url}")
 	if ($(var(dnc_dst){s.len}) < 3) {
 		return;
 	}
-	$var(dnc_key) = "ownswitch:dnc:" + $var(dncid);
+	$var(dnc_key) = "onswitchopensips:dnc:" + $var(dncid);
 	$avp(dnc_hit) = NULL;
 	if (cache_raw_query("redis:dnc", "SISMEMBER $var(dnc_key) $var(dnc_dst)", "$avp(dnc_hit)") && $avp(dnc_hit) != NULL && $(avp(dnc_hit){s.int}) == 1) {
 		xlog("L_WARN", "SIP DNC hit group=$var(dncid) dst=$var(dnc_dst) — block before trunk\n");
@@ -207,7 +207,7 @@ route[check_dnc] {
 	if ($(var(dnc_dst){s.len}) < 3) {
 		return;
 	}
-	$var(dnc_key) = "ownswitch:dnc:" + $var(dncid);
+	$var(dnc_key) = "onswitchopensips:dnc:" + $var(dncid);
 	xlog("L_INFO", "DNC check group=$var(dncid) dst=$var(dnc_dst) key=$var(dnc_key)\n");
 	$avp(dnc_hit) = NULL;
 	if (cache_raw_query("redis:dnc", "SISMEMBER $var(dnc_key) $var(dnc_dst)", "$avp(dnc_hit)") && $avp(dnc_hit) != NULL && $(avp(dnc_hit){s.int}) == 1) {
@@ -364,7 +364,7 @@ fail2ban-client unban --all >/dev/null 2>&1 || true
 echo "DNC OpenSIPS check OK (instant 403, no vendor hit, NANP aliases). opensips=$(systemctl is-active opensips)"
 echo "Verify call sites:"
 grep -nE 'route\(check_dnc\)|route\(check_sip_dnc\)|route\[check_dnc\]' "$CFG" | head -n 20 || true
-echo "If REGISTER broken: sudo bash /opt/ownswitch-src/deploy/fix-opensips-register.sh"
-echo "Then: sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env php /opt/ownswitch/current/bin/sync-dnc-cache.php"
-echo "      sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env php /opt/ownswitch/current/bin/sync-opensips-trunks.php"
+echo "If REGISTER broken: sudo bash /opt/onswitchopensips-src/deploy/fix-opensips-register.sh"
+echo "Then: sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env php /opt/onswitchopensips/current/bin/sync-dnc-cache.php"
+echo "      sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env php /opt/onswitchopensips/current/bin/sync-opensips-trunks.php"
 echo "Re-save trunk (DNC group) + SIP user if needed. Test: journalctl -u opensips -f | grep DNC"

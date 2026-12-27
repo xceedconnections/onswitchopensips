@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Billing\LedgerService;
-use Ownswitch\Services\Reports\ConcurrentCallsService;
-use Ownswitch\Services\Reports\DashboardMetricsService;
-use Ownswitch\Support\View;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Billing\LedgerService;
+use Onswitchopensips\Services\Reports\ConcurrentCallsService;
+use Onswitchopensips\Services\Reports\DashboardMetricsService;
+use Onswitchopensips\Support\View;
 
 /** Real, tenant-scoped dashboard KPIs (Xceed-style). */
 final class DashboardController extends BaseController
@@ -18,7 +18,7 @@ final class DashboardController extends BaseController
     {
         $scope = $this->scope($r);
         $pdo = $this->db();
-        $tz = \Ownswitch\Support\Timezone::fromUser($this->user($r));
+        $tz = \Onswitchopensips\Support\Timezone::fromUser($this->user($r));
 
         // Admin shell loads empty metrics — sections fetch 1-by-1 to avoid CPU spikes.
         // Customer still needs a full pack for Mission Control (lighter CDR scope).
@@ -27,7 +27,7 @@ final class DashboardController extends BaseController
             try {
                 $metrics = (new DashboardMetricsService($pdo))->build($scope, $tz);
             } catch (\Throwable $e) {
-                error_log('[ownswitch] dashboard build: ' . $e->getMessage());
+                error_log('[onswitchopensips] dashboard build: ' . $e->getMessage());
                 $metrics = DashboardMetricsService::empty();
             }
         }
@@ -145,7 +145,7 @@ final class DashboardController extends BaseController
             } catch (\Throwable) {
             }
             $billingMode = strtolower(trim((string) ($cust['billing_mode'] ?? 'prepaid')));
-            $status = \Ownswitch\Support\CustomerAccountStatus::normalize((string) ($cust['status'] ?? 'active'));
+            $status = \Onswitchopensips\Support\CustomerAccountStatus::normalize((string) ($cust['status'] ?? 'active'));
             $currency = strtoupper(trim((string) ($cust['currency'] ?? 'USD')));
             // Normalize money strings for reliable bccomp (null/empty → 0)
             $balance = bcadd((string) ($balance !== '' ? $balance : '0'), '0', 6);
@@ -153,7 +153,7 @@ final class DashboardController extends BaseController
             // Prepaid: pause when spendable (balance − reserve + credit limit) is empty — matches dial / allow_calls.
             // Ledger balance may still be > 0 while under the reserve floor (new calls blocked; live calls keep running).
             $fundsEmpty = bccomp($available, '0', 6) <= 0;
-            $statusBlocked = $status !== \Ownswitch\Support\CustomerAccountStatus::ACTIVE;
+            $statusBlocked = $status !== \Onswitchopensips\Support\CustomerAccountStatus::ACTIVE;
             $fundsPaused = !$statusBlocked && $billingMode !== 'postpaid' && $fundsEmpty;
             $callsPaused = $statusBlocked || $fundsPaused;
             $pauseReason = $statusBlocked
@@ -165,13 +165,13 @@ final class DashboardController extends BaseController
             $lowRunway = !$callsPaused && !$lowBalanceWarn && $runwayDays !== null && $runwayDays < 2;
 
             $attention = [];
-            if ($pauseReason === \Ownswitch\Support\CustomerAccountStatus::SUSPENDED) {
+            if ($pauseReason === \Onswitchopensips\Support\CustomerAccountStatus::SUSPENDED) {
                 $attention[] = [
                     'level' => 'critical',
                     'title' => 'Account suspended',
                     'body' => 'Your account was suspended by support. New calls are refused until support reactivates it.',
                 ];
-            } elseif ($pauseReason === \Ownswitch\Support\CustomerAccountStatus::CLOSED) {
+            } elseif ($pauseReason === \Onswitchopensips\Support\CustomerAccountStatus::CLOSED) {
                 $attention[] = [
                     'level' => 'critical',
                     'title' => 'Account closed',
@@ -245,7 +245,7 @@ final class DashboardController extends BaseController
         }
 
         $pdo = $this->db();
-        $tz = \Ownswitch\Support\Timezone::fromUser($this->user($r));
+        $tz = \Onswitchopensips\Support\Timezone::fromUser($this->user($r));
         $svc = new DashboardMetricsService($pdo);
         $metrics = DashboardMetricsService::empty();
         try {
@@ -257,7 +257,7 @@ final class DashboardController extends BaseController
             };
             $metrics = array_merge($metrics, $pack);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] dashboard section ' . $section . ': ' . $e->getMessage());
+            error_log('[onswitchopensips] dashboard section ' . $section . ': ' . $e->getMessage());
         }
 
         $counts = [

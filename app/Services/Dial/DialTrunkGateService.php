@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Dial;
+namespace Onswitchopensips\Services\Dial;
 
-use Ownswitch\Services\Billing\RateCapService;
+use Onswitchopensips\Services\Billing\RateCapService;
 
-use Ownswitch\Services\Settings\SettingsService;
-use Ownswitch\Support\FailoverSipCodes;
+use Onswitchopensips\Services\Settings\SettingsService;
+use Onswitchopensips\Support\FailoverSipCodes;
 use PDO;
 
 /**

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Repositories;
+namespace Onswitchopensips\Repositories;
 
 use PDO;
 
@@ -41,7 +41,7 @@ final class CallerIdGroupRepository extends BaseRepository
                 );
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] callerid trunk column: ' . $e->getMessage());
+            error_log('[onswitchopensips] callerid trunk column: ' . $e->getMessage());
         }
     }
 

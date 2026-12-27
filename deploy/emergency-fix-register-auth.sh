@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Nuclear fix: Ownswitch OpenSIPS MUST digest-challenge REGISTER (401).
+# Nuclear fix: Onswitchopensips OpenSIPS MUST digest-challenge REGISTER (401).
 # Fixes: IP → open 200 without auth, Domain → 483 Too Many Hops.
 #
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/emergency-fix-register-auth.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/emergency-fix-register-auth.sh | sudo bash
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-OWN_ETC=/etc/ownswitch
-ENV_FILE="${OWN_ETC}/ownswitch.env"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+OWN_ETC=/etc/onswitchopensips
+ENV_FILE="${OWN_ETC}/onswitchopensips.env"
 IC="${OWN_ETC}/install.conf"
 CFG=/etc/opensips/opensips.cfg
 FIFO=/run/opensips/opensips_fifo
@@ -32,7 +32,7 @@ git remote -v || true
 git fetch origin main
 git reset --hard origin/main
 
-DOMAIN="$(grep -E '^OWNSWITCH_DOMAIN=' "$IC" 2>/dev/null | cut -d= -f2- || true)"
+DOMAIN="$(grep -E '^ONSWITCHOPENSIPS_DOMAIN=' "$IC" 2>/dev/null | cut -d= -f2- || true)"
 DOMAIN="${DOMAIN:-voip.xceedconnections.com}"
 DNS_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk '{print $1; exit}' || true)"
 DETECT_IP="$(curl -4 -s --max-time 5 ifconfig.me 2>/dev/null || true)"
@@ -47,16 +47,16 @@ fi
 PRIV="$(echo "$LOCAL_IPS" | awk '{print $1}')"
 echo "DOMAIN=$DOMAIN PUBLIC_IP=$PUBLIC_IP DNS=$DNS_IP LOCAL=$LOCAL_IPS"
 
-install -d -m 0755 "$OWN_ETC" /var/backups/ownswitch-config
-grep -vE '^(PRIVATE_IP|PUBLIC_IP|OWNSWITCH_DOMAIN)=' "$IC" > /tmp/ic.$$ 2>/dev/null || true
-{ echo "OWNSWITCH_DOMAIN=${DOMAIN}"; echo "PUBLIC_IP=${PUBLIC_IP}"; echo "PRIVATE_IP=${PRIV}"; cat /tmp/ic.$$; } > "$IC"
+install -d -m 0755 "$OWN_ETC" /var/backups/onswitchopensips-config
+grep -vE '^(PRIVATE_IP|PUBLIC_IP|ONSWITCHOPENSIPS_DOMAIN)=' "$IC" > /tmp/ic.$$ 2>/dev/null || true
+{ echo "ONSWITCHOPENSIPS_DOMAIN=${DOMAIN}"; echo "PUBLIC_IP=${PUBLIC_IP}"; echo "PRIVATE_IP=${PRIV}"; cat /tmp/ic.$$; } > "$IC"
 rm -f /tmp/ic.$$
 touch "$ENV_FILE"
 grep -q '^OPENSIPS_SIP_DOMAIN=' "$ENV_FILE" && sed -i "s/^OPENSIPS_SIP_DOMAIN=.*/OPENSIPS_SIP_DOMAIN=${DOMAIN}/" "$ENV_FILE" || echo "OPENSIPS_SIP_DOMAIN=${DOMAIN}" >>"$ENV_FILE"
 grep -q '^SIP_PUBLIC_IP=' "$ENV_FILE" && sed -i "s/^SIP_PUBLIC_IP=.*/SIP_PUBLIC_IP=${PUBLIC_IP}/" "$ENV_FILE" || echo "SIP_PUBLIC_IP=${PUBLIC_IP}" >>"$ENV_FILE"
 grep -q '^OPENSIPS_ENABLED=' "$ENV_FILE" && sed -i 's/^OPENSIPS_ENABLED=.*/OPENSIPS_ENABLED=1/' "$ENV_FILE" || echo 'OPENSIPS_ENABLED=1' >>"$ENV_FILE"
 
-export OWNSWITCH_DOMAIN="$DOMAIN" PUBLIC_IP="$PUBLIC_IP" PRIVATE_IP="$PRIV" SIP_PORT="${SIP_PORT:-5060}"
+export ONSWITCHOPENSIPS_DOMAIN="$DOMAIN" PUBLIC_IP="$PUBLIC_IP" PRIVATE_IP="$PRIV" SIP_PORT="${SIP_PORT:-5060}"
 
 # Template must exist with digest REGISTER
 TPL="$SRC/deploy/templates/opensips.cfg.tpl"
@@ -73,7 +73,7 @@ set -e
 if [[ "$rc50" -ne 0 ]]; then
   echo "FATAL: stage 50 failed (exit $rc50). Live cfg was NOT replaced — that is why you still see open 200 / 483."
   echo "Last install log lines:"
-  tail -n 80 /var/log/ownswitch-install.log 2>/dev/null || true
+  tail -n 80 /var/log/onswitchopensips-install.log 2>/dev/null || true
   exit 1
 fi
 
@@ -94,7 +94,7 @@ sed -n "${reg_line},$((reg_line+30))p" "$CFG"
 # Ensure systemd uses this cfg
 if systemctl cat opensips 2>/dev/null | grep -qE 'ExecStart=.*opensips'; then
   install -d /etc/systemd/system/opensips.service.d
-  cat >/etc/systemd/system/opensips.service.d/ownswitch.conf <<EOF
+  cat >/etc/systemd/system/opensips.service.d/onswitchopensips.conf <<EOF
 [Service]
 Type=simple
 ExecStart=
@@ -120,10 +120,10 @@ systemctl --no-pager -l status opensips | head -n 25 || true
 ss -ulnp 2>/dev/null | grep -E ':5060\b' || true
 
 # Sync passwords into subscriber.password
-CUR="$(readlink -f /opt/ownswitch/current 2>/dev/null || true)"
+CUR="$(readlink -f /opt/onswitchopensips/current 2>/dev/null || true)"
 bash "$SRC/deploy/refresh-ui.sh" || true
-CUR="$(readlink -f /opt/ownswitch/current)"
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
+CUR="$(readlink -f /opt/onswitchopensips/current)"
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
 mysql --protocol=socket -uroot opensips -e \
   "SELECT username, IF(password IS NULL OR password='', 'EMPTY','set') pwd FROM subscriber;" 2>/dev/null || true
 
@@ -180,4 +180,4 @@ echo "OK: digest challenge works for Domain + IP."
 echo "Next:"
 echo "  1) Portal → SIP Users → owner → set password Openaccount@12345. → Save"
 echo "  2) Softphone: User=owner Pass=... Domain=${PUBLIC_IP} Proxy=BLANK Port=5060 UDP"
-echo "  3) sudo -u ownswitch env OWNSWITCH_ENV_FILE=$ENV_FILE php $CUR/bin/test-sip-register.php owner 'Openaccount@12345.'"
+echo "  3) sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=$ENV_FILE php $CUR/bin/test-sip-register.php owner 'Openaccount@12345.'"

@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Security;
+namespace Onswitchopensips\Tests\Security;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Middleware\RoleMiddleware;
-use Ownswitch\Middleware\TenantMiddleware;
-use Ownswitch\Repositories\CustomerRepository;
-use Ownswitch\Repositories\SipAccountRepository;
-use Ownswitch\Services\Cdr\CdrSearchService;
-use Ownswitch\Support\TenantScope;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Middleware\RoleMiddleware;
+use Onswitchopensips\Middleware\TenantMiddleware;
+use Onswitchopensips\Repositories\CustomerRepository;
+use Onswitchopensips\Repositories\SipAccountRepository;
+use Onswitchopensips\Services\Cdr\CdrSearchService;
+use Onswitchopensips\Support\TenantScope;
+use Onswitchopensips\Tests\TestCase;
 
 final class TenantIsolationTest extends TestCase
 {

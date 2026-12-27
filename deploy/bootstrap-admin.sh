@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Fix DB env key names, migrate, create admin. Portal login is already serving.
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/bootstrap-admin.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/bootstrap-admin.sh | sudo bash
 set -Eeuo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
-ENVF=/etc/ownswitch/ownswitch.env
-CUR=$(readlink -f /opt/ownswitch/current)
-DOMAIN=$(grep -E '^OWNSWITCH_DOMAIN=' /etc/ownswitch/install.conf 2>/dev/null | cut -d= -f2- || echo voip.xceedconnections.com)
-EMAIL="${OWNSWITCH_ADMIN_EMAIL:-admin@${DOMAIN}}"
-PASS="${OWN_SWITCH_ADMIN_PASS:-$(openssl rand -base64 16 | tr -d '/+=' | head -c 16)Aa1!}"
+SRC=/opt/onswitchopensips-src
+ENVF=/etc/onswitchopensips/onswitchopensips.env
+CUR=$(readlink -f /opt/onswitchopensips/current)
+DOMAIN=$(grep -E '^ONSWITCHOPENSIPS_DOMAIN=' /etc/onswitchopensips/install.conf 2>/dev/null | cut -d= -f2- || echo voip.xceedconnections.com)
+EMAIL="${ONSWITCHOPENSIPS_ADMIN_EMAIL:-admin@${DOMAIN}}"
+PASS="${ONSWITCHOPENSIPS_ADMIN_PASS:-$(openssl rand -base64 16 | tr -d '/+=' | head -c 16)Aa1!}"
 
 git -C "$SRC" fetch --depth 1 origin main >/dev/null 2>&1 || true
 git -C "$SRC" reset --hard origin/main >/dev/null 2>&1 || true
@@ -33,7 +33,7 @@ if [[ -f "$ENVF" ]]; then
   # SESSION secure for HTTPS
   grep -q '^SESSION_SECURE=' "$ENVF" || echo 'SESSION_SECURE=true' >>"$ENVF"
   chmod 640 "$ENVF"
-  chown root:ownswitch "$ENVF"
+  chown root:onswitchopensips "$ENVF"
 else
   echo "FATAL: $ENVF missing. Re-run: sudo APP_SRC=$SRC $SRC/deploy/install.sh --only 90 --yes"
   exit 1
@@ -55,38 +55,38 @@ if [[ ! -f "$MIG" ]]; then
   exit 1
 fi
 echo "Running: $MIG"
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENVF" php "$MIG" --create-db 2>&1 || \
-  env OWNSWITCH_ENV_FILE="$ENVF" php "$MIG" --create-db 2>&1 || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENVF" php "$MIG" --create-db 2>&1 || \
+  env ONSWITCHOPENSIPS_ENV_FILE="$ENVF" php "$MIG" --create-db 2>&1 || true
 
 echo "Creating admin ${EMAIL}…"
 set +e
-OUT=$(printf '%s' "$PASS" | env OWNSWITCH_ENV_FILE="$ENVF" php "$CUR/bin/create-admin.php" --email="$EMAIL" --name=Admin --password-stdin 2>&1)
+OUT=$(printf '%s' "$PASS" | env ONSWITCHOPENSIPS_ENV_FILE="$ENVF" php "$CUR/bin/create-admin.php" --email="$EMAIL" --name=Admin --password-stdin 2>&1)
 RC=$?
 set -e
 echo "$OUT"
 # Also try create_admin.php if hyphenated failed
 if [[ $RC -ne 0 && $RC -ne 10 ]]; then
   set +e
-  OUT=$(env OWNSWITCH_ENV_FILE="$ENVF" php "$CUR/bin/create_admin.php" --email="$EMAIL" --name=Admin --password="$PASS" 2>&1)
+  OUT=$(env ONSWITCHOPENSIPS_ENV_FILE="$ENVF" php "$CUR/bin/create_admin.php" --email="$EMAIL" --name=Admin --password="$PASS" 2>&1)
   RC=$?
   set -e
   echo "$OUT"
 fi
 
 umask 077
-cat > /root/ownswitch-credentials.txt <<EOF
-Ownswitch admin
+cat > /root/onswitchopensips-credentials.txt <<EOF
+Onswitchopensips admin
 URL:      https://${DOMAIN}/login
 Email:    ${EMAIL}
 Password: ${PASS}
 create-admin exit: ${RC} (0=created 10=exists)
 Generated: $(date -u -Iseconds)
 EOF
-chmod 600 /root/ownswitch-credentials.txt
+chmod 600 /root/onswitchopensips-credentials.txt
 
 echo
 echo "=== credentials ==="
-cat /root/ownswitch-credentials.txt
+cat /root/onswitchopensips-credentials.txt
 echo
 echo "=== probes ==="
 curl -ks -o /dev/null -w 'GET /      -> %{http_code}\n' "https://127.0.0.1/" -H "Host: ${DOMAIN}"

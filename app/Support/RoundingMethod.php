@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /**
  * Per-SIP / per-trunk money rounding for call charges.

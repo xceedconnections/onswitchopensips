@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Support;
+namespace Onswitchopensips\Tests\Support;
 
-use Ownswitch\Support\SdpAddress;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Support\SdpAddress;
+use Onswitchopensips\Tests\TestCase;
 
 final class SdpAddressTest extends TestCase
 {

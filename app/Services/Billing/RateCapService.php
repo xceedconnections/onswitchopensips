@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Billing;
+namespace Onswitchopensips\Services\Billing;
 
 use PDO;
 
@@ -235,7 +235,7 @@ final class RateCapService
         if ($u === '') {
             return ['cap' => null, 'type' => self::TYPE_INTRA, 'customer_id' => null];
         }
-        $snap = \Ownswitch\Services\Dial\DialSnapshotCache::sipByUsername($u);
+        $snap = \Onswitchopensips\Services\Dial\DialSnapshotCache::sipByUsername($u);
         if (is_array($snap) && (string) ($snap['status'] ?? '') === 'active') {
             $cid = $snap['customer_id'] ?? null;
             return [
@@ -274,7 +274,7 @@ final class RateCapService
     /** @return array{cap:?string,type:string} */
     private function trunkCapRow(int $trunkId): array
     {
-        $snap = \Ownswitch\Services\Dial\DialSnapshotCache::trunk($trunkId);
+        $snap = \Onswitchopensips\Services\Dial\DialSnapshotCache::trunk($trunkId);
         if (is_array($snap)) {
             return $this->capFromTrunkRow($snap);
         }

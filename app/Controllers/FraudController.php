@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Repositories\BaseRepository;
-use Ownswitch\Services\Fraud\SignalingFraudService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Repositories\BaseRepository;
+use Onswitchopensips\Services\Fraud\SignalingFraudService;
 
 final class FraudController extends BaseController
 {
@@ -89,7 +89,7 @@ final class FraudController extends BaseController
         $this->audit($r, 'fraud_rule_update', 'fraud_rules', $id, $before, [
             'threshold' => $threshold, 'window_seconds' => (int) $window, 'action' => $action, 'status' => $status,
         ]);
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('fraud-rule');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('fraud-rule');
         return $this->redirect($r, '/fraud', 'Fraud rule updated.');
     }
 }

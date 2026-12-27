@@ -3,7 +3,7 @@
 $adminSip = is_array($adminSip ?? null) ? $adminSip : [];
 $adminSipPlain = (string) ($adminSipPlain ?? '');
 $adminSipUserShown = (string) ($adminSipUserShown ?? '');
-$adminSipPhoneType = \Ownswitch\Services\Sip\AdminSipService::normalizePhoneType((string) ($adminSipPhoneType ?? 'webphone'));
+$adminSipPhoneType = \Onswitchopensips\Services\Sip\AdminSipService::normalizePhoneType((string) ($adminSipPhoneType ?? 'webphone'));
 $adminSipHost = trim((string) ($adminSipHost ?? ''));
 ?>
 <div class="os-panel p-3 mb-3">
@@ -88,7 +88,7 @@ $adminSipHost = trim((string) ($adminSipHost ?? ''));
                 <?php foreach ($adminSip as $row):
                     $id = (int) ($row['id'] ?? 0);
                     $user = (string) ($row['username'] ?? '');
-                    $ptype = \Ownswitch\Services\Sip\AdminSipService::normalizePhoneType((string) ($row['admin_phone_type'] ?? 'webphone'));
+                    $ptype = \Onswitchopensips\Services\Sip\AdminSipService::normalizePhoneType((string) ($row['admin_phone_type'] ?? 'webphone'));
                     ?>
                     <tr>
                         <td class="os-mono"><?= e($user) ?></td>

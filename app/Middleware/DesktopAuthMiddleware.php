@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Middleware;
+namespace Onswitchopensips\Middleware;
 
-use Ownswitch\App;
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Repositories\UserRepository;
-use Ownswitch\Services\Desktop\DesktopApiGate;
-use Ownswitch\Services\Desktop\DesktopTokenService;
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\App;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Repositories\UserRepository;
+use Onswitchopensips\Services\Desktop\DesktopApiGate;
+use Onswitchopensips\Services\Desktop\DesktopTokenService;
+use Onswitchopensips\Support\TenantScope;
 
 /** Bearer token auth for /api/desktop/* (no session / CSRF). */
 final class DesktopAuthMiddleware implements MiddlewareInterface

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /**
  * Navigation — OpenSIPS-backed portal features (no duplicate paths).
@@ -119,11 +119,11 @@ final class Menu
         ];
         $features = null;
         try {
-            $features = new \Ownswitch\Services\Access\FeatureVisibilityService(\Ownswitch\App::db());
+            $features = new \Onswitchopensips\Services\Access\FeatureVisibilityService(\Onswitchopensips\App::db());
         } catch (\Throwable) {
             $features = null;
         }
-        $isVendor = \Ownswitch\Services\Access\FeatureVisibilityService::isVendorUser($user);
+        $isVendor = \Onswitchopensips\Services\Access\FeatureVisibilityService::isVendorUser($user);
         $out = [];
         foreach ($sections as [$label, $items]) {
             $visible = [];
@@ -190,7 +190,7 @@ final class Menu
 
         $features = null;
         try {
-            $features = new \Ownswitch\Services\Access\FeatureVisibilityService(\Ownswitch\App::db());
+            $features = new \Onswitchopensips\Services\Access\FeatureVisibilityService(\Onswitchopensips\App::db());
         } catch (\Throwable) {
             $features = null;
         }

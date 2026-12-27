@@ -1,0 +1,24 @@
+# Managed by Onswitchopensips installer - rendered from deploy/templates/systemd/onswitchopensips-scheduler.service
+# One-shot cron-style tick, fired every minute by onswitchopensips-scheduler.timer.
+# Contract: `php bin/console schedule:run` executes due jobs (report:rollup, provision:sync, fraud:scan, ...).
+[Unit]
+Description=Onswitchopensips scheduler tick
+After=mysql.service redis-server.service
+ConditionPathExists=@@OWN_OPT@@/current/bin/console
+
+[Service]
+Type=oneshot
+User=onswitchopensips
+Group=onswitchopensips
+WorkingDirectory=@@OWN_OPT@@/current
+EnvironmentFile=@@OWN_ETC@@/onswitchopensips.env
+Environment=ONSWITCHOPENSIPS_ENV_FILE=@@OWN_ETC@@/onswitchopensips.env
+ExecStart=/usr/bin/php @@OWN_OPT@@/current/bin/console schedule:run
+TimeoutStartSec=300
+StandardOutput=append:@@OWN_LOG@@/scheduler.log
+StandardError=append:@@OWN_LOG@@/scheduler.log
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=@@OWN_VAR@@ @@OWN_LOG@@

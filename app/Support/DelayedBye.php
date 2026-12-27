@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 use PDO;
 
@@ -244,7 +244,7 @@ final class DelayedBye
                     $pdo->exec("ALTER TABLE carrier_trunks ADD COLUMN `{$col}` {$def}");
                 }
             } catch (\Throwable $e) {
-                error_log('[ownswitch] delayed_bye ensure ' . $col . ': ' . $e->getMessage());
+                error_log('[onswitchopensips] delayed_bye ensure ' . $col . ': ' . $e->getMessage());
             }
         }
         $done = true;

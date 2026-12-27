@@ -1,36 +1,36 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Ownswitch — hard-repair broken HTTP/HTTPS portal (PR_END_OF_FILE_ERROR /
+# Onswitchopensips — hard-repair broken HTTP/HTTPS portal (PR_END_OF_FILE_ERROR /
 # empty reply on :80/:443), then migrations + admin password.
 #
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/fix-portal-web.sh \
-#     | sudo OWN_SWITCH_ADMIN_PASS='Openaccount@123.' bash
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/fix-portal-web.sh \
+#     | sudo ONSWITCHOPENSIPS_ADMIN_PASS='Openaccount@123.' bash
 # =============================================================================
 set -Eeuo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-OWN_OPT="${OWNSWITCH_OPT:-/opt/ownswitch}"
-OWN_ETC="${OWNSWITCH_ETC:-/etc/ownswitch}"
-OWN_VAR="${OWNSWITCH_VAR:-/var/lib/ownswitch}"
-ENV_FILE="${OWN_ETC}/ownswitch.env"
-DOMAIN="${OWNSWITCH_DOMAIN:-voip.xceedconnections.com}"
-EMAIL="${OWNSWITCH_ADMIN_EMAIL:-admin@${DOMAIN}}"
-PASS="${OWN_SWITCH_ADMIN_PASS:-${OWNSWITCH_ADMIN_PASS:-}}"
-REPO="https://github.com/xceedconnections/OWNswitchOpensips.git"
-TLS_DIR="/etc/ssl/ownswitch"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+OWN_OPT="${ONSWITCHOPENSIPS_OPT:-/opt/onswitchopensips}"
+OWN_ETC="${ONSWITCHOPENSIPS_ETC:-/etc/onswitchopensips}"
+OWN_VAR="${ONSWITCHOPENSIPS_VAR:-/var/lib/onswitchopensips}"
+ENV_FILE="${OWN_ETC}/onswitchopensips.env"
+DOMAIN="${ONSWITCHOPENSIPS_DOMAIN:-voip.xceedconnections.com}"
+EMAIL="${ONSWITCHOPENSIPS_ADMIN_EMAIL:-admin@${DOMAIN}}"
+PASS="${ONSWITCHOPENSIPS_ADMIN_PASS:-${ONSWITCHOPENSIPS_ADMIN_PASS:-}}"
+REPO="https://github.com/xceedconnections/onswitchopensips.git"
+TLS_DIR="/etc/ssl/onswitchopensips"
 PUBLIC_IP="$(curl -4 -fsS --max-time 5 https://api.ipify.org 2>/dev/null || hostname -I | awk '{print $1}')"
 
 log() { printf '[%s] %s\n' "$(date -u +%H:%M:%S)" "$*"; }
 die() { printf 'FATAL: %s\n' "$*" >&2; exit 1; }
 
-[[ -n "$PASS" ]] || die "Set OWN_SWITCH_ADMIN_PASS"
+[[ -n "$PASS" ]] || die "Set ONSWITCHOPENSIPS_ADMIN_PASS"
 (( ${#PASS} >= 12 )) || die "Admin password must be at least 12 characters"
 
 export DEBIAN_FRONTEND=noninteractive
-export OWNSWITCH_DOMAIN="$DOMAIN"
-export OWNSWITCH_ADMIN_EMAIL="$EMAIL"
-export OWN_SWITCH_ADMIN_PASS="$PASS"
+export ONSWITCHOPENSIPS_DOMAIN="$DOMAIN"
+export ONSWITCHOPENSIPS_ADMIN_EMAIL="$EMAIL"
+export ONSWITCHOPENSIPS_ADMIN_PASS="$PASS"
 export APP_SRC="$SRC"
 export PUBLIC_IP
 export NON_INTERACTIVE=1
@@ -73,7 +73,7 @@ if [[ ! -s "$CERT" || ! -s "$KEY" ]]; then
   [[ -n "$PUBLIC_IP" ]] && san="${san},IP:${PUBLIC_IP}"
   ( umask 077
     openssl req -x509 -newkey rsa:3072 -sha256 -nodes -days 825 \
-      -subj "/CN=${DOMAIN}/O=Ownswitch" -addext "subjectAltName=${san}" \
+      -subj "/CN=${DOMAIN}/O=Onswitchopensips" -addext "subjectAltName=${san}" \
       -keyout "$KEY" -out "$CERT" )
   chmod 0640 "$KEY"; chmod 0644 "$CERT"
 fi
@@ -86,23 +86,23 @@ unset TLS_CERT_FILE TLS_KEY_FILE || true
 bash "${SRC}/deploy/install.sh" --only 80 --yes --non-interactive
 
 # Ensure enabled site + no default conflict
-ln -sfn /etc/nginx/sites-available/ownswitch.conf /etc/nginx/sites-enabled/ownswitch.conf
+ln -sfn /etc/nginx/sites-available/onswitchopensips.conf /etc/nginx/sites-enabled/onswitchopensips.conf
 rm -f /etc/nginx/sites-enabled/default
 
 # If LE paths are configured but missing, fall back to self-signed in the live conf
-if grep -q '/etc/letsencrypt/live/' /etc/nginx/sites-available/ownswitch.conf 2>/dev/null; then
+if grep -q '/etc/letsencrypt/live/' /etc/nginx/sites-available/onswitchopensips.conf 2>/dev/null; then
   if [[ ! -s "/etc/letsencrypt/live/${DOMAIN}/fullchain.pem" ]]; then
     log "Let's Encrypt files missing — rewriting vhost to self-signed…"
     sed -i -E \
       -e "s|ssl_certificate[[:space:]]+[^;]+;|ssl_certificate     ${CERT};|" \
       -e "s|ssl_certificate_key[[:space:]]+[^;]+;|ssl_certificate_key ${KEY};|" \
-      /etc/nginx/sites-available/ownswitch.conf
+      /etc/nginx/sites-available/onswitchopensips.conf
   fi
 fi
 
 nginx -t || {
   log "nginx -t failed — dumping conf head:"
-  head -n 80 /etc/nginx/sites-available/ownswitch.conf || true
+  head -n 80 /etc/nginx/sites-available/onswitchopensips.conf || true
   die "nginx configuration invalid"
 }
 
@@ -133,25 +133,25 @@ CUR="$(readlink -f "${OWN_OPT}/current" 2>/dev/null || true)"
 [[ -f "$ENV_FILE" ]] || die "${ENV_FILE} missing"
 
 log "Migrations…"
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "${CUR}/bin/migrate.php" \
-  || env OWNSWITCH_ENV_FILE="$ENV_FILE" php "${CUR}/bin/migrate.php" \
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "${CUR}/bin/migrate.php" \
+  || env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "${CUR}/bin/migrate.php" \
   || die "migrate failed"
 
 TABLES="$(mysql --protocol=socket -uroot -N -B -e \
-  "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='ownswitch'" || echo 0)"
-log "ownswitch tables: ${TABLES}"
-[[ "${TABLES}" -gt 5 ]] || die "ownswitch DB still empty"
+  "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='onswitchopensips'" || echo 0)"
+log "onswitchopensips tables: ${TABLES}"
+[[ "${TABLES}" -gt 5 ]] || die "onswitchopensips DB still empty"
 
 log "Admin ${EMAIL}…"
-printf '%s' "$PASS" | runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" \
+printf '%s' "$PASS" | runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" \
   php "${CUR}/bin/create-admin.php" --email="$EMAIL" --password-stdin --reset-password \
   || die "create-admin failed"
 
-install -d -m 0750 -o ownswitch -g ownswitch "${OWN_VAR}/storage/cache" "${OWN_VAR}/storage/uploads" 2>/dev/null || true
-chmod 0755 /opt/ownswitch /opt/ownswitch/releases 2>/dev/null || true
+install -d -m 0750 -o onswitchopensips -g onswitchopensips "${OWN_VAR}/storage/cache" "${OWN_VAR}/storage/uploads" 2>/dev/null || true
+chmod 0755 /opt/onswitchopensips /opt/onswitchopensips/releases 2>/dev/null || true
 chmod 0751 "$CUR" 2>/dev/null || true
 chmod -R go+rX "${CUR}/public" 2>/dev/null || true
-id www-data >/dev/null 2>&1 && usermod -aG ownswitch www-data 2>/dev/null || true
+id www-data >/dev/null 2>&1 && usermod -aG onswitchopensips www-data 2>/dev/null || true
 
 systemctl restart php8.3-fpm
 systemctl reload nginx
@@ -163,23 +163,23 @@ if command -v ufw >/dev/null && ufw status 2>/dev/null | grep -qi 'Status: activ
 fi
 
 umask 077
-cat > /root/ownswitch-credentials.txt <<EOF
-Ownswitch admin
+cat > /root/onswitchopensips-credentials.txt <<EOF
+Onswitchopensips admin
 URL:      https://${DOMAIN}/login
 Email:    ${EMAIL}
 Password: ${PASS}
 Note:     Browser may warn about self-signed TLS until Let's Encrypt is issued.
 Generated: $(date -u -Iseconds)
 EOF
-chmod 600 /root/ownswitch-credentials.txt
+chmod 600 /root/onswitchopensips-credentials.txt
 
 LOGIN_CODE="$(curl -sk -o /tmp/ow-login.html -w '%{http_code}' --max-time 10 https://127.0.0.1/login -H "Host: ${DOMAIN}" || true)"
 log "GET /login -> HTTP ${LOGIN_CODE}"
 head -c 200 /tmp/ow-login.html; echo
 
 [[ "$LOGIN_CODE" == "200" ]] || {
-  tail -n 50 /var/log/nginx/ownswitch.error.log 2>/dev/null || true
-  tail -n 50 /var/log/ownswitch/php-fpm-error.log 2>/dev/null || true
+  tail -n 50 /var/log/nginx/onswitchopensips.error.log 2>/dev/null || true
+  tail -n 50 /var/log/onswitchopensips/php-fpm-error.log 2>/dev/null || true
   die "login page not 200 (got ${LOGIN_CODE})"
 }
 
@@ -187,5 +187,5 @@ echo
 echo "OK — portal web stack repaired."
 echo "  Open:  https://${DOMAIN}/login"
 echo "  Email: ${EMAIL}"
-echo "  Pass:  (in /root/ownswitch-credentials.txt)"
+echo "  Pass:  (in /root/onswitchopensips-credentials.txt)"
 echo "  If Firefox still shows a cert warning: accept the temporary self-signed cert, or run stage 80 again after DNS A points here for Let's Encrypt."

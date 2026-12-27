@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Http;
+namespace Onswitchopensips\Http;
 
-use Ownswitch\App;
+use Onswitchopensips\App;
 
 final class Response
 {

@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # Make softphone REGISTER work: use_domain=0, repair OpenSIPS, optional live REGISTER test.
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/fix-softphone-now.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/fix-softphone-now.sh | sudo bash
 #
 # Optional live test after you set a password in the portal:
-#   sudo bash /opt/ownswitch-src/deploy/fix-softphone-now.sh myuser 'MyPassword123!'
+#   sudo bash /opt/onswitchopensips-src/deploy/fix-softphone-now.sh myuser 'MyPassword123!'
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
 TEST_USER="${1:-}"
 TEST_PASS="${2:-}"
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-OWN_ETC=/etc/ownswitch
-ENV_FILE="${OWN_ETC}/ownswitch.env"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+OWN_ETC=/etc/onswitchopensips
+ENV_FILE="${OWN_ETC}/onswitchopensips.env"
 cd "$SRC"
 git fetch origin main && git reset --hard origin/main
 
-DOMAIN="$(grep -E '^OWNSWITCH_DOMAIN=' "${OWN_ETC}/install.conf" 2>/dev/null | cut -d= -f2- || true)"
+DOMAIN="$(grep -E '^ONSWITCHOPENSIPS_DOMAIN=' "${OWN_ETC}/install.conf" 2>/dev/null | cut -d= -f2- || true)"
 DOMAIN="${DOMAIN:-voip.xceedconnections.com}"
 DNS_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk '{print $1; exit}' || true)"
 PUB="$(curl -4 -s --max-time 5 ifconfig.me 2>/dev/null || true)"
@@ -38,10 +38,10 @@ command -v ufw >/dev/null && {
 }
 
 bash "$SRC/deploy/refresh-ui.sh"
-CUR=$(readlink -f /opt/ownswitch/current)
+CUR=$(readlink -f /opt/onswitchopensips/current)
 
 # Align portal SIP domains to realm
-mysql --protocol=socket -uroot ownswitch -e "UPDATE sip_accounts SET domain='${DOMAIN}';" 2>/dev/null || true
+mysql --protocol=socket -uroot onswitchopensips -e "UPDATE sip_accounts SET domain='${DOMAIN}';" 2>/dev/null || true
 
 echo "== OpenSIPS listening =="
 ss -ulnp | grep ':5060' || echo "FAIL: no UDP 5060 listener"
@@ -57,9 +57,9 @@ mysql --protocol=socket -uroot opensips -e "SELECT id,username,domain,LEFT(ha1,1
 
 if [[ -n "$TEST_USER" && -n "$TEST_PASS" ]]; then
   echo "== Live REGISTER test as ${TEST_USER} =="
-  runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" \
+  runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" \
     php "$CUR/bin/test-sip-register.php" "$TEST_USER" "$TEST_PASS" || \
-    env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/test-sip-register.php" "$TEST_USER" "$TEST_PASS" || true
+    env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/test-sip-register.php" "$TEST_USER" "$TEST_PASS" || true
   mysql --protocol=socket -uroot opensips -e "SELECT username,domain,contact,expires FROM location;" || true
 fi
 

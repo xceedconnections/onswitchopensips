@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /** Client address helpers for CDRs. Loopback is the local WebSocket proxy, not the user. */
 final class CallerIp

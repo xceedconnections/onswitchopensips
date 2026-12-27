@@ -2,27 +2,27 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\App;
-use Ownswitch\Http\Request;
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Repositories\BaseRepository;
-use Ownswitch\Repositories\SipAccountRepository;
-use Ownswitch\Services\Dnc\DncService;
-use Ownswitch\Services\Routing\OpensipsRoutingSync;
-use Ownswitch\Services\Sip\SharedSipIpService;
-use Ownswitch\Services\Sip\SipOptionsProbe;
-use Ownswitch\Services\Sip\SipPresenceService;
-use Ownswitch\Services\Media\RecordingService;
-use Ownswitch\Services\StirShaken\StirShakenCertificateService;
-use Ownswitch\Support\Crypto;
-use Ownswitch\Support\DstFormat;
-use Ownswitch\Support\DstPrefixMap;
-use Ownswitch\Support\MediaPolicy;
-use Ownswitch\Support\SipCodecs;
-use Ownswitch\Support\SipHosts;
-use Ownswitch\Support\SipPeerOptions;
+use Onswitchopensips\App;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Repositories\BaseRepository;
+use Onswitchopensips\Repositories\SipAccountRepository;
+use Onswitchopensips\Services\Dnc\DncService;
+use Onswitchopensips\Services\Routing\OpensipsRoutingSync;
+use Onswitchopensips\Services\Sip\SharedSipIpService;
+use Onswitchopensips\Services\Sip\SipOptionsProbe;
+use Onswitchopensips\Services\Sip\SipPresenceService;
+use Onswitchopensips\Services\Media\RecordingService;
+use Onswitchopensips\Services\StirShaken\StirShakenCertificateService;
+use Onswitchopensips\Support\Crypto;
+use Onswitchopensips\Support\DstFormat;
+use Onswitchopensips\Support\DstPrefixMap;
+use Onswitchopensips\Support\MediaPolicy;
+use Onswitchopensips\Support\SipCodecs;
+use Onswitchopensips\Support\SipHosts;
+use Onswitchopensips\Support\SipPeerOptions;
 
 /**
  * SIP Users — OpenSIPS subscriber auth, fixed-host port, media/record, and peer signalling params.
@@ -105,7 +105,7 @@ final class SipUserController extends CrudController
                 );
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] sip dnc_group_id ensure: ' . $e->getMessage());
+            error_log('[onswitchopensips] sip dnc_group_id ensure: ' . $e->getMessage());
         }
     }
 
@@ -221,7 +221,7 @@ final class SipUserController extends CrudController
                 'type' => 'select',
                 'options' => SipPeerOptions::CALLER_ID_MODE,
                 'default' => 'passthrough',
-                'help' => 'Web dialer: any mode works — the CallerID field is sent as X-Ownswitch-Cli and applied by OpenSIPS. Softphone/ViciDial: Passthrough = From user; Softphone Display Name = digits in From display; Portal forced = CallerID number saved on this SIP user.',
+                'help' => 'Web dialer: any mode works — the CallerID field is sent as X-Onswitchopensips-Cli and applied by OpenSIPS. Softphone/ViciDial: Passthrough = From user; Softphone Display Name = digits in From display; Portal forced = CallerID number saved on this SIP user.',
                 'section' => 'CLI and dial format',
             ],
             [
@@ -264,8 +264,8 @@ final class SipUserController extends CrudController
                 'name' => 'dst_format',
                 'label' => 'Destination format',
                 'type' => 'select',
-                'options' => \Ownswitch\Support\DstFormat::OPTIONS,
-                'default' => \Ownswitch\Support\DstFormat::AS_IS,
+                'options' => \Onswitchopensips\Support\DstFormat::OPTIONS,
+                'default' => \Onswitchopensips\Support\DstFormat::AS_IS,
                 'list' => true,
                 'help' => 'Rewrite the dialled number before the trunk. E.164 with + : 12135550123 → +12135550123. Trunk Destination format is applied after this.',
                 'section' => 'CLI and dial format',
@@ -389,7 +389,7 @@ final class SipUserController extends CrudController
                 'min' => 60,
                 'max' => 604800,
                 'default' => '0',
-                'system_seconds' => (new \Ownswitch\Services\Settings\MaxCallDuration($this->db()))->systemDefault(),
+                'system_seconds' => (new \Onswitchopensips\Services\Settings\MaxCallDuration($this->db()))->systemDefault(),
                 'help' => 'Default uses Settings → Prepaid hard max call duration. Custom sets a max in seconds for this SIP user (dialog timeout).',
                 'section' => 'Routing & media',
             ],
@@ -419,7 +419,7 @@ final class SipUserController extends CrudController
                 'name' => 'rounding_method',
                 'label' => 'Rounding Method',
                 'type' => 'select',
-                'options' => \Ownswitch\Support\RoundingMethod::options(),
+                'options' => \Onswitchopensips\Support\RoundingMethod::options(),
                 'default' => 'exact',
                 'list' => true,
                 'help' => 'How this SIP user’s sell charge is rounded. Exact keeps the calculated amount (e.g. 0.00065). Roundup ceilings to 4 decimals (0.00065 → 0.0007). Tariff rates are unchanged.',
@@ -488,7 +488,7 @@ final class SipUserController extends CrudController
         try {
             $u = strtolower(trim((string) ($existing['username'] ?? '')));
             if ($u !== '') {
-                $map = (new \Ownswitch\Services\Dial\AsrCooldownService($this->db()))->activeBlocksByUsername();
+                $map = (new \Onswitchopensips\Services\Dial\AsrCooldownService($this->db()))->activeBlocksByUsername();
                 $asrBlock = $map[$u] ?? null;
             }
         } catch (\Throwable) {
@@ -553,7 +553,7 @@ final class SipUserController extends CrudController
             App::session()->flash(
                 'warning',
                 'Cannot read OpenSIPS registrations: '
-                . ($prov->initError() !== '' ? $prov->initError() : 'OPENSIPS_DB_* / OPENSIPS_ENABLED missing in ownswitch.env')
+                . ($prov->initError() !== '' ? $prov->initError() : 'OPENSIPS_DB_* / OPENSIPS_ENABLED missing in onswitchopensips.env')
             );
         }
         // List HTML must stay fast — OPTIONS probes run only via /api/live/sip-presence (JS poll).
@@ -600,7 +600,7 @@ final class SipUserController extends CrudController
         unset($row);
         // Hide latency while ASR cool-down firewall DENY is active for that SIP user.
         try {
-            $asrMap = (new \Ownswitch\Services\Dial\AsrCooldownService($this->db()))->activeBlocksByUsername();
+            $asrMap = (new \Onswitchopensips\Services\Dial\AsrCooldownService($this->db()))->activeBlocksByUsername();
             foreach ($rows as &$row) {
                 $u = strtolower(trim((string) ($row['username'] ?? '')));
                 $block = ($u !== '' && isset($asrMap[$u])) ? $asrMap[$u] : null;
@@ -847,9 +847,9 @@ final class SipUserController extends CrudController
         if ($data['rate_cap'] === null) {
             $data['rate_cap_type'] = '';
         } else {
-            $data['rate_cap_type'] = \Ownswitch\Services\Billing\RateCapService::normalizeType($data['rate_cap_type'] ?? 'intra');
+            $data['rate_cap_type'] = \Onswitchopensips\Services\Billing\RateCapService::normalizeType($data['rate_cap_type'] ?? 'intra');
         }
-        $data['rounding_method'] = \Ownswitch\Support\RoundingMethod::normalize($data['rounding_method'] ?? 'exact');
+        $data['rounding_method'] = \Onswitchopensips\Support\RoundingMethod::normalize($data['rounding_method'] ?? 'exact');
         $rawLists = $data['cli_restriction_ids'] ?? null;
         unset($data['cli_restriction_ids']);
         $ids = [];
@@ -875,7 +875,7 @@ final class SipUserController extends CrudController
         }
         $row = $this->repo()->findInternal($id);
         $prov = OpensipsProvisioner::fromConfig();
-        $fw = new \Ownswitch\Services\System\SipPeerFirewallService();
+        $fw = new \Onswitchopensips\Services\System\SipPeerFirewallService();
         $connMode = $this->resolveConnectionMode($row ?? $data);
         if ($row) {
             if (!$prov->enabled()) {
@@ -916,7 +916,7 @@ final class SipUserController extends CrudController
                         $prov->reloadAddresses();
                     }
                 } catch (\Throwable $e) {
-                    error_log('[ownswitch] OpenSIPS provision SIP user: ' . $e->getMessage());
+                    error_log('[onswitchopensips] OpenSIPS provision SIP user: ' . $e->getMessage());
                     App::session()->flash('warning', 'Saved, but OpenSIPS provisioning failed: ' . mb_substr($e->getMessage(), 0, 240));
                 }
             }
@@ -937,12 +937,12 @@ final class SipUserController extends CrudController
                 } else {
                     $fw->remove((string) $row['username']);
                 }
-                $pol = (new \Ownswitch\Services\System\SipFirewallPolicyService($this->db()))->ensure();
+                $pol = (new \Onswitchopensips\Services\System\SipFirewallPolicyService($this->db()))->ensure();
                 if (!$pol['ok']) {
                     App::session()->flash('warning', 'SIP firewall mode (' . $pol['mode'] . ') failed: ' . mb_substr($pol['detail'], 0, 160));
                 }
             } catch (\Throwable $e) {
-                error_log('[ownswitch] SIP peer firewall: ' . $e->getMessage());
+                error_log('[onswitchopensips] SIP peer firewall: ' . $e->getMessage());
                 App::session()->flash('warning', 'SIP saved, but firewall update failed.');
             }
 
@@ -974,7 +974,7 @@ final class SipUserController extends CrudController
                         (new RecordingService($this->db()))->refreshRecordingsMenu(200);
                     }
                 } catch (\Throwable $e) {
-                    error_log('[ownswitch] recording discover after media change: ' . $e->getMessage());
+                    error_log('[onswitchopensips] recording discover after media change: ' . $e->getMessage());
                 }
             }
         }
@@ -1017,7 +1017,7 @@ final class SipUserController extends CrudController
             $found = $st->fetchColumn();
             $customerName = is_string($found) ? $found : null;
         }
-        (new \Ownswitch\Services\Cdr\CdrIdentityService($this->db()))->rememberSipAccount(
+        (new \Onswitchopensips\Services\Cdr\CdrIdentityService($this->db()))->rememberSipAccount(
             (int) ($row['id'] ?? 0),
             (string) ($row['username'] ?? ''),
             $customerId > 0 ? $customerId : null,
@@ -1039,8 +1039,8 @@ final class SipUserController extends CrudController
             }
         }
         try {
-            (new \Ownswitch\Services\System\SipPeerFirewallService())->remove((string) $row['username']);
-            (new \Ownswitch\Services\System\SipFirewallPolicyService($this->db()))->ensure();
+            (new \Onswitchopensips\Services\System\SipPeerFirewallService())->remove((string) $row['username']);
+            (new \Onswitchopensips\Services\System\SipFirewallPolicyService($this->db()))->ensure();
         } catch (\Throwable) {
         }
     }
@@ -1118,7 +1118,7 @@ final class SipUserController extends CrudController
                 $ins->execute([$sipId, $listId]);
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] cli restriction assign: ' . $e->getMessage());
+            error_log('[onswitchopensips] cli restriction assign: ' . $e->getMessage());
         }
     }
 

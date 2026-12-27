@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\System;
+namespace Onswitchopensips\Services\System;
 
 final class WebrtcService
 {
-    private const BIN = '/usr/local/sbin/ownswitch-webrtc';
+    private const BIN = '/usr/local/sbin/onswitchopensips-webrtc';
 
     /** @return array{ok:bool,detail:string,enabled:bool,listening:bool,helper:bool} */
     public function status(): array

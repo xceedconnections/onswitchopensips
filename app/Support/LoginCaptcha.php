@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
-use Ownswitch\App;
+use Onswitchopensips\App;
 
 /** Session math CAPTCHA for portal login (no third-party JS / CSP changes). */
 final class LoginCaptcha

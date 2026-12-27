@@ -60,8 +60,8 @@ $notifyOn = (($form['email_notifications'] ?? '1') === '1');
             <div class="mb-3">
                 <label class="form-label" for="timezone">Timezone</label>
                 <select class="form-select" id="timezone" name="timezone" required>
-                    <option value="system"<?= $timezone === 'system' ? ' selected' : '' ?>>Same as system settings (<?= e(\Ownswitch\Support\Timezone::label(\Ownswitch\Support\Timezone::systemDefault())) ?>)</option>
-                    <?php foreach (\Ownswitch\Support\Timezone::GROUPS as $region => $zones): ?>
+                    <option value="system"<?= $timezone === 'system' ? ' selected' : '' ?>>Same as system settings (<?= e(\Onswitchopensips\Support\Timezone::label(\Onswitchopensips\Support\Timezone::systemDefault())) ?>)</option>
+                    <?php foreach (\Onswitchopensips\Support\Timezone::GROUPS as $region => $zones): ?>
                         <optgroup label="<?= e($region) ?>">
                             <?php foreach ($zones as $zoneId => $zoneLabel): ?>
                                 <option value="<?= e($zoneId) ?>"<?= $timezone === $zoneId ? ' selected' : '' ?>><?= e($zoneLabel) ?></option>
@@ -73,7 +73,7 @@ $notifyOn = (($form['email_notifications'] ?? '1') === '1');
                     <?php endif; ?>
                 </select>
                 <div class="form-text">
-                    Dashboard totals, stats, CDR times, and report dates follow this clock. Currently: <?= e(\Ownswitch\Support\Timezone::label($effective)) ?>.
+                    Dashboard totals, stats, CDR times, and report dates follow this clock. Currently: <?= e(\Onswitchopensips\Support\Timezone::label($effective)) ?>.
                 </div>
             </div>
             <hr>

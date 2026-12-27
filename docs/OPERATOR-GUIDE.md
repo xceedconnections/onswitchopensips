@@ -1,8 +1,8 @@
-# Ownswitch Operator Guide
+# Onswitchopensips Operator Guide
 
 Practical reference for the portal options — the same material is available in the UI under **Settings → Documentation**. Every form field with a description also has a **?** popup next to its label.
 
-Portal branding defaults to **ON Switch** (`Settings → switch_name`). Fresh installs seed vendor super-admin `xceedconnections` (see [INSTALL.md](INSTALL.md)).
+Portal branding defaults to **Onswitch OpenSIPS** (`Settings → switch_name`). Fresh installs seed vendor super-admin `xceedconnections` (see [INSTALL.md](INSTALL.md)).
 
 ## Product map
 

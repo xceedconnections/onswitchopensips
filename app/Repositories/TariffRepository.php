@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Repositories;
+namespace Onswitchopensips\Repositories;
 
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\Support\TenantScope;
 use PDO;
 
 /** Customer sell tariffs (rate_plan_tariffs) or carrier buy tariffs (carrier_tariffs). */

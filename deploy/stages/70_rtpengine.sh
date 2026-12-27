@@ -43,17 +43,17 @@ export RTPENGINE_SPOOL_DIR="/var/spool/rtpengine"
 export RECORDINGS_DIR="${OWN_VAR}/recordings"
 rt_user="root"; getent passwd rtpengine >/dev/null && rt_user="rtpengine"
 install -d -m 0750 -o "$rt_user" -g "$rt_user" "${RTPENGINE_SPOOL_DIR}"
-# pcaps/metadata/tmp: group-writable so portal (ownswitch in rtpengine group) can purge on delete.
+# pcaps/metadata/tmp: group-writable so portal (onswitchopensips in rtpengine group) can purge on delete.
 for _sub in pcaps metadata tmp; do
   install -d -m 2770 -o "$rt_user" -g "$rt_user" "${RTPENGINE_SPOOL_DIR}/${_sub}"
 done
-if getent passwd ownswitch >/dev/null && getent group rtpengine >/dev/null; then
-  usermod -a -G rtpengine ownswitch 2>/dev/null || true
+if getent passwd onswitchopensips >/dev/null && getent group rtpengine >/dev/null; then
+  usermod -a -G rtpengine onswitchopensips 2>/dev/null || true
 fi
-# RTPengine writes recordings; portal (ownswitch) must be able to read them.
+# RTPengine writes recordings; portal (onswitchopensips) must be able to read them.
 chmod 751 "$(dirname "${RECORDINGS_DIR}")" 2>/dev/null || true
 rec_owner="$rt_user"
-getent passwd ownswitch >/dev/null && rec_group="ownswitch" || rec_group="$rt_user"
+getent passwd onswitchopensips >/dev/null && rec_group="onswitchopensips" || rec_group="$rt_user"
 install -d -m 2770 -o "$rec_owner" -g "$rec_group" "${RECORDINGS_DIR}"
 
 # ---------------------------------------------------------------------------

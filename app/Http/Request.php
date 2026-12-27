@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Http;
+namespace Onswitchopensips\Http;
 
-use Ownswitch\App;
+use Onswitchopensips\App;
 
 final class Request
 {
@@ -42,7 +42,7 @@ final class Request
         if ($base === '.' || $base === '\\') {
             $base = '';
         }
-        // When served with docroot = public/, base is ''. Under /Ownswitch/public it is that prefix.
+        // When served with docroot = public/, base is ''. Under /Onswitchopensips/public it is that prefix.
         if ($base !== '' && str_starts_with($path, $base)) {
             $path = substr($path, strlen($base));
         }

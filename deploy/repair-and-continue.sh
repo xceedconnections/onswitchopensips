@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Ownswitch — fully automatic repair + continue after a failed install.
+# Onswitchopensips — fully automatic repair + continue after a failed install.
 #
 # Fixes the common MySQL APT EXPKEYSIG failure, pulls latest code, then resumes
 # the installer from stage 30 through the end (MySQL → … → portal).
 #
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/repair-and-continue.sh \
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/repair-and-continue.sh \
 #     | sudo bash
 #
 # Optional env:
-#   OWNSWITCH_DOMAIN=voip.example.com
-#   OWNSWITCH_ADMIN_EMAIL=ops@example.com
-#   OWN_SWITCH_ADMIN_PASS='...'
+#   ONSWITCHOPENSIPS_DOMAIN=voip.example.com
+#   ONSWITCHOPENSIPS_ADMIN_EMAIL=ops@example.com
+#   ONSWITCHOPENSIPS_ADMIN_PASS='...'
 #   SKIP_GIT_PULL=1
 # =============================================================================
 set -Eeuo pipefail
 
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-REPO="${OWNSWITCH_REPO_URL:-https://github.com/xceedconnections/OWNswitchOpensips.git}"
-BRANCH="${OWNSWITCH_BRANCH:-main}"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+REPO="${ONSWITCHOPENSIPS_REPO_URL:-https://github.com/xceedconnections/onswitchopensips.git}"
+BRANCH="${ONSWITCHOPENSIPS_BRANCH:-main}"
 KEYRING="/usr/share/keyrings/mysql.gpg"
 CODENAME="$(. /etc/os-release; echo "${VERSION_CODENAME:-noble}")"
 
@@ -31,7 +31,7 @@ export DEBIAN_FRONTEND=noninteractive
 export MYSQL_INSTALL_METHOD=direct
 export FORCE_MYSQL_DIRECT=1
 export NON_INTERACTIVE=1
-export FREESWITCH_ENABLED=0
+export OPENSIPS_ENABLED=1
 export APP_SRC="${APP_SRC:-$SRC}"
 
 # ---------------------------------------------------------------------------
@@ -62,7 +62,7 @@ shopt -s nullglob
 for f in /etc/apt/sources.list.d/mysql*.list /etc/apt/sources.list.d/mysql*.list.* \
          /etc/apt/sources.list.d/mysql*.sources; do
   [[ -e "$f" ]] || continue
-  mv -f "$f" "${f}.ownswitch-bak-$(date +%s)" || rm -f "$f"
+  mv -f "$f" "${f}.onswitchopensips-bak-$(date +%s)" || rm -f "$f"
 done
 shopt -u nullglob
 rm -f /etc/apt/trusted.gpg.d/mysql* \
@@ -101,7 +101,7 @@ PROTO=https
 curl -fsS --connect-timeout 10 --max-time 20 -o /dev/null https://repo.mysql.com/ || PROTO=http
 
 cat >/etc/apt/sources.list.d/mysql.list <<EOF
-# Ownswitch managed — signed-by keyring (do not use unsigned mysql-apt-config lists)
+# Onswitchopensips managed — signed-by keyring (do not use unsigned mysql-apt-config lists)
 deb [signed-by=${KEYRING}] ${PROTO}://repo.mysql.com/apt/ubuntu ${CODENAME} mysql-8.4-lts
 deb [signed-by=${KEYRING}] ${PROTO}://repo.mysql.com/apt/ubuntu ${CODENAME} mysql-tools
 EOF
@@ -127,23 +127,23 @@ log "mysql-server candidate: ${CAND:-none}"
 [[ "${CAND}" == 8.4.* ]] || die "Expected MySQL 8.4 candidate, got '${CAND}'. Check repo.mysql.com access."
 
 # Persist installer settings so resume does not flip back to apt-config
-mkdir -p /etc/ownswitch
-touch /etc/ownswitch/install.conf
-grep -q '^MYSQL_INSTALL_METHOD=' /etc/ownswitch/install.conf 2>/dev/null \
-  && sed -i 's/^MYSQL_INSTALL_METHOD=.*/MYSQL_INSTALL_METHOD=direct/' /etc/ownswitch/install.conf \
-  || echo 'MYSQL_INSTALL_METHOD=direct' >>/etc/ownswitch/install.conf
-grep -q '^MYSQL_APT_CONFIG_VERSION=' /etc/ownswitch/install.conf 2>/dev/null \
-  && sed -i 's/^MYSQL_APT_CONFIG_VERSION=.*/MYSQL_APT_CONFIG_VERSION=0.8.40-1/' /etc/ownswitch/install.conf \
-  || echo 'MYSQL_APT_CONFIG_VERSION=0.8.40-1' >>/etc/ownswitch/install.conf
+mkdir -p /etc/onswitchopensips
+touch /etc/onswitchopensips/install.conf
+grep -q '^MYSQL_INSTALL_METHOD=' /etc/onswitchopensips/install.conf 2>/dev/null \
+  && sed -i 's/^MYSQL_INSTALL_METHOD=.*/MYSQL_INSTALL_METHOD=direct/' /etc/onswitchopensips/install.conf \
+  || echo 'MYSQL_INSTALL_METHOD=direct' >>/etc/onswitchopensips/install.conf
+grep -q '^MYSQL_APT_CONFIG_VERSION=' /etc/onswitchopensips/install.conf 2>/dev/null \
+  && sed -i 's/^MYSQL_APT_CONFIG_VERSION=.*/MYSQL_APT_CONFIG_VERSION=0.8.40-1/' /etc/onswitchopensips/install.conf \
+  || echo 'MYSQL_APT_CONFIG_VERSION=0.8.40-1' >>/etc/onswitchopensips/install.conf
 
 # ---------------------------------------------------------------------------
 # 2. Resume full installer from stage 30
 # ---------------------------------------------------------------------------
-log "Resuming Ownswitch installer from stage 30 (this can take a long time)…"
+log "Resuming Onswitchopensips installer from stage 30 (this can take a long time)…"
 cd "${SRC}"
-export OWNSWITCH_DOMAIN="${OWNSWITCH_DOMAIN:-voip.xceedconnections.com}"
+export ONSWITCHOPENSIPS_DOMAIN="${ONSWITCHOPENSIPS_DOMAIN:-voip.xceedconnections.com}"
 bash "${SRC}/deploy/install.sh" --from 30 --yes --non-interactive
 
-log "Done. Portal: https://${OWNSWITCH_DOMAIN:-voip.xceedconnections.com}/"
-log "Credentials (if generated): /root/ownswitch-credentials.txt"
-log "Report: /var/lib/ownswitch-install/reports/latest.txt"
+log "Done. Portal: https://${ONSWITCHOPENSIPS_DOMAIN:-voip.xceedconnections.com}/"
+log "Credentials (if generated): /root/onswitchopensips-credentials.txt"
+log "Report: /var/lib/onswitchopensips-install/reports/latest.txt"

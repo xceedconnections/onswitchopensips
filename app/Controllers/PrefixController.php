@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Repositories\BaseRepository;
-use Ownswitch\Repositories\PrefixRepository;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Repositories\BaseRepository;
+use Onswitchopensips\Repositories\PrefixRepository;
 
 /**
  * MagnusBilling-style Prefixes: dial code + destination name only (no rates).
@@ -126,7 +126,7 @@ final class PrefixController extends CrudController
             'mode' => $mode, 'count' => $n, 'q' => $q,
         ]);
         if ($n > 0) {
-            \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('prefix-bulk-delete');
+            \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('prefix-bulk-delete');
         }
         $qs = $q !== '' ? ('?q=' . rawurlencode($q)) : '';
         return $this->redirect(
@@ -183,7 +183,7 @@ final class PrefixController extends CrudController
         }
 
         if ($updated !== []) {
-            \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('prefix-destination');
+            \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('prefix-destination');
         }
         $this->audit($r, 'prefix_bulk_destination', 'prefixes', null, null, [
             'destination' => $destination,

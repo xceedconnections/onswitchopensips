@@ -3,24 +3,24 @@
 declare(strict_types=1);
 
 /**
- * Push all active Ownswitch SIP accounts into opensips.subscriber (HA1 auth).
+ * Push all active Onswitchopensips SIP accounts into opensips.subscriber (HA1 auth).
  * If password_enc is present, HA1 is recomputed for OPENSIPS_SIP_DOMAIN (fixes realm drift).
  *
- *   sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env \
- *     php /opt/ownswitch/current/bin/sync-opensips-sip-users.php
+ *   sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env \
+ *     php /opt/onswitchopensips/current/bin/sync-opensips-sip-users.php
  */
 
 $root = dirname(__DIR__);
 require $root . '/app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Support\Crypto;
-use Ownswitch\Support\MediaPolicy;
+use Onswitchopensips\App;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Support\Crypto;
+use Onswitchopensips\Support\MediaPolicy;
 
 $prov = OpensipsProvisioner::fromConfig();
 if (!$prov->enabled()) {
-    fwrite(STDERR, "OpenSIPS provisioning disabled. Set OPENSIPS_ENABLED=1 in /etc/ownswitch/ownswitch.env\n");
+    fwrite(STDERR, "OpenSIPS provisioning disabled. Set OPENSIPS_ENABLED=1 in /etc/onswitchopensips/onswitchopensips.env\n");
     fwrite(STDERR, $prov->initError() !== '' ? ('Detail: ' . $prov->initError() . "\n") : '');
     exit(1);
 }

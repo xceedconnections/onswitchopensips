@@ -1,0 +1,2 @@
+# Onswitchopensips portal Settings → Backup/Restore
+onswitchopensips ALL=(root) NOPASSWD: /usr/local/sbin/onswitchopensips-backup

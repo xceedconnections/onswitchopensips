@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Support;
+namespace Onswitchopensips\Tests\Support;
 
-use Ownswitch\Support\NumberSearch;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Support\NumberSearch;
+use Onswitchopensips\Tests\TestCase;
 
 final class NumberSearchTest extends TestCase
 {

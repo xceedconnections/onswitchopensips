@@ -4,7 +4,7 @@ Customer **Add funds** can top up prepaid balance via PayPal Checkout, Stripe Ch
 
 ## Configure (admin)
 
-1. Ensure `APP_URL` in `/etc/ownswitch` (or portal env) is the public HTTPS base (used for return URLs and webhooks).
+1. Ensure `APP_URL` in `/etc/onswitchopensips` (or portal env) is the public HTTPS base (used for return URLs and webhooks).
 2. Run migrations (`php bin/migrate.php` or the usual install path) so `081_payment_gateways.sql` and `082_bank_accounts.sql` apply.
 3. Open **Settings → Payments** (tabs per method: **PayPal** / **Stripe** / **Bank**).
 

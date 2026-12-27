@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Payments\OnlinePaymentService;
-use Ownswitch\Services\Payments\PaymentGatewayConfig;
-use Ownswitch\Services\Payments\StripeClient;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Payments\OnlinePaymentService;
+use Onswitchopensips\Services\Payments\PaymentGatewayConfig;
+use Onswitchopensips\Services\Payments\StripeClient;
 
 /** Public Stripe webhook (no session / CSRF). Verifies Stripe-Signature. */
 final class PaymentWebhookController extends BaseController
@@ -22,19 +22,19 @@ final class PaymentWebhookController extends BaseController
         }
         $cfg = new PaymentGatewayConfig($this->db());
         if ($cfg->stripeWebhookSecret() === '') {
-            error_log('[ownswitch] stripe webhook: secret not configured');
+            error_log('[onswitchopensips] stripe webhook: secret not configured');
             return Response::json(['ok' => false, 'error' => 'not configured'], 503);
         }
         try {
             $event = (new StripeClient($cfg))->constructEvent($payload, $sig);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] stripe webhook verify failed');
+            error_log('[onswitchopensips] stripe webhook verify failed');
             return Response::json(['ok' => false, 'error' => 'invalid signature'], 400);
         }
         try {
             (new OnlinePaymentService($this->db()))->handleStripeEvent($event);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] stripe webhook handle: ' . $e->getMessage());
+            error_log('[onswitchopensips] stripe webhook handle: ' . $e->getMessage());
             return Response::json(['ok' => false, 'error' => 'handler error'], 500);
         }
         return Response::json(['ok' => true]);

@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Did;
+namespace Onswitchopensips\Services\Did;
 
-use Ownswitch\App;
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Repositories\SipAccountRepository;
-use Ownswitch\Services\Billing\LedgerService;
-use Ownswitch\Services\Billing\RatingService;
-use Ownswitch\Services\Dial\DialSnapshotCache;
-use Ownswitch\Services\System\SipPeerFirewallService;
-use Ownswitch\Support\Crypto;
-use Ownswitch\Support\MediaPolicy;
-use Ownswitch\Support\SipHosts;
+use Onswitchopensips\App;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Repositories\SipAccountRepository;
+use Onswitchopensips\Services\Billing\LedgerService;
+use Onswitchopensips\Services\Billing\RatingService;
+use Onswitchopensips\Services\Dial\DialSnapshotCache;
+use Onswitchopensips\Services\System\SipPeerFirewallService;
+use Onswitchopensips\Support\Crypto;
+use Onswitchopensips\Support\MediaPolicy;
+use Onswitchopensips\Support\SipHosts;
 use PDO;
 
 /**
@@ -880,7 +880,7 @@ final class DidCatalogService
             $found = $cst->fetchColumn();
             $customerName = is_string($found) ? $found : null;
         }
-        (new \Ownswitch\Services\Cdr\CdrIdentityService($this->pdo))->rememberSipAccount(
+        (new \Onswitchopensips\Services\Cdr\CdrIdentityService($this->pdo))->rememberSipAccount(
             $id,
             (string) ($account['username'] ?? ''),
             $customerId > 0 ? $customerId : null,
@@ -915,7 +915,7 @@ final class DidCatalogService
         try {
             OpensipsProvisioner::fromConfig()->refreshAllowCallsForCustomer($customerId);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] allow_calls after DID billing: ' . $e->getMessage());
+            error_log('[onswitchopensips] allow_calls after DID billing: ' . $e->getMessage());
         }
     }
 

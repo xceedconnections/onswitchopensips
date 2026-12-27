@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /**
  * Mirror OpenSIPS trunk dial rewrite: remove_prefix → add_prefix → dst_format.

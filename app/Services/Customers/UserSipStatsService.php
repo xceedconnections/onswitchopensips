@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Customers;
+namespace Onswitchopensips\Services\Customers;
 
-use Ownswitch\Services\Reports\AsrAcdService;
-use Ownswitch\Support\SipCode;
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\Services\Reports\AsrAcdService;
+use Onswitchopensips\Support\SipCode;
+use Onswitchopensips\Support\TenantScope;
 use PDO;
 
 /**
@@ -18,7 +18,7 @@ final class UserSipStatsService
 
     public function __construct(private PDO $pdo)
     {
-        (new \Ownswitch\Services\Cdr\CdrIdentityService($pdo))->ensureColumns();
+        (new \Onswitchopensips\Services\Cdr\CdrIdentityService($pdo))->ensureColumns();
     }
 
     public static function normalizeMinutes(int $minutes): int
@@ -54,7 +54,7 @@ final class UserSipStatsService
             }
             return $out;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] user sip list: ' . $e->getMessage());
+            error_log('[onswitchopensips] user sip list: ' . $e->getMessage());
             return [];
         }
     }
@@ -198,11 +198,11 @@ final class UserSipStatsService
                 'failed' => max(0, $attempts - $answered),
                 'asr' => $stats['asr'],
                 'acd' => $stats['acd'],
-                'charged' => \Ownswitch\Services\Billing\RatingService::round((string) ($r['charged'] ?? '0'), 6),
-                'profit' => \Ownswitch\Services\Billing\RatingService::round((string) ($r['profit'] ?? '0'), 6),
+                'charged' => \Onswitchopensips\Services\Billing\RatingService::round((string) ($r['charged'] ?? '0'), 6),
+                'profit' => \Onswitchopensips\Services\Billing\RatingService::round((string) ($r['profit'] ?? '0'), 6),
             ];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] user sip window metrics: ' . $e->getMessage());
+            error_log('[onswitchopensips] user sip window metrics: ' . $e->getMessage());
             return [
                 'attempts' => 0,
                 'answered' => 0,
@@ -302,7 +302,7 @@ final class UserSipStatsService
             }
             return $out;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] user sip recent calls: ' . $e->getMessage());
+            error_log('[onswitchopensips] user sip recent calls: ' . $e->getMessage());
             return [];
         }
     }

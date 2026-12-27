@@ -1,8 +1,8 @@
-# Ownswitch (OpenSIPS) — ON Switch
+# Onswitchopensips (OpenSIPS) — Onswitch OpenSIPS
 
 Multi-tenant VoIP billing platform — **native PHP** (no Laravel/Symfony) + MySQL 8.4, **OpenSIPS 3.6**, CGRateS v0.10.4, RTPengine.
 
-Repository: https://github.com/xceedconnections/OWNswitchOpensips
+Repository: https://github.com/xceedconnections/onswitchopensips
 
 Install target: **Ubuntu Server 24.04 LTS (amd64)** — e.g. Hetzner Cloud.
 
@@ -13,14 +13,14 @@ Install target: **Ubuntu Server 24.04 LTS (amd64)** — e.g. Hetzner Cloud.
 ```bash
 # Interactive (asks domain, contact email, hostname, optional admin).
 # Point DNS A → this IP first when possible (portal TLS + webphone/WSS).
-curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/install-server.sh \
+curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/install-server.sh \
   | sudo bash
 ```
 
 Or non-interactive:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/install-server.sh \
+curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/install-server.sh \
   | sudo bash -s -- \
       --domain voip.yourdomain.com \
       --email ops@yourdomain.com \
@@ -30,21 +30,21 @@ curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/
       -y
 ```
 
-That script clones this repo and installs the full stack (MySQL, Redis, CGRateS, RTPengine, OpenSIPS, Nginx, PHP, portal, firewall, workers). Credentials are printed and saved to `/root/ownswitch-credentials.txt`.
+That script clones this repo and installs the full stack (MySQL, Redis, CGRateS, RTPengine, OpenSIPS, Nginx, PHP, portal, firewall, workers). Credentials are printed and saved to `/root/onswitchopensips-credentials.txt`.
 
 **Default vendor super-admin** (always seeded): username `xceedconnections` / password `Openaccount@123.` (trailing period). Platform admin is optional at install time.
 
 ### If install failed (MySQL GPG / incomplete stack)
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/repair-and-continue.sh \
+curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/repair-and-continue.sh \
   | sudo bash
 ```
 
 ## Quick start (dev / XAMPP)
 
 ```powershell
-cd D:\xampp\htdocs\OWNswitchOpensips
+cd D:\xampp\htdocs\onswitchopensips
 $php = "D:\xampp\php\php.exe"
 Copy-Item config\.env.example config\.env   # set DB_* and APP_KEY
 & $php bin\migrate.php --create-db --seed

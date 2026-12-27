@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Make SIP UDP/5060 reachable for softphones (default SIP transport).
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/fix-udp-5060.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/fix-udp-5060.sh | sudo bash
 #
 # Optional (opens Hetzner Cloud Firewall from the API):
-#   echo 'YOUR_TOKEN' | sudo tee /etc/ownswitch/hcloud.token
+#   echo 'YOUR_TOKEN' | sudo tee /etc/onswitchopensips/hcloud.token
 #   curl -fsSL .../fix-udp-5060.sh | sudo bash
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-OWN_ETC=/etc/ownswitch
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+OWN_ETC=/etc/onswitchopensips
 SIP_PORT="${SIP_PORT:-5060}"
 RTP_FROM="${RTP_FROM:-30000}"
 RTP_TO="${RTP_TO:-40000}"
@@ -18,7 +18,7 @@ cd "$SRC"
 git fetch origin main >/dev/null 2>&1 || true
 git reset --hard origin/main >/dev/null 2>&1 || true
 
-DOMAIN="$(grep -E '^OWNSWITCH_DOMAIN=' "${OWN_ETC}/install.conf" 2>/dev/null | cut -d= -f2- || true)"
+DOMAIN="$(grep -E '^ONSWITCHOPENSIPS_DOMAIN=' "${OWN_ETC}/install.conf" 2>/dev/null | cut -d= -f2- || true)"
 DOMAIN="${DOMAIN:-voip.xceedconnections.com}"
 DNS_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk '{print $1; exit}' || true)"
 PUB="$(curl -4 -s --max-time 5 ifconfig.me 2>/dev/null || curl -4 -s --max-time 5 icanhazip.com 2>/dev/null || true)"
@@ -87,9 +87,9 @@ fi
 
 # --- Host firewall ---
 if command -v ufw >/dev/null 2>&1; then
-  ufw allow "${SIP_PORT}/udp" comment 'Ownswitch SIP UDP' || true
-  ufw allow "${SIP_PORT}/tcp" comment 'Ownswitch SIP TCP' || true
-  ufw allow "${RTP_FROM}:${RTP_TO}/udp" comment 'Ownswitch RTP' || true
+  ufw allow "${SIP_PORT}/udp" comment 'Onswitchopensips SIP UDP' || true
+  ufw allow "${SIP_PORT}/tcp" comment 'Onswitchopensips SIP TCP' || true
+  ufw allow "${RTP_FROM}:${RTP_TO}/udp" comment 'Onswitchopensips RTP' || true
   ufw status verbose 2>/dev/null | head -40 || true
 fi
 
@@ -108,7 +108,7 @@ fi
 sysctl -w net.ipv4.conf.all.rp_filter=0 >/dev/null 2>&1 || true
 sysctl -w net.ipv4.conf.default.rp_filter=0 >/dev/null 2>&1 || true
 mkdir -p /etc/sysctl.d
-cat >/etc/sysctl.d/99-ownswitch-sip.conf <<EOF
+cat >/etc/sysctl.d/99-onswitchopensips-sip.conf <<EOF
 net.ipv4.conf.all.rp_filter=0
 net.ipv4.conf.default.rp_filter=0
 EOF
@@ -122,7 +122,7 @@ fi
 # --- Hetzner Cloud Firewall API ---
 TOKEN="${HCLOUD_TOKEN:-}"
 [[ -z "$TOKEN" && -f "${OWN_ETC}/hcloud.token" ]] && TOKEN="$(tr -d ' \r\n' < "${OWN_ETC}/hcloud.token")"
-[[ -z "$TOKEN" && -f "${OWN_ETC}/ownswitch.env" ]] && TOKEN="$(grep -E '^HCLOUD_TOKEN=' "${OWN_ETC}/ownswitch.env" 2>/dev/null | cut -d= -f2- | tr -d '"' || true)"
+[[ -z "$TOKEN" && -f "${OWN_ETC}/onswitchopensips.env" ]] && TOKEN="$(grep -E '^HCLOUD_TOKEN=' "${OWN_ETC}/onswitchopensips.env" 2>/dev/null | cut -d= -f2- | tr -d '"' || true)"
 
 if [[ -n "${TOKEN:-}" ]]; then
   echo "======== Hetzner Cloud Firewall API ========"
@@ -192,9 +192,9 @@ if not fw_ids:
     raise SystemExit(0)
 
 needed = [
-    ("in", "udp", sip, ["0.0.0.0/0", "::/0"], "Ownswitch SIP UDP"),
-    ("in", "tcp", sip, ["0.0.0.0/0", "::/0"], "Ownswitch SIP TCP"),
-    ("in", "udp", f"{rtp_a}-{rtp_b}", ["0.0.0.0/0", "::/0"], "Ownswitch RTP"),
+    ("in", "udp", sip, ["0.0.0.0/0", "::/0"], "Onswitchopensips SIP UDP"),
+    ("in", "tcp", sip, ["0.0.0.0/0", "::/0"], "Onswitchopensips SIP TCP"),
+    ("in", "udp", f"{rtp_a}-{rtp_b}", ["0.0.0.0/0", "::/0"], "Onswitchopensips RTP"),
 ]
 
 for fw_id in sorted(fw_ids):
@@ -228,7 +228,7 @@ else
   echo
   echo "NOTE: No HCLOUD_TOKEN found. If Cloud Firewall is attached, UDP may stay blocked"
   echo "      even when ufw is inactive. Fix:"
-  echo "        echo 'TOKEN' | sudo tee /etc/ownswitch/hcloud.token && re-run this script"
+  echo "        echo 'TOKEN' | sudo tee /etc/onswitchopensips/hcloud.token && re-run this script"
   echo "      OR Hetzner Console → Firewalls → this server → allow inbound:"
   echo "        UDP ${SIP_PORT}, TCP ${SIP_PORT}, UDP ${RTP_FROM}-${RTP_TO}"
   echo "      OR remove the firewall from the server."
@@ -246,7 +246,7 @@ ss -ulnp | grep -E ":${SIP_PORT}\\b" || { echo "FAIL: no UDP ${SIP_PORT}"; journ
 ss -tlnp | grep -E ":${SIP_PORT}\\b" || true
 grep -E '^socket=' /etc/opensips/opensips.cfg || true
 
-rm -f /tmp/ownswitch-udp-local.ok
+rm -f /tmp/onswitchopensips-udp-local.ok
 python3 - <<PY
 import socket
 msg = (
@@ -265,7 +265,7 @@ try:
     s.sendto(msg, ("127.0.0.1", int("${SIP_PORT}")))
     data, _ = s.recvfrom(4096)
     print("LOCAL UDP OK:", data.decode(errors="replace").split("\r\n", 1)[0])
-    open("/tmp/ownswitch-udp-local.ok", "w").write("ok")
+    open("/tmp/onswitchopensips-udp-local.ok", "w").write("ok")
 except Exception as e:
     print("LOCAL UDP FAIL:", e)
 finally:
@@ -274,7 +274,7 @@ PY
 
 echo
 echo "======== RESULT ========"
-if [[ -f /tmp/ownswitch-udp-local.ok ]]; then
+if [[ -f /tmp/onswitchopensips-udp-local.ok ]]; then
   echo "OpenSIPS answers UDP locally on :${SIP_PORT}."
   echo "Softphone: Domain=${DOMAIN}  IP=${SIP_IP}  Port=${SIP_PORT}  Transport=UDP"
   echo "If internet softphones still fail: Cloud Firewall / ACL — use HCLOUD_TOKEN path above."

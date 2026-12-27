@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Tariffs\ImportUploadStore;
-use Ownswitch\Services\Tariffs\TariffCsvService;
-use Ownswitch\Support\SpreadsheetReader;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Tariffs\ImportUploadStore;
+use Onswitchopensips\Services\Tariffs\TariffCsvService;
+use Onswitchopensips\Support\SpreadsheetReader;
 
 final class TariffImportController extends BaseController
 {
@@ -259,7 +259,7 @@ final class TariffImportController extends BaseController
                     $kind === 'customer' ? ($planPrefixId > 0 ? $planPrefixId : null) : null
                 );
                 ImportUploadStore::forget($token);
-                \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('tariff-import');
+                \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('tariff-import');
                 $into = $owners[$ownerId];
                 if ($kind === 'customer') {
                     $into .= $planPrefixId > 0

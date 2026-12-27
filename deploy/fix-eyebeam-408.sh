@@ -2,19 +2,19 @@
 # Fix Eyebeam REGISTER 408 (no SIP reply) / FQDN issues.
 # Run as root AFTER rebuild-sip-register-from-scratch.sh succeeded (or this will call it).
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/fix-eyebeam-408.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
 cd "$SRC"
 git fetch origin main
 git reset --hard origin/main
 
-DOMAIN="$(grep -E '^OWNSWITCH_DOMAIN=' /etc/ownswitch/install.conf 2>/dev/null | cut -d= -f2- || true)"
+DOMAIN="$(grep -E '^ONSWITCHOPENSIPS_DOMAIN=' /etc/onswitchopensips/install.conf 2>/dev/null | cut -d= -f2- || true)"
 DOMAIN="${DOMAIN:-voip.xceedconnections.com}"
 PUBLIC_IP="$(curl -4 -s --max-time 5 ifconfig.me || true)"
 DNS_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk '{print $1; exit}' || true)"

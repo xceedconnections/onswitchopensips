@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Repositories;
+namespace Onswitchopensips\Repositories;
 
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\Support\TenantScope;
 use PDO;
 
 /**
@@ -75,8 +75,8 @@ class BaseRepository
         $perPage = min(1000, max(1, $perPage));
         [$where, $params] = $this->buildWhere($scope, $filters, $search);
         $allowedSort = array_values(array_unique(array_merge(['id'], $this->columns, $this->sortable)));
-        $sort = \Ownswitch\Support\Sql::ident($sort, $allowedSort, 'id');
-        $dir = \Ownswitch\Support\Sql::dir($dir);
+        $sort = \Onswitchopensips\Support\Sql::ident($sort, $allowedSort, 'id');
+        $dir = \Onswitchopensips\Support\Sql::dir($dir);
 
         $c = $this->pdo->prepare("SELECT COUNT(*) FROM `{$this->table}` WHERE {$where}");
         $c->execute($params);
@@ -187,10 +187,10 @@ class BaseRepository
             }
             // Header / toolbar text filters: partial match (status & enums still work).
             $parts[] = "CAST(`{$col}` AS CHAR) LIKE ?";
-            $params[] = '%' . \Ownswitch\Support\Sql::likeEscape((string) $val) . '%';
+            $params[] = '%' . \Onswitchopensips\Support\Sql::likeEscape((string) $val) . '%';
         }
         if ($search !== null && $search !== '' && $this->searchColumns !== []) {
-            $like = '%' . \Ownswitch\Support\Sql::likeEscape($search) . '%';
+            $like = '%' . \Onswitchopensips\Support\Sql::likeEscape($search) . '%';
             $or = [];
             foreach ($this->searchColumns as $c) {
                 $or[] = "`{$c}` LIKE ?";

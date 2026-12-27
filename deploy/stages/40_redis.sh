@@ -9,11 +9,11 @@ apt_install redis-server redis-tools
 export REDIS_PASSWORD
 REDIS_PASSWORD="$(ensure_secret redis_password 48)"
 
-render_template "${TEMPLATE_DIR}/redis-ownswitch.conf.tpl" /etc/redis/ownswitch.conf 0640 redis redis
+render_template "${TEMPLATE_DIR}/redis-onswitchopensips.conf.tpl" /etc/redis/onswitchopensips.conf 0640 redis redis
 conf_changed="${RENDER_CHANGED}"
 
 before="$(md5sum /etc/redis/redis.conf | cut -d' ' -f1)"
-ensure_line /etc/redis/redis.conf "include /etc/redis/ownswitch.conf"
+ensure_line /etc/redis/redis.conf "include /etc/redis/onswitchopensips.conf"
 after="$(md5sum /etc/redis/redis.conf | cut -d' ' -f1)"
 [[ "$before" == "$after" ]] || conf_changed=1
 

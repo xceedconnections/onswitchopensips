@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /**
  * Parse CDR sip_trace text into UI-friendly facts (codec, delay notes, SIP frames).

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Repositories\BaseRepository;
-use Ownswitch\Repositories\VoucherRepository;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Repositories\BaseRepository;
+use Onswitchopensips\Repositories\VoucherRepository;
 
 /** Billing → Vouchers: staff issue prepaid codes; customers redeem them (VoucherRedeemController). */
 final class VoucherController extends CrudController

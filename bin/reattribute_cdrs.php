@@ -14,11 +14,11 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Services\Billing\LedgerService;
-use Ownswitch\Services\Billing\RateResolver;
-use Ownswitch\Services\Billing\RatingService;
-use Ownswitch\Services\Settings\SettingsService;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\Billing\LedgerService;
+use Onswitchopensips\Services\Billing\RateResolver;
+use Onswitchopensips\Services\Billing\RatingService;
+use Onswitchopensips\Services\Settings\SettingsService;
 
 $limit = 500;
 foreach ($argv as $a) {

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Tariffs;
+namespace Onswitchopensips\Services\Tariffs;
 
-use Ownswitch\Repositories\AreaCodeRepository;
-use Ownswitch\Support\SpreadsheetReader;
-use Ownswitch\Support\SpreadsheetWriter;
+use Onswitchopensips\Repositories\AreaCodeRepository;
+use Onswitchopensips\Support\SpreadsheetReader;
+use Onswitchopensips\Support\SpreadsheetWriter;
 use PDO;
 use RuntimeException;
 

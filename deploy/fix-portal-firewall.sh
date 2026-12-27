@@ -7,14 +7,14 @@ SRC="$(cd "$(dirname "$0")/.." && pwd)"
 apt-get install -y fail2ban >/dev/null
 
 install -m 0644 "$SRC/deploy/templates/fail2ban/opensips-auth.conf" /etc/fail2ban/filter.d/opensips-auth.conf
-install -m 0644 "$SRC/deploy/templates/fail2ban/ownswitch-portal.conf" /etc/fail2ban/filter.d/ownswitch-portal.conf
-install -m 0755 "$SRC/deploy/templates/fail2ban/ownswitch-fail2ban.sh" /usr/local/sbin/ownswitch-fail2ban
-install -m 0440 "$SRC/deploy/templates/fail2ban/ownswitch-fail2ban.sudoers" /etc/sudoers.d/ownswitch-fail2ban
-visudo -cf /etc/sudoers.d/ownswitch-fail2ban
+install -m 0644 "$SRC/deploy/templates/fail2ban/onswitchopensips-portal.conf" /etc/fail2ban/filter.d/onswitchopensips-portal.conf
+install -m 0755 "$SRC/deploy/templates/fail2ban/onswitchopensips-fail2ban.sh" /usr/local/sbin/onswitchopensips-fail2ban
+install -m 0440 "$SRC/deploy/templates/fail2ban/onswitchopensips-fail2ban.sudoers" /etc/sudoers.d/onswitchopensips-fail2ban
+visudo -cf /etc/sudoers.d/onswitchopensips-fail2ban
 
-if [[ ! -f /etc/fail2ban/jail.d/ownswitch-sip.local ]]; then
-  cat >/etc/fail2ban/jail.d/ownswitch-sip.local <<'EOF'
-# Managed by Ownswitch
+if [[ ! -f /etc/fail2ban/jail.d/onswitchopensips-sip.local ]]; then
+  cat >/etc/fail2ban/jail.d/onswitchopensips-sip.local <<'EOF'
+# Managed by Onswitchopensips
 [opensips-auth]
 enabled  = true
 filter   = opensips-auth
@@ -30,11 +30,11 @@ ignoreip = 127.0.0.1/8 ::1
 usedns   = no
 action   = %(action_)s
 EOF
-  chmod 0644 /etc/fail2ban/jail.d/ownswitch-sip.local
+  chmod 0644 /etc/fail2ban/jail.d/onswitchopensips-sip.local
 fi
 
-if [[ ! -f /etc/fail2ban/jail.d/ownswitch-portal.local ]]; then
-  install -m 0644 "$SRC/deploy/templates/fail2ban/ownswitch-portal.local" /etc/fail2ban/jail.d/ownswitch-portal.local
+if [[ ! -f /etc/fail2ban/jail.d/onswitchopensips-portal.local ]]; then
+  install -m 0644 "$SRC/deploy/templates/fail2ban/onswitchopensips-portal.local" /etc/fail2ban/jail.d/onswitchopensips-portal.local
 else
   # Keep operator overrides; still ensure filter exists
   true
@@ -44,9 +44,9 @@ systemctl enable fail2ban >/dev/null 2>&1 || true
 systemctl restart fail2ban
 sleep 1
 fail2ban-client status opensips-auth || true
-fail2ban-client status ownswitch-portal || true
+fail2ban-client status onswitchopensips-portal || true
 
 echo
-echo " Portal firewall: fail2ban jail ownswitch-portal (5 fails / 10m / 1h)."
+echo " Portal firewall: fail2ban jail onswitchopensips-portal (5 fails / 10m / 1h)."
 echo " SIP firewall: opensips-auth (existing)."
-echo " Helper: /usr/local/sbin/ownswitch-fail2ban status-all"
+echo " Helper: /usr/local/sbin/onswitchopensips-fail2ban status-all"

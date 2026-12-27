@@ -11,7 +11,7 @@ $can = !empty($s['can_update']) || !empty($s['helper']);
 <div class="os-page-head">
     <div>
         <h1 class="os-page-title">Version</h1>
-        <p class="os-page-sub">Installed Ownswitch build vs GitHub <code><?= e((string) ($s['repo'] ?? 'ownswitch')) ?></code> / <?= e((string) ($s['branch'] ?? 'main')) ?></p>
+        <p class="os-page-sub">Installed Onswitchopensips build vs GitHub <code><?= e((string) ($s['repo'] ?? 'onswitchopensips')) ?></code> / <?= e((string) ($s['branch'] ?? 'main')) ?></p>
     </div>
     <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('/settings')) ?>"><i class="bi bi-gear me-1"></i>Settings</a>
 </div>
@@ -24,7 +24,7 @@ $can = !empty($s['can_update']) || !empty($s['helper']);
 <?php if (array_key_exists('last_update_ok', $s) && $s['last_update_ok'] === false && ($s['last_update_detail'] ?? '') !== ''): ?>
     <div class="alert alert-danger">
         <strong>Last update failed.</strong> <?= e((string) $s['last_update_detail']) ?>
-        <div class="small mt-1 mb-0">Fix the error, then click Update now again. Full log: <code>/var/lib/ownswitch/storage/update.log</code></div>
+        <div class="small mt-1 mb-0">Fix the error, then click Update now again. Full log: <code>/var/lib/onswitchopensips/storage/update.log</code></div>
     </div>
 <?php elseif (array_key_exists('last_update_ok', $s) && $s['last_update_ok'] === true && !$upd && ($s['last_update_detail'] ?? '') !== ''): ?>
     <div class="alert alert-success"><?= e((string) $s['last_update_detail']) ?></div>
@@ -73,7 +73,7 @@ $can = !empty($s['can_update']) || !empty($s['helper']);
         <p class="mb-3">You are on the latest GitHub <code>main</code> commit<?= ($s['current_short'] ?? '') !== '' ? ' (' . e((string) $s['current_short']) . ')' : '' ?>. You can still redeploy to refresh helpers and assets.</p>
     <?php endif; ?>
 
-    <form method="post" action="<?= e(url('/settings/version/update')) ?>" data-confirm="Update / redeploy Ownswitch from GitHub now? Stay on this page until it finishes (can take 1–2 minutes).">
+    <form method="post" action="<?= e(url('/settings/version/update')) ?>" data-confirm="Update / redeploy Onswitchopensips from GitHub now? Stay on this page until it finishes (can take 1–2 minutes).">
         <?= csrf_field() ?>
         <button type="submit" class="btn btn-primary"<?= !$can ? ' disabled' : '' ?>>
             <i class="bi bi-cloud-download me-1"></i><?= $upd ? 'Update now' : 'Redeploy now' ?>
@@ -85,7 +85,7 @@ $can = !empty($s['can_update']) || !empty($s['helper']);
     <?php if (!$can): ?>
         <div class="alert alert-warning mt-3 mb-0">
             Update is blocked because the portal user has no sudo password. This is not the admin login password. A fresh install must grant passwordless sudo for the update helper. On the server, as root, run:
-            <pre class="mb-0 mt-2 small">sudo bash /opt/ownswitch-src/deploy/install-update-helper.sh</pre>
+            <pre class="mb-0 mt-2 small">sudo bash /opt/onswitchopensips-src/deploy/install-update-helper.sh</pre>
             Then reopen this page — <strong>Update now</strong> will work from the portal.
         </div>
     <?php endif; ?>

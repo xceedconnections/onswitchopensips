@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Media;
+namespace Onswitchopensips\Services\Media;
 
 /**
  * Media handling modes:

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /** Human labels for common SIP response codes (VICIdial / Asterisk style). */
 final class SipCode

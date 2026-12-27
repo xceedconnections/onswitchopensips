@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Billing;
+namespace Onswitchopensips\Services\Billing;
 
 use PDO;
 use PDOException;
@@ -80,10 +80,10 @@ final class LedgerService
         // so a rollback cannot leave allow_calls based on uncommitted spend.
         if (!empty($result['balance_changed']) && !$this->pdo->inTransaction()) {
             try {
-                \Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig()
+                \Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig()
                     ->refreshAllowCallsForCustomer((int) $e['customer_id']);
             } catch (\Throwable $ex) {
-                error_log('[ownswitch] allow_calls sync after ledger: ' . $ex->getMessage());
+                error_log('[onswitchopensips] allow_calls sync after ledger: ' . $ex->getMessage());
             }
         }
         return ['id' => (int) $result['id'], 'duplicate' => (bool) $result['duplicate']];
@@ -116,10 +116,10 @@ final class LedgerService
         // Same allow_calls rule as post(): defer while an outer CDR batch TX is open.
         if ($changed && !$this->pdo->inTransaction()) {
             try {
-                \Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig()
+                \Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig()
                     ->refreshAllowCallsForCustomer($customerId);
             } catch (\Throwable $ex) {
-                error_log('[ownswitch] allow_calls sync after call debit: ' . $ex->getMessage());
+                error_log('[onswitchopensips] allow_calls sync after call debit: ' . $ex->getMessage());
             }
         }
         return $changed;

@@ -67,7 +67,7 @@ for so in rtpengine.so nathelper.so; do
   [[ -f "${OPENSIPS_MPATH}${so}" ]] || die "Missing required module: ${OPENSIPS_MPATH}${so}"
 done
 # Sanity: builtin UDP transport must be loadable even without a .so file on disk
-cat >/tmp/ownswitch-proto-check.cfg <<EOF
+cat >/tmp/onswitchopensips-proto-check.cfg <<EOF
 mpath="${OPENSIPS_MPATH}"
 socket=udp:127.0.0.1:5098
 loadmodule "proto_udp.so"
@@ -76,11 +76,11 @@ loadmodule "sl.so"
 loadmodule "tm.so"
 route { sl_send_reply(200, "OK"); }
 EOF
-if ! opensips -c -f /tmp/ownswitch-proto-check.cfg >/tmp/ownswitch-proto-check.out 2>&1; then
-  cat /tmp/ownswitch-proto-check.out >&2 || true
+if ! opensips -c -f /tmp/onswitchopensips-proto-check.cfg >/tmp/onswitchopensips-proto-check.out 2>&1; then
+  cat /tmp/onswitchopensips-proto-check.out >&2 || true
   die "OpenSIPS cannot load builtin proto_udp — check opensips package"
 fi
-rm -f /tmp/ownswitch-proto-check.cfg /tmp/ownswitch-proto-check.out
+rm -f /tmp/onswitchopensips-proto-check.cfg /tmp/onswitchopensips-proto-check.out
 if [[ ! -f "${OPENSIPS_MPATH}cgrates.so" ]]; then
   log_warn "cgrates.so missing — billing auth in opensips.cfg may fail until opensips-cgrates-module is installed"
 fi
@@ -146,7 +146,7 @@ apply_schema acc acc || true
 apply_schema alias_db dbaliases || true
 apply_schema registrant registrant || apply_schema uac_registrant registrant || true
 
-# Extra columns used by Ownswitch provisioner / auth_db load_credentials.
+# Extra columns used by Onswitchopensips provisioner / auth_db load_credentials.
 # MySQL 8.x does NOT support "ADD COLUMN IF NOT EXISTS" (that is MariaDB-only).
 ensure_column() {
   local table=$1 column=$2 ddl=$3
@@ -204,7 +204,7 @@ _pw_enc="$(python3 -c 'import urllib.parse,os; print(urllib.parse.quote(os.envir
   P="${MYSQL_OPENSIPS_PASSWORD}" 2>/dev/null || printf '%s' "${MYSQL_OPENSIPS_PASSWORD}")"
 export OPENSIPS_DB_URL="mysql://opensips:${_pw_enc}@127.0.0.1/${DB_OPENSIPS}"
 export OPENSIPS_FIFO="${OPENSIPS_FIFO:-/run/opensips/opensips_fifo}"
-# Scale OpenSIPS workers with CPU (ownswitch-autotune re-applies after resize).
+# Scale OpenSIPS workers with CPU (onswitchopensips-autotune re-applies after resize).
 # Small VPS stays light; dedicated hosts grow toward 48/24 without portal changes.
 _ncpu="$(nproc 2>/dev/null || echo 2)"
 _ram_mb="$(awk '/MemTotal/ {printf "%d", $2/1024}' /proc/meminfo 2>/dev/null || echo 4096)"
@@ -245,7 +245,7 @@ fi
 OPENSIPS_EXTRA_ALIASES=""
 for ip in $(hostname -I 2>/dev/null || true); do
   [[ "$ip" == "${PUBLIC_IP}" ]] && continue
-  [[ "$ip" == "${OWNSWITCH_DOMAIN}" ]] && continue
+  [[ "$ip" == "${ONSWITCHOPENSIPS_DOMAIN}" ]] && continue
   OPENSIPS_EXTRA_ALIASES="${OPENSIPS_EXTRA_ALIASES}alias=\"${ip}\"
 "
 done
@@ -270,7 +270,7 @@ loadmodule "nathelper.so"
 modparam("nathelper", "natping_interval", 30)
 modparam("nathelper", "ping_nated_only", 1)
 modparam("nathelper", "received_avp", "$avp(received)")
-modparam("nathelper", "sipping_from", "sip:ping@'"${OWNSWITCH_DOMAIN}"'")
+modparam("nathelper", "sipping_from", "sip:ping@'"${ONSWITCHOPENSIPS_DOMAIN}"'")
 modparam("usrloc", "nat_bflag", "NAT_BFLAG")
 modparam("registrar", "received_avp", "$avp(received)")
 '
@@ -344,8 +344,8 @@ mysql_root "${DB_OPENSIPS}" -e \
 _php_bin="$(command -v php || echo /usr/bin/php)"
 _php_dial="${_php_bin} -d opcache.enable_cli=1 -d opcache.validate_timestamps=1 -d memory_limit=128M"
 _dnc_php="${_php_dial}"
-_dnc_script="/opt/ownswitch/current/bin/dial-dnc-check.php"
-[[ -f "${_dnc_script}" ]] || _dnc_script="/opt/ownswitch-src/bin/dial-dnc-check.php"
+_dnc_script="/opt/onswitchopensips/current/bin/dial-dnc-check.php"
+[[ -f "${_dnc_script}" ]] || _dnc_script="/opt/onswitchopensips-src/bin/dial-dnc-check.php"
 
 # Shared DNC body helpers (digits from rewritten $rU / os_dst)
 _dnc_sip_body_redis='	if ($dlg_val(has_dnc) == "0") {
@@ -359,7 +359,7 @@ _dnc_sip_body_redis='	if ($dlg_val(has_dnc) == "0") {
 	if ($(var(dnc_dst){s.len}) < 3) {
 		return;
 	}
-	$var(dnc_key) = "ownswitch:dnc:" + $var(dncid);
+	$var(dnc_key) = "onswitchopensips:dnc:" + $var(dncid);
 	$avp(dnc_hit) = NULL;
 	if (cache_raw_query("redis:dnc", "SISMEMBER $var(dnc_key) $var(dnc_dst)", "$avp(dnc_hit)") && $avp(dnc_hit) != NULL && $(avp(dnc_hit){s.int}) == 1) {
 		xlog("L_WARN", "SIP DNC hit group=$var(dncid) dst=$var(dnc_dst) — block before trunk\n");
@@ -397,7 +397,7 @@ _dnc_trunk_body_redis='	if ($avp(dr_gw_attrs) == NULL) {
 	if ($(var(dnc_dst){s.len}) < 3) {
 		return;
 	}
-	$var(dnc_key) = "ownswitch:dnc:" + $var(dncid);
+	$var(dnc_key) = "onswitchopensips:dnc:" + $var(dncid);
 	$avp(dnc_hit) = NULL;
 	if (cache_raw_query("redis:dnc", "SISMEMBER $var(dnc_key) $var(dnc_dst)", "$avp(dnc_hit)") && $avp(dnc_hit) != NULL && $(avp(dnc_hit){s.int}) == 1) {
 		xlog("L_WARN", "Trunk DNC hit group=$var(dncid) dst=$var(dnc_dst) — instant block (no vendor)\n");
@@ -531,7 +531,7 @@ route[check_dnc] {
 	if ($(var(dnc_dst){s.len}) < 3) {
 		return;
 	}
-	if (!exec("env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env ${_php_dial} '"${_dnc_script}"' $var(dncid) $var(dnc_dst)")) {
+	if (!exec("env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env ${_php_dial} '"${_dnc_script}"' $var(dncid) $var(dnc_dst)")) {
 		xlog("L_WARN", "SIP DNC hit (php) group=$var(dncid) dst=$var(dnc_dst)\n");
 		acc_db_request("403 Do Not Call", "acc");
 		send_reply(403, "Do Not Call");
@@ -553,7 +553,7 @@ route[check_dnc] {
 	if ($(var(dnc_dst){s.len}) < 3) {
 		return;
 	}
-	if (!exec("env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env ${_php_dial} '"${_dnc_script}"' $var(dncid) $var(dnc_dst)")) {
+	if (!exec("env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env ${_php_dial} '"${_dnc_script}"' $var(dncid) $var(dnc_dst)")) {
 		xlog("L_WARN", "Trunk DNC hit (php) group=$var(dncid) dst=$var(dnc_dst)\n");
 		acc_db_request("403 Do Not Call", "acc");
 		send_reply(403, "Do Not Call");
@@ -578,8 +578,8 @@ fi
 # ${_php_dial} set above (CLI opcache) — same dial helpers, less PHP parse cost under concurrent INVITEs.
 _rate_php="${_php_dial}"
 if [[ -z "${OPENSIPS_SIP_PROFILE_ROUTE:-}" ]]; then
-  _prof_script="/opt/ownswitch/current/bin/dial-sip-profile.php"
-  [[ -f "${_prof_script}" ]] || _prof_script="/opt/ownswitch-src/bin/dial-sip-profile.php"
+  _prof_script="/opt/onswitchopensips/current/bin/dial-sip-profile.php"
+  [[ -f "${_prof_script}" ]] || _prof_script="/opt/onswitchopensips-src/bin/dial-sip-profile.php"
   if (( HAVE_EXEC )) && [[ -f "${_prof_script}" ]]; then
     export OPENSIPS_SIP_PROFILE_ROUTE='route[load_sip_profile] {
 	$var(prof_user) = $avp(os_auth_user);
@@ -674,10 +674,10 @@ fi
 # Unified dial helpers (skip-if-unused + single PHP forks)
 _dial_helpers="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/lib/opensips_dial_helpers.sh"
 if [[ ! -f "${_dial_helpers}" ]]; then
-  _dial_helpers="/opt/ownswitch/current/deploy/lib/opensips_dial_helpers.sh"
+  _dial_helpers="/opt/onswitchopensips/current/deploy/lib/opensips_dial_helpers.sh"
 fi
 if [[ ! -f "${_dial_helpers}" ]]; then
-  _dial_helpers="/opt/ownswitch-src/deploy/lib/opensips_dial_helpers.sh"
+  _dial_helpers="/opt/onswitchopensips-src/deploy/lib/opensips_dial_helpers.sh"
 fi
 # shellcheck disable=SC1090
 source "${_dial_helpers}"
@@ -711,9 +711,9 @@ fi
 # Settings → Default media policy (used when SIP user media_policy is empty / Default)
 _default_media="relay"
 if command -v mysql >/dev/null 2>&1; then
-  _pw="$(cat /etc/ownswitch/secrets/mysql_ownswitch_password 2>/dev/null || true)"
+  _pw="$(cat /etc/onswitchopensips/secrets/mysql_onswitchopensips_password 2>/dev/null || true)"
   if [[ -n "${_pw}" ]]; then
-    _v="$(mysql -uownswitch -p"${_pw}" -h127.0.0.1 ownswitch -N -e \
+    _v="$(mysql -uonswitchopensips -p"${_pw}" -h127.0.0.1 onswitchopensips -N -e \
       "SELECT setting_value FROM system_settings WHERE setting_key='default_media_policy' LIMIT 1" 2>/dev/null || true)"
     _v="$(echo "${_v}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')"
     if [[ "${_v}" == "direct" || "${_v}" == "relay" || "${_v}" == "record" ]]; then
@@ -771,7 +771,7 @@ note_change "wrote ${CFG}"
 # Ensure unit enabled; prefer packaged systemd unit.
 # Packaged After=mysqld.service misses Ubuntu's mysql.service → OpenSIPS can boot before MySQL and exit 255.
 install -d /etc/systemd/system/opensips.service.d
-cat >/etc/systemd/system/opensips.service.d/ownswitch-mysql.conf <<'EOF'
+cat >/etc/systemd/system/opensips.service.d/onswitchopensips-mysql.conf <<'EOF'
 [Unit]
 After=network-online.target mysql.service mysqld.service
 Wants=mysql.service
@@ -786,7 +786,7 @@ if [[ -f /etc/default/opensips ]]; then
   sed -i 's/^P_MEMORY=.*/P_MEMORY=64/' /etc/default/opensips || true
   sed -i 's/^S_MEMORY=.*/S_MEMORY=256/' /etc/default/opensips || true
 fi
-cat >/etc/systemd/system/opensips.service.d/ownswitch-memory.conf <<'EOF'
+cat >/etc/systemd/system/opensips.service.d/onswitchopensips-memory.conf <<'EOF'
 [Service]
 Environment=P_MEMORY=64
 Environment=S_MEMORY=256

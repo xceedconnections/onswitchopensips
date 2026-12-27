@@ -1,13 +1,13 @@
-﻿# Build + package Ownswitch Softphone (win-x64) and create installer artifacts.
+﻿# Build + package Onswitchopensips Softphone (win-x64) and create installer artifacts.
 $ErrorActionPreference = "Stop"
 $Root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$Proj = Join-Path $Root "OwnswitchDesktop\OwnswitchDesktop.csproj"
-$Out = Join-Path $Root "dist\OwnswitchSoftphone"
-$Zip = Join-Path $Root "dist\OwnswitchSoftphone-win-x64.zip"
-$Iss = Join-Path $Root "installer\Ownswitch.iss"
-$SetupOut = Join-Path $Root "dist\OwnswitchSetup.exe"
+$Proj = Join-Path $Root "OnswitchopensipsDesktop\OnswitchopensipsDesktop.csproj"
+$Out = Join-Path $Root "dist\OnswitchopensipsSoftphone"
+$Zip = Join-Path $Root "dist\OnswitchopensipsSoftphone-win-x64.zip"
+$Iss = Join-Path $Root "installer\Onswitchopensips.iss"
+$SetupOut = Join-Path $Root "dist\OnswitchopensipsSetup.exe"
 
-Write-Host "Publishing Ownswitch Softphone (win-x64, self-contained)..." -ForegroundColor Cyan
+Write-Host "Publishing Onswitchopensips Softphone (win-x64, self-contained)..." -ForegroundColor Cyan
 if (Test-Path $Out) { Remove-Item -Recurse -Force $Out }
 New-Item -ItemType Directory -Path $Out -Force | Out-Null
 
@@ -37,24 +37,24 @@ if ($iscc) {
   Write-Host "SETUP: $SetupOut" -ForegroundColor Green
 } else {
   Write-Host "Inno Setup not found — creating PowerShell installer instead." -ForegroundColor Yellow
-  $psSetup = Join-Path $Root "dist\Install-OwnswitchSoftphone.ps1"
+  $psSetup = Join-Path $Root "dist\Install-OnswitchopensipsSoftphone.ps1"
   @"
-# Run as Administrator to install Ownswitch Softphone
+# Run as Administrator to install Onswitchopensips Softphone
 `$ErrorActionPreference = 'Stop'
-`$Src = Join-Path `$PSScriptRoot 'OwnswitchSoftphone'
-`$Dest = Join-Path `$env:ProgramFiles 'Ownswitch Softphone'
+`$Src = Join-Path `$PSScriptRoot 'OnswitchopensipsSoftphone'
+`$Dest = Join-Path `$env:ProgramFiles 'Onswitchopensips Softphone'
 if (-not (Test-Path `$Src)) { throw \"Missing `$Src — extract the zip next to this script.\" }
 if (Test-Path `$Dest) { Remove-Item -Recurse -Force `$Dest }
 New-Item -ItemType Directory -Path `$Dest -Force | Out-Null
 Copy-Item -Path (Join-Path `$Src '*') -Destination `$Dest -Recurse -Force
-`$exe = Join-Path `$Dest 'OwnswitchSoftphone.exe'
+`$exe = Join-Path `$Dest 'OnswitchopensipsSoftphone.exe'
 `$wsh = New-Object -ComObject WScript.Shell
 `$desk = [Environment]::GetFolderPath('Desktop')
-`$lnk = `$wsh.CreateShortcut((Join-Path `$desk 'Ownswitch Softphone.lnk'))
+`$lnk = `$wsh.CreateShortcut((Join-Path `$desk 'Onswitchopensips Softphone.lnk'))
 `$lnk.TargetPath = `$exe
 `$lnk.WorkingDirectory = `$Dest
 `$lnk.Save()
-`$start = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs\Ownswitch Softphone.lnk'
+`$start = Join-Path ([Environment]::GetFolderPath('StartMenu')) 'Programs\Onswitchopensips Softphone.lnk'
 `$lnk2 = `$wsh.CreateShortcut(`$start)
 `$lnk2.TargetPath = `$exe
 `$lnk2.WorkingDirectory = `$Dest

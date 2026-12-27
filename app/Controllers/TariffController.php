@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\App;
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Repositories\BaseRepository;
-use Ownswitch\Repositories\PrefixRepository;
-use Ownswitch\Repositories\RatePlanRepository;
-use Ownswitch\Repositories\TariffRepository;
-use Ownswitch\Services\Routing\OpensipsRoutingSync;
+use Onswitchopensips\App;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Repositories\BaseRepository;
+use Onswitchopensips\Repositories\PrefixRepository;
+use Onswitchopensips\Repositories\RatePlanRepository;
+use Onswitchopensips\Repositories\TariffRepository;
+use Onswitchopensips\Services\Routing\OpensipsRoutingSync;
 
 /**
  * Magnus Tariffs / Provider Rates field set.
@@ -391,7 +391,7 @@ final class TariffController extends CrudController
             'connect_fee' => $connectFee !== '' ? $connectFee : null,
         ];
 
-        $svc = new \Ownswitch\Services\Billing\BatchRateUpdateService($this->db());
+        $svc = new \Onswitchopensips\Services\Billing\BatchRateUpdateService($this->db());
         $idList = [];
         try {
             if ($selectionMode === 'prefix') {
@@ -429,7 +429,7 @@ final class TariffController extends CrudController
         } catch (\InvalidArgumentException $e) {
             return $this->redirect($r, $this->base, $e->getMessage(), 'danger');
         } catch (\PDOException $e) {
-            error_log('[ownswitch] bulk rate update: ' . $e->getMessage());
+            error_log('[onswitchopensips] bulk rate update: ' . $e->getMessage());
             $hint = str_contains($e->getMessage(), 'destination')
                 ? 'Destination column missing — run migrations, then try again.'
                 : 'Database error while updating rates. Check logs / run migrate.php.';
@@ -462,7 +462,7 @@ final class TariffController extends CrudController
             'ids_count' => count($idList), 'updated' => $updated, 'skipped' => $skipped, 'matched' => $matched,
         ]);
         if ($updated > 0) {
-            \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('tariff-bulk-update');
+            \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('tariff-bulk-update');
         }
         $qs = http_build_query(array_filter($filters + ($q !== '' ? ['q' => $q] : []), static fn ($v) => $v !== null && $v !== ''));
         if ($updated > 0 && $skipped > 0) {
@@ -545,7 +545,7 @@ final class TariffController extends CrudController
             'mode' => $mode, 'count' => $n, 'filters' => $filters, 'q' => $q,
         ]);
         if ($n > 0) {
-            \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('tariff-bulk-delete');
+            \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('tariff-bulk-delete');
         }
         $qs = http_build_query(array_filter($filters + ($q !== '' ? ['q' => $q] : []), static fn ($v) => $v !== null && $v !== ''));
         return $this->redirect(

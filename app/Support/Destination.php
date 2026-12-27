@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /** Destination number normalisation and longest-prefix candidate generation. */
 final class Destination

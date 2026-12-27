@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
 
 /** Customer-facing sell rates + CAP (read-only). */
 final class MyRatesController extends BaseController
@@ -83,7 +83,7 @@ final class MyRatesController extends BaseController
             $s->execute([$cid]);
             $sipCaps = $s->fetchAll(\PDO::FETCH_ASSOC) ?: [];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] my-rates: ' . $e->getMessage());
+            error_log('[onswitchopensips] my-rates: ' . $e->getMessage());
         }
 
         return $this->view('rates/my_rates', [

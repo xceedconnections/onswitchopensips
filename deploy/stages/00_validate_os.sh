@@ -7,30 +7,30 @@ stage_init "00_validate_os"
 fail=0
 
 if [[ "${OS_ID}" != "ubuntu" || "${OS_VERSION_ID}" != "24.04" ]]; then
-  if is_true "${OWNSWITCH_SKIP_OS_CHECK:-0}"; then
-    log_warn "Unsupported OS (${OS_PRETTY}) but OWNSWITCH_SKIP_OS_CHECK=1 - continuing UNSUPPORTED"
+  if is_true "${ONSWITCHOPENSIPS_SKIP_OS_CHECK:-0}"; then
+    log_warn "Unsupported OS (${OS_PRETTY}) but ONSWITCHOPENSIPS_SKIP_OS_CHECK=1 - continuing UNSUPPORTED"
   else
-    log_error "Ownswitch requires Ubuntu Server 24.04 LTS (noble); found: ${OS_PRETTY}"
+    log_error "Onswitchopensips requires Ubuntu Server 24.04 LTS (noble); found: ${OS_PRETTY}"
     fail=1
   fi
 else
   log_ok "OS: ${OS_PRETTY}"
 fi
 
-if [[ "${OS_CODENAME}" != "noble" ]] && ! is_true "${OWNSWITCH_SKIP_OS_CHECK:-0}"; then
+if [[ "${OS_CODENAME}" != "noble" ]] && ! is_true "${ONSWITCHOPENSIPS_SKIP_OS_CHECK:-0}"; then
   log_error "Expected codename 'noble', found '${OS_CODENAME}'"
   fail=1
 fi
 
-if [[ "${OS_ARCH}" != "amd64" ]] && ! is_true "${OWNSWITCH_ALLOW_ARCH_ANY:-0}"; then
-  log_error "Architecture '${OS_ARCH}' is not validated (amd64 only). Set OWNSWITCH_ALLOW_ARCH_ANY=1 to override."
+if [[ "${OS_ARCH}" != "amd64" ]] && ! is_true "${ONSWITCHOPENSIPS_ALLOW_ARCH_ANY:-0}"; then
+  log_error "Architecture '${OS_ARCH}' is not validated (amd64 only). Set ONSWITCHOPENSIPS_ALLOW_ARCH_ANY=1 to override."
   fail=1
 else
   log_ok "Architecture: ${OS_ARCH}"
 fi
 
 if [[ "$(ps -p 1 -o comm= 2>/dev/null | tr -d ' ')" != "systemd" ]]; then
-  log_error "PID 1 is not systemd (container without systemd?). Ownswitch needs a full systemd host/VM."
+  log_error "PID 1 is not systemd (container without systemd?). Onswitchopensips needs a full systemd host/VM."
   fail=1
 else
   log_ok "systemd is PID 1"
@@ -44,7 +44,7 @@ fi
 
 # Existing conflicting installs
 if pkg_installed "mysql-server-8.0" || pkg_installed "mysql-server-core-8.0"; then
-  log_error "Ubuntu's MySQL 8.0 packages are installed. Ownswitch needs MySQL 8.4 LTS from the MySQL APT repo."
+  log_error "Ubuntu's MySQL 8.0 packages are installed. Onswitchopensips needs MySQL 8.4 LTS from the MySQL APT repo."
   log_error "Remove them manually (after backing up data) and re-run; the installer will not touch existing data."
   fail=1
 fi

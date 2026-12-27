@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Repositories;
+namespace Onswitchopensips\Repositories;
 
 use PDO;
 
@@ -35,7 +35,7 @@ final class CdrRepository extends BaseRepository
         $this->ensureIntraInterColumns();
         $this->ensureDurationMsColumns();
         $this->ensureCodecColumn();
-        (new \Ownswitch\Services\Cdr\CdrIdentityService($pdo))->ensureColumns();
+        (new \Onswitchopensips\Services\Cdr\CdrIdentityService($pdo))->ensureColumns();
     }
 
     private function ensureCodecColumn(): void

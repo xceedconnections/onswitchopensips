@@ -3,18 +3,18 @@
 declare(strict_types=1);
 
 /**
- * Push all Ownswitch trunks + routing rules into OpenSIPS (drouting / address / uac_registrant).
+ * Push all Onswitchopensips trunks + routing rules into OpenSIPS (drouting / address / uac_registrant).
  *
- *   sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env \
- *     php /opt/ownswitch/current/bin/sync-opensips-trunks.php
+ *   sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env \
+ *     php /opt/onswitchopensips/current/bin/sync-opensips-trunks.php
  */
 
 $root = dirname(__DIR__);
 require $root . '/app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Services\Routing\OpensipsRoutingSync;
+use Onswitchopensips\App;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Services\Routing\OpensipsRoutingSync;
 
 $prov = OpensipsProvisioner::fromConfig();
 $sync = new OpensipsRoutingSync(App::db(), $prov);

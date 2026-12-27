@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\System;
+namespace Onswitchopensips\Services\System;
 
 /**
  * Sync OS firewall allows for IP-based SIP peers (firewalld or ufw via helper).
  */
 final class SipPeerFirewallService
 {
-    private const HELPER = '/usr/local/sbin/ownswitch-sip-peer-fw';
+    private const HELPER = '/usr/local/sbin/onswitchopensips-sip-peer-fw';
 
     public function available(): bool
     {
@@ -120,7 +120,7 @@ final class SipPeerFirewallService
     private function run(array $args): array
     {
         if (!$this->available()) {
-            return ['ok' => false, 'detail' => 'Firewall helper missing (run refresh-ui / install ownswitch-sip-peer-fw)'];
+            return ['ok' => false, 'detail' => 'Firewall helper missing (run refresh-ui / install onswitchopensips-sip-peer-fw)'];
         }
         $cmd = 'sudo -n ' . escapeshellarg(self::HELPER);
         foreach ($args as $a) {

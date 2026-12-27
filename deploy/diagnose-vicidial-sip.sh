@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Diagnose ViciDial/Asterisk SIP user that "registers" on PBX but portal shows offline / no INVITE.
-# Usage: sudo bash /opt/ownswitch-src/deploy/diagnose-vicidial-sip.sh [username]
+# Usage: sudo bash /opt/onswitchopensips-src/deploy/diagnose-vicidial-sip.sh [username]
 set -euo pipefail
 USER="${1:-test}"
 CFG="${OPENSIPS_CFG:-/etc/opensips/opensips.cfg}"
@@ -47,7 +47,7 @@ echo "• INVITE auth failed → same digest issue; fix ViciDial SIP username/se
 echo "• fail2ban banned →: fail2ban-client set opensips-auth unbanip <ASTERISK_PUBLIC_IP>"
 echo
 echo "ViciDial trunk tip (dynamic digest):"
-echo "  Host/Proxy = Ownswitch public IP or SIP domain"
+echo "  Host/Proxy = Onswitchopensips public IP or SIP domain"
 echo "  Username   = ${USER}   Secret = portal SIP password"
 echo "  From user  = ${USER}   (must match Authorization username)"
 echo "  Register   = yes       Context as needed"

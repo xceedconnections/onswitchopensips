@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Fraud;
+namespace Onswitchopensips\Services\Fraud;
 
 use PDO;
 
@@ -87,7 +87,7 @@ final class SignalingFraudService
                     if ($rule['action'] === 'suspend') {
                         $this->pdo->prepare("UPDATE customers SET status = 'suspended' WHERE id = ? AND status = 'active'")->execute([$row['customer_id']]);
                         try {
-                            \Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig()
+                            \Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig()
                                 ->refreshAllowCallsForCustomer((int) $row['customer_id']);
                         } catch (\Throwable) {
                             // DialInvite still reads live customer.status; allow_calls sync is best-effort.

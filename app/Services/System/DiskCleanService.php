@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\System;
+namespace Onswitchopensips\Services\System;
 
 final class DiskCleanService
 {
-    private const BIN = '/usr/local/sbin/ownswitch-disk-clean';
+    private const BIN = '/usr/local/sbin/onswitchopensips-disk-clean';
 
     /**
      * @return array{

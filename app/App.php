@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch;
+namespace Onswitchopensips;
 
-use Ownswitch\Database\Connection;
-use Ownswitch\Http\Request;
-use Ownswitch\Middleware\AuthMiddleware;
-use Ownswitch\Middleware\DesktopAuthMiddleware;
-use Ownswitch\Services\Desktop\DesktopTokenService;
-use Ownswitch\Middleware\CsrfMiddleware;
-use Ownswitch\Middleware\FeatureVisibilityMiddleware;
-use Ownswitch\Middleware\MiddlewareInterface;
-use Ownswitch\Middleware\RoleMiddleware;
-use Ownswitch\Middleware\TenantMiddleware;
-use Ownswitch\Repositories\UserRepository;
-use Ownswitch\Services\Access\FeatureVisibilityService;
-use Ownswitch\Services\Auth\AuthService;
-use Ownswitch\Services\Auth\SessionService;
-use Ownswitch\Support\Env;
+use Onswitchopensips\Database\Connection;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Middleware\AuthMiddleware;
+use Onswitchopensips\Middleware\DesktopAuthMiddleware;
+use Onswitchopensips\Services\Desktop\DesktopTokenService;
+use Onswitchopensips\Middleware\CsrfMiddleware;
+use Onswitchopensips\Middleware\FeatureVisibilityMiddleware;
+use Onswitchopensips\Middleware\MiddlewareInterface;
+use Onswitchopensips\Middleware\RoleMiddleware;
+use Onswitchopensips\Middleware\TenantMiddleware;
+use Onswitchopensips\Repositories\UserRepository;
+use Onswitchopensips\Services\Access\FeatureVisibilityService;
+use Onswitchopensips\Services\Auth\AuthService;
+use Onswitchopensips\Services\Auth\SessionService;
+use Onswitchopensips\Support\Env;
 
 /** Tiny service registry (no DI container needed). */
 final class App
@@ -33,11 +33,11 @@ final class App
     public static function boot(string $basePath): void
     {
         self::$basePath = rtrim($basePath, '\\/');
-        // PHP-FPM sets OWNSWITCH_ENV_FILE; CLI cron must still find the installer env.
-        $envFile = Env::get('OWNSWITCH_ENV_FILE');
+        // PHP-FPM sets ONSWITCHOPENSIPS_ENV_FILE; CLI cron must still find the installer env.
+        $envFile = Env::get('ONSWITCHOPENSIPS_ENV_FILE');
         if (!is_string($envFile) || $envFile === '') {
             foreach ([
-                '/etc/ownswitch/ownswitch.env',
+                '/etc/onswitchopensips/onswitchopensips.env',
                 self::$basePath . '/config/.env',
                 self::$basePath . '/.env',
             ] as $candidate) {

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Repositories\AreaCodeRepository;
-use Ownswitch\Repositories\BaseRepository;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Repositories\AreaCodeRepository;
+use Onswitchopensips\Repositories\BaseRepository;
 
 /**
  * Area codes / NPA names for CDR Description (separate from billing Prefixes).

@@ -14,5 +14,5 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../app/bootstrap.php';
 
-$result = (new Ownswitch\Services\Did\DidCatalogService(Ownswitch\App::db()))->chargeDueMonthly();
+$result = (new Onswitchopensips\Services\Did\DidCatalogService(Onswitchopensips\App::db()))->chargeDueMonthly();
 echo 'charged=' . $result['charged'] . ' skipped=' . $result['skipped'] . "\n";

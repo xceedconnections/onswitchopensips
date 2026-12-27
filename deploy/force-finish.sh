@@ -1,24 +1,24 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Ownswitch — force-finish remaining stack after MySQL/Redis are up.
+# Onswitchopensips — force-finish remaining stack after MySQL/Redis are up.
 #
 # Runs stages one-by-one with full logs (does not hide failures).
 # Use when health still shows opensips/cgrates/nginx/php inactive.
 #
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/force-finish.sh \
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/force-finish.sh \
 #     | sudo bash
 # =============================================================================
 set -Eeuo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-LOG="/var/log/ownswitch-force-finish.log"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+LOG="/var/log/onswitchopensips-force-finish.log"
 export DEBIAN_FRONTEND=noninteractive
 export MYSQL_INSTALL_METHOD=direct
 export FORCE_MYSQL_DIRECT=1
 export NON_INTERACTIVE=1
 export APP_SRC="${APP_SRC:-$SRC}"
-export FREESWITCH_ENABLED=0
+export OPENSIPS_ENABLED=1
 
 exec > >(tee -a "$LOG") 2>&1
 log() { printf '\n====[%s] %s====\n' "$(date -u +%H:%M:%S)" "$*"; }
@@ -31,18 +31,19 @@ if [[ -d "${SRC}/.git" ]]; then
   git -C "${SRC}" fetch --depth 1 origin main
   git -C "${SRC}" reset --hard origin/main
 else
-  git clone --depth 1 https://github.com/xceedconnections/OWNswitchOpensips.git "${SRC}"
+  git clone --depth 1 https://github.com/xceedconnections/onswitchopensips.git "${SRC}"
 fi
 find "${SRC}/deploy" -type f -name '*.sh' -exec chmod +x {} +
 [[ -f "${SRC}/public/index.php" ]] || die "public/index.php missing in ${SRC} — cannot deploy portal"
 
-mkdir -p /etc/ownswitch
-grep -q '^FREESWITCH_ENABLED=' /etc/ownswitch/install.conf 2>/dev/null \
-  && sed -i 's/^FREESWITCH_ENABLED=.*/FREESWITCH_ENABLED=0/' /etc/ownswitch/install.conf \
-  || echo 'FREESWITCH_ENABLED=0' >>/etc/ownswitch/install.conf
-grep -q '^MYSQL_INSTALL_METHOD=' /etc/ownswitch/install.conf 2>/dev/null \
-  && sed -i 's/^MYSQL_INSTALL_METHOD=.*/MYSQL_INSTALL_METHOD=direct/' /etc/ownswitch/install.conf \
-  || echo 'MYSQL_INSTALL_METHOD=direct' >>/etc/ownswitch/install.conf
+mkdir -p /etc/onswitchopensips
+grep -q '^OPENSIPS_ENABLED=' /etc/onswitchopensips/install.conf 2>/dev/null \
+  && sed -i 's/^OPENSIPS_ENABLED=.*/OPENSIPS_ENABLED=1/' /etc/onswitchopensips/install.conf \
+  || echo 'OPENSIPS_ENABLED=1' >>/etc/onswitchopensips/install.conf
+sed -i '/^FREESWITCH_ENABLED=/d;/^FREESWITCH_VERSION=/d' /etc/onswitchopensips/install.conf 2>/dev/null || true
+grep -q '^MYSQL_INSTALL_METHOD=' /etc/onswitchopensips/install.conf 2>/dev/null \
+  && sed -i 's/^MYSQL_INSTALL_METHOD=.*/MYSQL_INSTALL_METHOD=direct/' /etc/onswitchopensips/install.conf \
+  || echo 'MYSQL_INSTALL_METHOD=direct' >>/etc/onswitchopensips/install.conf
 
 systemctl is-active --quiet mysql || die "MySQL is not active — run repair-and-continue.sh first"
 systemctl is-active --quiet redis-server || {
@@ -80,7 +81,7 @@ run_stage() {
         nginx -t 2>&1 || true
         php -v 2>&1 || true
         ;;
-    90) ls -la /opt/ownswitch/current/public/index.php 2>/dev/null || true
+    90) ls -la /opt/onswitchopensips/current/public/index.php 2>/dev/null || true
         ls -la "${SRC}/public/index.php" || true
         ;;
   esac
@@ -104,8 +105,8 @@ done
 for u in rtpengine rtpengine-daemon ngcp-rtpengine-daemon; do
   systemctl restart "$u" >/dev/null 2>&1 || true
 done
-systemctl enable --now ownswitch-scheduler.timer ownswitch-backup.timer >/dev/null 2>&1 || true
-systemctl enable --now ownswitch-worker >/dev/null 2>&1 || true
+systemctl enable --now onswitchopensips-scheduler.timer onswitchopensips-backup.timer >/dev/null 2>&1 || true
+systemctl enable --now onswitchopensips-worker >/dev/null 2>&1 || true
 
 log "Health report…"
 bash "${SRC}/deploy/install.sh" --only 99 --yes --non-interactive || true

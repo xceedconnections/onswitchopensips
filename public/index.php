@@ -12,10 +12,10 @@ if (PHP_SAPI === 'cli-server') {
 
 require __DIR__ . '/../app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Router;
+use Onswitchopensips\App;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Router;
 
 $request = Request::fromGlobals();
 App::setRequest($request);
@@ -23,10 +23,10 @@ App::setRequest($request);
 try {
     App::session()->start();
     $router = new Router(static fn (string $spec) => App::middleware($spec));
-    require OWNSWITCH_ROOT . '/app/routes.php';
+    require ONSWITCHOPENSIPS_ROOT . '/app/routes.php';
     $response = $router->dispatch($request);
 } catch (\Throwable $e) {
-    error_log('[ownswitch] ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+    error_log('[onswitchopensips] ' . get_class($e) . ': ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
     $detail = '';
     if (App::config('app.debug')) {
         $detail = "\n\n" . get_class($e) . ': ' . $e->getMessage() . "\n" . $e->getFile() . ':' . $e->getLine();
@@ -35,8 +35,8 @@ try {
     }
     $hint = '';
     if ($e instanceof \PDOException) {
-        $hint = is_file('/opt/ownswitch/current/bin/migrate.php')
-            ? "\nDatabase error. From any directory run:\n  sudo ownswitch-migrate\n  or: sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env php /opt/ownswitch/current/bin/migrate.php"
+        $hint = is_file('/opt/onswitchopensips/current/bin/migrate.php')
+            ? "\nDatabase error. From any directory run:\n  sudo onswitchopensips-migrate\n  or: sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env php /opt/onswitchopensips/current/bin/migrate.php"
             : "\nDatabase error. Check config/.env and, from the project directory, run: php bin/migrate.php";
     }
     $response = new Response(

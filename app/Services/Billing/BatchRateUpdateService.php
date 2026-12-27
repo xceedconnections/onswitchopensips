@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Billing;
+namespace Onswitchopensips\Services\Billing;
 
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\Support\TenantScope;
 use PDO;
 
 /**
@@ -83,7 +83,7 @@ final class BatchRateUpdateService
                 : (string) $val;
         }
         if ($search !== null && $search !== '') {
-            $like = '%' . \Ownswitch\Support\Sql::likeEscape($search) . '%';
+            $like = '%' . \Onswitchopensips\Support\Sql::likeEscape($search) . '%';
             $parts[] = '(`prefix` LIKE ? OR `destination` LIKE ?)';
             $params[] = $like;
             $params[] = $like;

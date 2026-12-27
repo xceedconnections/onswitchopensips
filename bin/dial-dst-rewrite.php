@@ -12,8 +12,8 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 require $root . '/app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Support\DstPrefixMap;
+use Onswitchopensips\App;
+use Onswitchopensips\Support\DstPrefixMap;
 
 $user = isset($argv[1]) ? preg_replace('/[^A-Za-z0-9_.\-]/', '', (string) $argv[1]) : '';
 $dst = isset($argv[2]) ? preg_replace('/\D+/', '', (string) $argv[2]) : '';

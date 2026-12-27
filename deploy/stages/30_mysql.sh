@@ -73,13 +73,13 @@ disable_broken_mysql_lists() {
   local f
   for f in /etc/apt/sources.list.d/mysql*.list; do
     [[ -f "$f" ]] || continue
-    mv -f "$f" "${f}.disabled.ownswitch" 2>/dev/null || true
+    mv -f "$f" "${f}.disabled.onswitchopensips" 2>/dev/null || true
   done
 }
 
 write_mysql_list() {
   cat >/etc/apt/sources.list.d/mysql.list <<EOF
-# Managed by Ownswitch installer — do not edit by hand
+# Managed by Onswitchopensips installer — do not edit by hand
 deb [signed-by=${MYSQL_KEYRING}] https://repo.mysql.com/apt/ubuntu ${OS_CODENAME} mysql-8.4-lts
 deb [signed-by=${MYSQL_KEYRING}] https://repo.mysql.com/apt/ubuntu ${OS_CODENAME} mysql-tools
 EOF
@@ -87,15 +87,15 @@ EOF
   if ! curl -fsS --connect-timeout 10 --max-time 20 -o /dev/null https://repo.mysql.com/ 2>/dev/null; then
     log_warn "HTTPS to repo.mysql.com failed; using http://"
     cat >/etc/apt/sources.list.d/mysql.list <<EOF
-# Managed by Ownswitch installer — do not edit by hand
+# Managed by Onswitchopensips installer — do not edit by hand
 deb [signed-by=${MYSQL_KEYRING}] http://repo.mysql.com/apt/ubuntu ${OS_CODENAME} mysql-8.4-lts
 deb [signed-by=${MYSQL_KEYRING}] http://repo.mysql.com/apt/ubuntu ${OS_CODENAME} mysql-tools
 EOF
   fi
   # Drop conflicting lists left by old mysql-apt-config / prior failed runs.
   rm -f /etc/apt/sources.list.d/mysql-apt-config.list \
-        /etc/apt/sources.list.d/mysql.list.disabled.ownswitch \
-        /etc/apt/sources.list.d/mysql-apt-config.list.disabled.ownswitch 2>/dev/null || true
+        /etc/apt/sources.list.d/mysql.list.disabled.onswitchopensips \
+        /etc/apt/sources.list.d/mysql-apt-config.list.disabled.onswitchopensips 2>/dev/null || true
 }
 
 repo_via_apt_config() {
@@ -182,7 +182,7 @@ else
   export MYSQL_NATIVE_PASSWORD_SWITCH="OFF"
 fi
 
-render_template "${TEMPLATE_DIR}/mysql-ownswitch.cnf.tpl" /etc/mysql/mysql.conf.d/99-ownswitch.cnf 0644 root root
+render_template "${TEMPLATE_DIR}/mysql-onswitchopensips.cnf.tpl" /etc/mysql/mysql.conf.d/99-onswitchopensips.cnf 0644 root root
 svc_apply mysql "${RENDER_CHANGED}"
 
 # ---------------------------------------------------------------------------
@@ -195,7 +195,7 @@ mysql_root -e 'SELECT 1' >/dev/null 2>&1 \
 # ---------------------------------------------------------------------------
 # 4. Databases, users, grants (passwords generated once, re-synced on every run)
 # ---------------------------------------------------------------------------
-pw_ownswitch="$(ensure_secret mysql_ownswitch_password 40)"
+pw_onswitchopensips="$(ensure_secret mysql_onswitchopensips_password 40)"
 pw_opensips="$(ensure_secret mysql_opensips_password 40)"
 pw_cgrates="$(ensure_secret mysql_cgrates_password 40)"
 pw_cgrates_ro="$(ensure_secret mysql_cgrates_ro_password 40)"
@@ -213,11 +213,11 @@ SQL
   done
 }
 
-for d in "${DB_OWNSWITCH}" "${DB_OPENSIPS}" "${DB_CGRATES}"; do create_db "$d"; done
+for d in "${DB_ONSWITCHOPENSIPS}" "${DB_OPENSIPS}" "${DB_CGRATES}"; do create_db "$d"; done
 
 # Portal: full rights on its own DB only.
-create_user ownswitch "$pw_ownswitch" caching_sha2_password "${DB_OWNSWITCH}" "ALL PRIVILEGES"
-# OpenSIPS: its own schema only. The portal provisioner reuses this account (see ownswitch.env).
+create_user onswitchopensips "$pw_onswitchopensips" caching_sha2_password "${DB_ONSWITCHOPENSIPS}" "ALL PRIVILEGES"
+# OpenSIPS: its own schema only. The portal provisioner reuses this account (see onswitchopensips.env).
 create_user opensips "$pw_opensips" "${MYSQL_OPENSIPS_AUTH_PLUGIN}" "${DB_OPENSIPS}" "ALL PRIVILEGES"
 # CGRateS: owns the StorDB (needs DDL for cgr-migrator).
 create_user cgrates "$pw_cgrates" caching_sha2_password "${DB_CGRATES}" "ALL PRIVILEGES"
@@ -235,4 +235,4 @@ if ss -H -ltn 'sport = :3306' | awk '{print $4}' | grep -vqE '^(127\.0\.0\.1|\[:
   die "MySQL is listening on a non-loopback address! Check /etc/mysql config."
 fi
 
-log_ok "MySQL ${v} ready: databases ${DB_OWNSWITCH}, ${DB_OPENSIPS}, ${DB_CGRATES}"
+log_ok "MySQL ${v} ready: databases ${DB_ONSWITCHOPENSIPS}, ${DB_OPENSIPS}, ${DB_CGRATES}"

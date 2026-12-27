@@ -75,7 +75,7 @@ install_from_source() {
   local work; work="$(mktemp -d /tmp/cgrates-build.XXXXXX)"
   log_info "Building CGRateS ${CGRATES_VERSION} from source (go build)"
   apt_install git build-essential golang-go
-  export GOPATH="/var/cache/ownswitch-build/go" GOCACHE="/var/cache/ownswitch-build/gocache" GOTOOLCHAIN=local
+  export GOPATH="/var/cache/onswitchopensips-build/go" GOCACHE="/var/cache/onswitchopensips-build/gocache" GOTOOLCHAIN=local
   install -d -m 0755 "$GOPATH" "$GOCACHE"
   git clone --quiet --depth 1 --branch "${CGRATES_VERSION}" https://github.com/cgrates/cgrates.git "$work/src"
   ( cd "$work/src"

@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\App;
-use Ownswitch\Http\Request;
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Repositories\BaseRepository;
-use Ownswitch\Repositories\CarrierRepository;
-use Ownswitch\Services\Billing\CarrierBalanceService;
-use Ownswitch\Services\Dial\CallLimitService;
-use Ownswitch\Services\Routing\OpensipsRoutingSync;
-use Ownswitch\Services\Sip\SipOptionsProbe;
-use Ownswitch\Services\Dnc\DncService;
-use Ownswitch\Support\Crypto;
-use Ownswitch\Support\DelayedBye;
-use Ownswitch\Support\DstFormat;
-use Ownswitch\Support\SipCodecs;
-use Ownswitch\Support\SipPeerOptions;
+use Onswitchopensips\App;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Repositories\BaseRepository;
+use Onswitchopensips\Repositories\CarrierRepository;
+use Onswitchopensips\Services\Billing\CarrierBalanceService;
+use Onswitchopensips\Services\Dial\CallLimitService;
+use Onswitchopensips\Services\Routing\OpensipsRoutingSync;
+use Onswitchopensips\Services\Sip\SipOptionsProbe;
+use Onswitchopensips\Services\Dnc\DncService;
+use Onswitchopensips\Support\Crypto;
+use Onswitchopensips\Support\DelayedBye;
+use Onswitchopensips\Support\DstFormat;
+use Onswitchopensips\Support\SipCodecs;
+use Onswitchopensips\Support\SipPeerOptions;
 
 /**
  * Providers + Trunks — OpenSIPS gateway fields (no Asterisk peer junk).
@@ -114,7 +114,7 @@ final class CarrierController extends CrudController
             ['name' => 'qualify', 'label' => 'Probe gateway', 'type' => 'select', 'options' => SipPeerOptions::YES_NO, 'default' => 'yes', 'help' => 'OpenSIPS gateway ping=30s (OPTIONS). No = ping disabled.', 'section' => 'Limits'],
             ['name' => 'max_channels', 'label' => 'Channels', 'type' => 'int', 'min' => -1, 'max' => 1000000, 'required' => true, 'default' => '100', 'list' => true, 'help' => 'Max concurrent calls on this trunk (-1 = unlimited). When exceeded, OpenSIPS tries the next trunk in the group / plan.', 'section' => 'Limits'],
             ['name' => 'max_cps', 'label' => 'CPS (calls/sec)', 'type' => 'int', 'min' => -1, 'max' => 10000, 'required' => true, 'default' => '-1', 'list' => true, 'help' => 'Max new calls per second toward this trunk. -1 = unlimited. 0 is treated as 1. When exceeded, next route in the trunk group is tried.', 'section' => 'Limits'],
-            ['name' => 'max_call_duration', 'label' => 'Max call duration (s)', 'type' => 'default_or_seconds', 'min' => 60, 'max' => 604800, 'default' => '0', 'list' => true, 'system_seconds' => (new \Ownswitch\Services\Settings\MaxCallDuration($this->db()))->systemDefault(), 'help' => 'Default uses system max call duration. Custom sets OpenSIPS max call duration on this gateway. SIP user / prepaid caps still apply.', 'section' => 'Limits'],
+            ['name' => 'max_call_duration', 'label' => 'Max call duration (s)', 'type' => 'default_or_seconds', 'min' => 60, 'max' => 604800, 'default' => '0', 'list' => true, 'system_seconds' => (new \Onswitchopensips\Services\Settings\MaxCallDuration($this->db()))->systemDefault(), 'help' => 'Default uses system max call duration. Custom sets OpenSIPS max call duration on this gateway. SIP user / prepaid caps still apply.', 'section' => 'Limits'],
             ['name' => 'rate_cap', 'label' => 'CAP (max buy $/min)', 'type' => 'number', 'min' => 0, 'placeholder' => '0.008', 'list' => true, 'help' => 'Compared to this provider’s buy Intra-R1 or Inter-R2 (see CAP rate type) for the dialled prefix — independent of SIP user CAP. Blank = no CAP; when exceeded, this trunk is skipped (try next).', 'section' => 'Limits'],
             [
                 'name' => 'rate_cap_type',
@@ -134,7 +134,7 @@ final class CarrierController extends CrudController
                 'name' => 'rounding_method',
                 'label' => 'Rounding Method',
                 'type' => 'select',
-                'options' => \Ownswitch\Support\RoundingMethod::options(),
+                'options' => \Onswitchopensips\Support\RoundingMethod::options(),
                 'default' => 'exact',
                 'list' => true,
                 'help' => 'How this trunk’s buy cost is rounded. Exact keeps the calculated amount (e.g. 0.00065). Roundup ceilings to 4 decimals (0.00065 → 0.0007). Provider rates are unchanged.',
@@ -196,7 +196,7 @@ final class CarrierController extends CrudController
     {
         $out = ['' => '— None —'];
         try {
-            (new \Ownswitch\Repositories\CallerIdGroupRepository($this->db()))->ensureTrunkColumn();
+            (new \Onswitchopensips\Repositories\CallerIdGroupRepository($this->db()))->ensureTrunkColumn();
             $st = $this->db()->query("SELECT id, name, status FROM callerid_groups ORDER BY name LIMIT 500");
             foreach ($st->fetchAll() as $g) {
                 $label = (string) $g['name'];
@@ -381,9 +381,9 @@ final class CarrierController extends CrudController
             if ($data['rate_cap'] === null) {
                 $data['rate_cap_type'] = '';
             } else {
-                $data['rate_cap_type'] = \Ownswitch\Services\Billing\RateCapService::normalizeType($data['rate_cap_type'] ?? 'intra');
+                $data['rate_cap_type'] = \Onswitchopensips\Services\Billing\RateCapService::normalizeType($data['rate_cap_type'] ?? 'intra');
             }
-            $data['rounding_method'] = \Ownswitch\Support\RoundingMethod::normalize($data['rounding_method'] ?? 'exact');
+            $data['rounding_method'] = \Onswitchopensips\Support\RoundingMethod::normalize($data['rounding_method'] ?? 'exact');
             if (array_key_exists('max_channels', $data)) {
                 $ch = (int) $data['max_channels'];
                 if ($ch < -1) {
@@ -503,7 +503,7 @@ final class CarrierController extends CrudController
         $pdo = $this->db();
         $id = (int) $row['id'];
         try {
-            $identity = new \Ownswitch\Services\Cdr\CdrIdentityService($pdo);
+            $identity = new \Onswitchopensips\Services\Cdr\CdrIdentityService($pdo);
             if ($this->kind === 'trunk') {
                 $carrierName = null;
                 $carrierId = (int) ($row['carrier_id'] ?? 0);
@@ -525,7 +525,7 @@ final class CarrierController extends CrudController
                 } catch (\Throwable) {
                 }
                 try {
-                    (new \Ownswitch\Services\System\SipPeerFirewallService())->removeTrunk($id);
+                    (new \Onswitchopensips\Services\System\SipPeerFirewallService())->removeTrunk($id);
                 } catch (\Throwable) {
                 }
                 return null;
@@ -561,7 +561,7 @@ final class CarrierController extends CrudController
                 try {
                     $prov = OpensipsProvisioner::fromConfig();
                     if ($prov->enabled()) {
-                        $fw = new \Ownswitch\Services\System\SipPeerFirewallService();
+                        $fw = new \Onswitchopensips\Services\System\SipPeerFirewallService();
                         foreach ($trunkIds as $tid) {
                             $prov->removeTrunk($tid);
                             try {
@@ -599,7 +599,7 @@ final class CarrierController extends CrudController
                 $prov->syncTrunk($row);
                 // Allow trunk signalling IP through firewall (inbound OPTIONS / re-INVITE)
                 try {
-                    $fw = new \Ownswitch\Services\System\SipPeerFirewallService();
+                    $fw = new \Onswitchopensips\Services\System\SipPeerFirewallService();
                     $host = trim((string) ($row['host'] ?? ''));
                     $port = (int) ($row['port'] ?? 5060);
                     if (($row['status'] ?? '') === 'active' && filter_var($host, FILTER_VALIDATE_IP)) {
@@ -607,9 +607,9 @@ final class CarrierController extends CrudController
                     } else {
                         $fw->removeTrunk($id);
                     }
-                    (new \Ownswitch\Services\System\SipFirewallPolicyService($this->db()))->ensure();
+                    (new \Onswitchopensips\Services\System\SipFirewallPolicyService($this->db()))->ensure();
                 } catch (\Throwable $fwEx) {
-                    error_log('[ownswitch] trunk firewall: ' . $fwEx->getMessage());
+                    error_log('[onswitchopensips] trunk firewall: ' . $fwEx->getMessage());
                 }
             }
             $sync = (new OpensipsRoutingSync($this->db(), $prov))->syncAll();
@@ -629,7 +629,7 @@ final class CarrierController extends CrudController
             }
             return 'Trunk pushed to OpenSIPS drouting. Routes stay in the portal.';
         } catch (\Throwable $e) {
-            error_log('[ownswitch] OpenSIPS trunk sync: ' . $e->getMessage());
+            error_log('[onswitchopensips] OpenSIPS trunk sync: ' . $e->getMessage());
             App::session()->flash('warning', 'Saved, but OpenSIPS sync failed: ' . mb_substr($e->getMessage(), 0, 280));
             return null;
         }
@@ -642,7 +642,7 @@ final class CarrierController extends CrudController
         }
         $tid = (int) $row['id'];
         try {
-            (new \Ownswitch\Services\System\SipPeerFirewallService())->removeTrunk($tid);
+            (new \Onswitchopensips\Services\System\SipPeerFirewallService())->removeTrunk($tid);
         } catch (\Throwable) {
         }
         $prov = OpensipsProvisioner::fromConfig();
@@ -752,7 +752,7 @@ final class CarrierController extends CrudController
                 $trunks = $this->enrichTrunkPresence($trunks);
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] provider trunks: ' . $e->getMessage());
+            error_log('[onswitchopensips] provider trunks: ' . $e->getMessage());
             // Fallback without optional columns if schema is older.
             try {
                 $st = $pdo->prepare(
@@ -766,7 +766,7 @@ final class CarrierController extends CrudController
                     $trunks = $this->enrichTrunkPresence($trunks);
                 }
             } catch (\Throwable $e2) {
-                error_log('[ownswitch] provider trunks fallback: ' . $e2->getMessage());
+                error_log('[onswitchopensips] provider trunks fallback: ' . $e2->getMessage());
             }
         }
 
@@ -793,7 +793,7 @@ final class CarrierController extends CrudController
             $st->execute([$cid]);
             $rates = $st->fetchAll(\PDO::FETCH_ASSOC) ?: [];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] provider rates: ' . $e->getMessage());
+            error_log('[onswitchopensips] provider rates: ' . $e->getMessage());
         }
 
         // Provider refills only (not per-call buy charges).
@@ -832,7 +832,7 @@ final class CarrierController extends CrudController
             }
             unset($tr);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] provider trunk limits: ' . $e->getMessage());
+            error_log('[onswitchopensips] provider trunk limits: ' . $e->getMessage());
             foreach ($trunks as &$tr) {
                 $tr['_live_cc'] = 0;
                 $tr['_live_cps'] = 0;
@@ -857,7 +857,7 @@ final class CarrierController extends CrudController
 
         $cdrs = [];
         try {
-            (new \Ownswitch\Services\Cdr\CdrIdentityService($pdo))->ensureColumns();
+            (new \Onswitchopensips\Services\Cdr\CdrIdentityService($pdo))->ensureColumns();
             $sql = "SELECT c.id, c.setup_at, c.src, c.dst_raw, c.dst_normalized, c.disposition,
                            c.duration_billable_carrier, c.duration_actual, c.carrier_cost, c.currency,
                            c.sip_trace, c.carrier_trunk_id, c.sip_account_id,
@@ -891,7 +891,7 @@ final class CarrierController extends CrudController
         $dialogsError = null;
         $liveCalls = 0;
         try {
-            $live = new \Ownswitch\Services\Reports\LiveDialogStatsService($pdo);
+            $live = new \Onswitchopensips\Services\Reports\LiveDialogStatsService($pdo);
             $all = $live->dialogs();
             $dialogsError = $all['error'] ?? null;
             foreach ($all['dialogs'] ?? [] as $d) {
@@ -1124,7 +1124,7 @@ final class CarrierController extends CrudController
                 ];
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] provider trunk stats: ' . $e->getMessage());
+            error_log('[onswitchopensips] provider trunk stats: ' . $e->getMessage());
         }
 
         $out = [];

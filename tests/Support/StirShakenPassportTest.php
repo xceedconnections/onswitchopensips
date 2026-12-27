@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Support;
+namespace Onswitchopensips\Tests\Support;
 
-use Ownswitch\Services\StirShaken\StirShakenPassport;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Services\StirShaken\StirShakenPassport;
+use Onswitchopensips\Tests\TestCase;
 
 final class StirShakenPassportTest extends TestCase
 {

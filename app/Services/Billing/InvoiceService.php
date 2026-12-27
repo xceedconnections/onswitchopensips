@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Billing;
+namespace Onswitchopensips\Services\Billing;
 
-use Ownswitch\Services\Settings\SettingsService;
+use Onswitchopensips\Services\Settings\SettingsService;
 use PDO;
 
 /** Postpaid invoices generated from POSTED ledger entries only (never from editable CDR fields). */

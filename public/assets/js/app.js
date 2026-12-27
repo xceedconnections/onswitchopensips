@@ -1,4 +1,4 @@
-/* Ownswitch CRM UI helpers. No inline JS; no innerHTML with untrusted data. */
+/* Onswitchopensips CRM UI helpers. No inline JS; no innerHTML with untrusted data. */
 (function () {
     'use strict';
 

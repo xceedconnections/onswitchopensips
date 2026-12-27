@@ -1,4 +1,4 @@
-# Ownswitch — Billing Rules
+# Onswitchopensips — Billing Rules
 
 Canonical formulas for customer charges and carrier costs. Implemented once in `app/Services/Billing/RatingService.php`. All previews, settlement, and tests must call this service (or a thin CGRateS adapter that is fixture-validated against it).
 
@@ -171,8 +171,8 @@ Portal CDR stores both runs’ costs, increments, and rate version references.
 
 1. Provision tariffs to CGRateS via documented APIer/TP APIs.
 2. OpenSIPS `cgrates` module handles real-time auth/accounting.
-3. CDR ingestion writes Ownswitch CDR + compares CGRateS costs to `RatingService`.
-4. If mismatch beyond tolerance: flag `rating_discrepancy`, prefer Ownswitch formula for customer ledger after admin-configurable policy (`prefer_portal_rating` default **true** for invoice truth; CGRateS remains real-time control plane).
+3. CDR ingestion writes Onswitchopensips CDR + compares CGRateS costs to `RatingService`.
+4. If mismatch beyond tolerance: flag `rating_discrepancy`, prefer Onswitchopensips formula for customer ledger after admin-configurable policy (`prefer_portal_rating` default **true** for invoice truth; CGRateS remains real-time control plane).
 
 **Never** silently drop `I`/`S` if the engine cannot represent them — fail provisioning validation instead.
 

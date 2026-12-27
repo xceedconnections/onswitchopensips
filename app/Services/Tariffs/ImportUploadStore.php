@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Tariffs;
+namespace Onswitchopensips\Services\Tariffs;
 
-use Ownswitch\Support\SpreadsheetReader;
+use Onswitchopensips\Support\SpreadsheetReader;
 use RuntimeException;
 
 /** Persist uploaded spreadsheet for multi-step map → preview → commit. */
@@ -12,9 +12,9 @@ final class ImportUploadStore
 {
     public static function dir(): string
     {
-        $dir = \Ownswitch\App::basePath('storage/imports');
+        $dir = \Onswitchopensips\App::basePath('storage/imports');
         if ($dir === '/storage/imports' || $dir === 'storage/imports') {
-            $dir = sys_get_temp_dir() . '/ownswitch-imports';
+            $dir = sys_get_temp_dir() . '/onswitchopensips-imports';
         }
         if (!is_dir($dir) && !mkdir($dir, 0770, true) && !is_dir($dir)) {
             throw new RuntimeException('Cannot create import storage.');

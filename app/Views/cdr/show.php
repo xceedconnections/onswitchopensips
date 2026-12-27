@@ -4,21 +4,21 @@ $showSipTrace = !isset($showSipTrace) || $showSipTrace;
 $legs = $legs ?? [];
 $backUrl = is_string($backUrl ?? null) && $backUrl !== '' ? (string) $backUrl : '/cdrs';
 $code = (int) ($cdr['sip_response'] ?? 0);
-$codeLabel = \Ownswitch\Support\SipCode::label($code);
+$codeLabel = \Onswitchopensips\Support\SipCode::label($code);
 $mediaPolicy = strtolower((string) ($cdr['media_policy_actual'] ?? $cdr['media_policy_requested'] ?? ''));
 $sigIp = trim((string) ($cdr['source_ip'] ?? ''));
 $mediaIp = trim((string) ($cdr['media_ip'] ?? ''));
-$webIp = \Ownswitch\Support\CallerIp::usable((string) ($webClientIp ?? ''));
-$pubIp = trim((string) \Ownswitch\App::config('app.integrations.opensips.public_ip', ''));
+$webIp = \Onswitchopensips\Support\CallerIp::usable((string) ($webClientIp ?? ''));
+$pubIp = trim((string) \Onswitchopensips\App::config('app.integrations.opensips.public_ip', ''));
 // Web dialer: nginx makes signalling look like 127.0.0.1 — show the portal browser IP instead.
-if (\Ownswitch\Support\CallerIp::isLocalProxy($sigIp) && $webIp !== '') {
+if (\Onswitchopensips\Support\CallerIp::isLocalProxy($sigIp) && $webIp !== '') {
     $sigIp = $webIp;
 }
-if ($mediaIp === '' || \Ownswitch\Support\CallerIp::isLoopback($mediaIp) || ($pubIp !== '' && $mediaIp === $pubIp && $webIp !== '')) {
+if ($mediaIp === '' || \Onswitchopensips\Support\CallerIp::isLoopback($mediaIp) || ($pubIp !== '' && $mediaIp === $pubIp && $webIp !== '')) {
     if ($webIp !== '' || $mediaPolicy === 'direct') {
-        $userMedia = \Ownswitch\Support\CallerIp::usable($mediaIp);
+        $userMedia = \Onswitchopensips\Support\CallerIp::usable($mediaIp);
         if ($userMedia === '' || ($pubIp !== '' && $userMedia === $pubIp)) {
-            $userMedia = \Ownswitch\Support\CallerIp::usable($sigIp);
+            $userMedia = \Onswitchopensips\Support\CallerIp::usable($sigIp);
         }
         if ($userMedia === '' || ($pubIp !== '' && $userMedia === $pubIp)) {
             $userMedia = $webIp;
@@ -44,13 +44,13 @@ $custRate = trim((string) ($cdr['customer_rate'] ?? '-')) . ' / ' . trim((string
 $carrRate = trim((string) ($cdr['carrier_rate'] ?? '-')) . ' / ' . trim((string) ($cdr['carrier_rate_inter'] ?? $cdr['carrier_rate'] ?? '-'));
 $providerTrunk = trim(($cdr['carrier_name'] ?? '') . (($cdr['trunk_name'] ?? '') !== '' ? ' / ' . $cdr['trunk_name'] : '')) ?: '-';
 $customerSip = trim(($cdr['customer_name'] ?? '-') . ' / ' . ($cdr['sip_username'] ?? '-'));
-$sipCodeShow = (($capCode = \Ownswitch\Support\CapBlockNote::code(trim((string) ($cdr['failure_reason'] ?? '')))) !== null
+$sipCodeShow = (($capCode = \Onswitchopensips\Support\CapBlockNote::code(trim((string) ($cdr['failure_reason'] ?? '')))) !== null
     ? $capCode
     : $codeLabel);
 $actualDur = fmt_talk($cdr['duration_actual'] ?? 0, $cdr['duration_ms'] ?? null)
     . (!empty($cdr['duration_ms']) ? ' s (' . (int) $cdr['duration_ms'] . ' ms)' : ' s');
 $codecShow = trim((string) ($cdr['codec'] ?? '')) !== ''
-    ? \Ownswitch\Support\SipCodecs::displayShort((string) $cdr['codec'])
+    ? \Onswitchopensips\Support\SipCodecs::displayShort((string) $cdr['codec'])
     : '—';
 if ($codecShow === '') {
     $codecShow = '—';
@@ -111,7 +111,7 @@ $sections[] = [
     'pairs' => $ratePairs,
 ];
 
-$hangupSideLabel = \Ownswitch\Support\HangupSide::label(isset($cdr['hangup_initiator']) ? (string) $cdr['hangup_initiator'] : null);
+$hangupSideLabel = \Onswitchopensips\Support\HangupSide::label(isset($cdr['hangup_initiator']) ? (string) $cdr['hangup_initiator'] : null);
 $techPairs = [
     [$cell('Hangup initiator', $hangupSideLabel), $cell('Hangup cause', $cdr['hangup_cause'] ?? $cdr['failure_reason'] ?? '—')],
     [$cell('Failure reason', $cdr['failure_reason'] ?? '-'), $showCost ? $cell('SIP code', $sipCodeShow) : $cell('Codec', $codecShow)],
@@ -175,7 +175,7 @@ $actualTalk = (int) ($cdr['duration_actual'] ?? 0);
 $delaySummary = null;
 if ($showCost) {
     // Trunk Delayed Bye / MCD settings are authoritative — never infer hold from I/S billable carrier.
-    $delaySummary = \Ownswitch\Support\DelayedBye::summarizeCall([
+    $delaySummary = \Onswitchopensips\Support\DelayedBye::summarizeCall([
         'sip_trace' => $sipTrace,
         'delay_bye' => $cdr['trunk_delayed_bye'] ?? null,
         'delay_mcd' => $cdr['trunk_delayed_bye_mcd'] ?? null,
@@ -190,11 +190,11 @@ if ($showCost) {
 } else {
     $showDelayMetrics = false;
 }
-$sipTraceView = is_array($sipTraceView ?? null) ? $sipTraceView : \Ownswitch\Support\SipTracePresenter::present($sipTrace, isset($cdr['codec']) ? (string) $cdr['codec'] : null);
+$sipTraceView = is_array($sipTraceView ?? null) ? $sipTraceView : \Onswitchopensips\Support\SipTracePresenter::present($sipTrace, isset($cdr['codec']) ? (string) $cdr['codec'] : null);
 $vendorDial = trim((string) ($vendorDial ?? ''));
 $usedCodec = isset($usedCodec) ? $usedCodec : ($sipTraceView['codec'] ?? null);
 if (($usedCodec === null || $usedCodec === '') && trim((string) ($cdr['codec'] ?? '')) !== '') {
-    $usedCodec = \Ownswitch\Support\SipTracePresenter::normalizeCodec((string) $cdr['codec']);
+    $usedCodec = \Onswitchopensips\Support\SipTracePresenter::normalizeCodec((string) $cdr['codec']);
 }
 if (($usedCodec === null || $usedCodec === '') && !empty($sipTraceView['codec'])) {
     $usedCodec = $sipTraceView['codec'];
@@ -202,16 +202,16 @@ if (($usedCodec === null || $usedCodec === '') && !empty($sipTraceView['codec'])
 $usedCodecLabel = '';
 $usedCodecDisplay = '';
 if ($usedCodec !== null && $usedCodec !== '') {
-    $usedCodecDisplay = \Ownswitch\Support\SipCodecs::displayShort((string) $usedCodec);
+    $usedCodecDisplay = \Onswitchopensips\Support\SipCodecs::displayShort((string) $usedCodec);
     if ($usedCodecDisplay === '') {
         $usedCodecDisplay = (string) $usedCodec;
     }
     // Keep label identical to softswitch display (ulaw/alaw/GSM/G729) — no PCMU sidecar.
     $usedCodecLabel = $usedCodecDisplay;
 }
-$hangupChip = \Ownswitch\Support\HangupSide::label(isset($cdr['hangup_initiator']) ? (string) $cdr['hangup_initiator'] : null);
+$hangupChip = \Onswitchopensips\Support\HangupSide::label(isset($cdr['hangup_initiator']) ? (string) $cdr['hangup_initiator'] : null);
 if ($hangupChip === '—' && !empty($sipTraceView['delay']['hangup'])) {
-    $hangupChip = \Ownswitch\Support\HangupSide::label((string) $sipTraceView['delay']['hangup']);
+    $hangupChip = \Onswitchopensips\Support\HangupSide::label((string) $sipTraceView['delay']['hangup']);
 }
 if ($showSipTrace && ($sipTrace !== '' || $legs !== [] || $showDelayMetrics || $usedCodec || $vendorDial !== '' || $hangupChip !== '—')):
 ?>
@@ -229,10 +229,10 @@ if ($showSipTrace && ($sipTrace !== '' || $legs !== [] || $showDelayMetrics || $
 
     <?php
     $capWhy = trim((string) ($cdr['failure_reason'] ?? ''));
-    if (\Ownswitch\Support\CapBlockNote::isTrunk($capWhy)):
+    if (\Onswitchopensips\Support\CapBlockNote::isTrunk($capWhy)):
     ?>
         <div class="os-siptrace-alert is-danger">Vendor error: <?= e($capWhy) ?></div>
-    <?php elseif (\Ownswitch\Support\CapBlockNote::isUser($capWhy)): ?>
+    <?php elseif (\Onswitchopensips\Support\CapBlockNote::isUser($capWhy)): ?>
         <div class="os-siptrace-alert is-danger"><?= e($capWhy) ?></div>
     <?php endif; ?>
 
@@ -363,12 +363,12 @@ if ($showSipTrace && ($sipTrace !== '' || $legs !== [] || $showDelayMetrics || $
                 $isMultiTrunkFailover = count($legTrunkIds) > 1;
                 foreach ($legs as $i => $leg):
                     $legWhy = trim((string) ($leg['sip_reason'] ?? ''));
-                    $legCap = \Ownswitch\Support\CapBlockNote::code($legWhy);
+                    $legCap = \Onswitchopensips\Support\CapBlockNote::code($legWhy);
                     $legIsCap = ($leg['disposition'] ?? '') === 'CAP' || $legCap !== null;
                     $disp = $legIsCap ? 'CAP' : (string) ($leg['disposition'] ?? '—');
                     $codeShow = $legIsCap
                         ? ($legCap ?? 'TCAP')
-                        : \Ownswitch\Support\SipCallPathSummary::responseText(
+                        : \Onswitchopensips\Support\SipCallPathSummary::responseText(
                             (int) ($leg['sip_code'] ?? 0),
                             $legWhy,
                             (string) ($leg['disposition'] ?? '')
@@ -385,7 +385,7 @@ if ($showSipTrace && ($sipTrace !== '' || $legs !== [] || $showDelayMetrics || $
                     } else {
                         $role = $attemptNo <= 1 ? 'Primary' : ('Failover #' . ($attemptNo - 1));
                     }
-                    $endpoint = \Ownswitch\Support\SipCallPathSummary::endpoint(
+                    $endpoint = \Onswitchopensips\Support\SipCallPathSummary::endpoint(
                         (string) ($leg['trunk_host'] ?? ''),
                         (int) ($leg['trunk_port'] ?? 0)
                     );
@@ -393,7 +393,7 @@ if ($showSipTrace && ($sipTrace !== '' || $legs !== [] || $showDelayMetrics || $
                     if ($legNumber === '') {
                         $legNumber = trim((string) ($vendorDial !== '' ? $vendorDial : ($cdr['dst_normalized'] ?? $cdr['dst_raw'] ?? '')));
                     }
-                    $pathText = \Ownswitch\Support\SipCallPathSummary::sentence(
+                    $pathText = \Onswitchopensips\Support\SipCallPathSummary::sentence(
                         trim((string) ($cdr['src'] ?? '')),
                         $legNumber,
                         (string) ($leg['trunk_name'] ?? ('#' . ($leg['carrier_trunk_id'] ?? '—'))),
@@ -455,7 +455,7 @@ if ($showSipTrace && ($sipTrace !== '' || $legs !== [] || $showDelayMetrics || $
                     <?php endforeach; ?>
                 </div>
             <?php else: ?>
-                <pre class="os-siptrace-pre os-mono"><?= e(\Ownswitch\Support\SipTracePresenter::friendlyCodecLines(
+                <pre class="os-siptrace-pre os-mono"><?= e(\Onswitchopensips\Support\SipTracePresenter::friendlyCodecLines(
                     (string) (($sipTraceView['raw'] ?? '') !== '' ? $sipTraceView['raw'] : $sipTrace)
                 )) ?></pre>
             <?php endif; ?>

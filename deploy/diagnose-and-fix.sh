@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Show which Ownswitch health checks failed and attempt automatic fixes.
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/diagnose-and-fix.sh | sudo bash
+# Show which Onswitchopensips health checks failed and attempt automatic fixes.
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/diagnose-and-fix.sh | sudo bash
 set -Eeuo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-REPORT="$(readlink -f /var/lib/ownswitch-install/reports/latest.txt 2>/dev/null || true)"
-[[ -f "$REPORT" ]] || REPORT="$(ls -1t /var/lib/ownswitch-install/reports/deploy-report-*.txt 2>/dev/null | head -n1 || true)"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+REPORT="$(readlink -f /var/lib/onswitchopensips-install/reports/latest.txt 2>/dev/null || true)"
+[[ -f "$REPORT" ]] || REPORT="$(ls -1t /var/lib/onswitchopensips-install/reports/deploy-report-*.txt 2>/dev/null | head -n1 || true)"
 
 echo "========== FAIL / WARN from latest report =========="
 if [[ -n "${REPORT:-}" && -f "$REPORT" ]]; then
@@ -21,7 +21,7 @@ echo
 
 echo "========== Live service status =========="
 for u in mysql redis-server opensips cgrates php8.3-fpm nginx rtpengine rtpengine-daemon \
-         ownswitch-scheduler.timer ownswitch-backup.timer ownswitch-worker; do
+         onswitchopensips-scheduler.timer onswitchopensips-backup.timer onswitchopensips-worker; do
   st="$(systemctl is-active "$u" 2>/dev/null || echo missing)"
   printf '  %-32s %s\n' "$u" "$st"
 done
@@ -29,10 +29,10 @@ echo
 
 echo "========== Key paths =========="
 echo "  APP_SRC tree     : $SRC (index.php=$( [[ -f $SRC/public/index.php ]] && echo yes || echo NO ))"
-echo "  current release  : $(readlink -f /opt/ownswitch/current 2>/dev/null || echo missing)"
-echo "  placeholder?     : $( [[ -f /opt/ownswitch/current/.ownswitch-placeholder ]] && echo YES || echo no )"
-echo "  ownswitch.env    : $( [[ -f /etc/ownswitch/ownswitch.env ]] && echo present || echo MISSING )"
-echo "  Domain           : $(grep -E '^OWNSWITCH_DOMAIN=' /etc/ownswitch/install.conf 2>/dev/null || echo unknown)"
+echo "  current release  : $(readlink -f /opt/onswitchopensips/current 2>/dev/null || echo missing)"
+echo "  placeholder?     : $( [[ -f /opt/onswitchopensips/current/.onswitchopensips-placeholder ]] && echo YES || echo no )"
+echo "  onswitchopensips.env    : $( [[ -f /etc/onswitchopensips/onswitchopensips.env ]] && echo present || echo MISSING )"
+echo "  Domain           : $(grep -E '^ONSWITCHOPENSIPS_DOMAIN=' /etc/onswitchopensips/install.conf 2>/dev/null || echo unknown)"
 echo
 
 # Pull latest installer bits
@@ -43,7 +43,7 @@ fi
 export APP_SRC="$SRC"
 export MYSQL_INSTALL_METHOD=direct
 export NON_INTERACTIVE=1
-export FREESWITCH_ENABLED=0
+export OPENSIPS_ENABLED=1
 
 echo "Handing off to force-finish.sh (runs stages individually with full logs)…"
 bash "$SRC/deploy/force-finish.sh"

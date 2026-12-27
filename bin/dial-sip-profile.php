@@ -15,9 +15,9 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 require $root . '/app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Support\DstFormat;
-use Ownswitch\Support\MediaPolicy;
+use Onswitchopensips\App;
+use Onswitchopensips\Support\DstFormat;
+use Onswitchopensips\Support\MediaPolicy;
 
 $user = isset($argv[1]) ? preg_replace('/[^A-Za-z0-9_.\-]/', '', (string) $argv[1]) : '';
 $empty = 'dncid=0;cid_mode=passthrough;media=relay;dtmf=1;allow=1;cidmin=0;cidmax=0;dstfmt=as_is';
@@ -26,7 +26,7 @@ if ($user === '') {
     exit(0);
 }
 
-$row = \Ownswitch\Services\Dial\DialSnapshotCache::sipByUsername($user);
+$row = \Onswitchopensips\Services\Dial\DialSnapshotCache::sipByUsername($user);
 if (!is_array($row)) {
 try {
     $st = App::db()->prepare(

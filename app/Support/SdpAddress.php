@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /** Public address from a WebRTC offer. The c= line is often 0.0.0.0; srflx is the user. */
 final class SdpAddress

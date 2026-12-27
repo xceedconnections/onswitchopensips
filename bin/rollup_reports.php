@@ -23,9 +23,9 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Services\Reports\CallSummaryRollupService;
-use Ownswitch\Services\Reports\StatsRollupService;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\Reports\CallSummaryRollupService;
+use Onswitchopensips\Services\Reports\StatsRollupService;
 
 $o = [
     'force' => false,

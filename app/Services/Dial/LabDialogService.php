@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Dial;
+namespace Onswitchopensips\Services\Dial;
 
 use PDO;
 

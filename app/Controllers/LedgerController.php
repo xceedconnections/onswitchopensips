@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Repositories\CustomerRepository;
-use Ownswitch\Repositories\LedgerRepository;
-use Ownswitch\Services\Billing\LedgerService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Repositories\CustomerRepository;
+use Onswitchopensips\Repositories\LedgerRepository;
+use Onswitchopensips\Services\Billing\LedgerService;
 
 final class LedgerController extends BaseController
 {

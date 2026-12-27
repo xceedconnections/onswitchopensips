@@ -25,17 +25,17 @@ $fmtBytes = static function (int $n): string {
 <?php if (!$helper): ?>
     <div class="alert alert-warning">
         The backup helper is not installed on this server yet. As root run:
-        <pre class="mb-0 mt-2 small">sudo bash /opt/ownswitch-src/deploy/install-backup-helper.sh</pre>
+        <pre class="mb-0 mt-2 small">sudo bash /opt/onswitchopensips-src/deploy/install-backup-helper.sh</pre>
         Or open <a href="<?= e(url('/settings/version')) ?>">Update</a> and click Update now after the latest main is pulled, then reload this page.
         You can still delete existing archives below if the backup directory is writable.
     </div>
 <?php else: ?>
     <div class="alert alert-light border small mb-3">
-        Automatic schedule: every day at <strong>12:00&nbsp;PM Asia/Karachi</strong> via <span class="os-mono">ownswitch-backup.timer</span>
+        Automatic schedule: every day at <strong>12:00&nbsp;PM Asia/Karachi</strong> via <span class="os-mono">onswitchopensips-backup.timer</span>
         (change under <a href="<?= e(url('/settings/system-tools?tab=cron')) ?>">System Tools → Cron</a>).
-        Stored under <span class="os-mono"><?= e((string) ($status['backup_dir'] ?? '/var/lib/ownswitch/backups')) ?></span>
+        Stored under <span class="os-mono"><?= e((string) ($status['backup_dir'] ?? '/var/lib/onswitchopensips/backups')) ?></span>
         · <?= e((string) ($status['count'] ?? count($backups))) ?> kept on disk (older than 14 days pruned).
-        Each backup includes portal MySQL, OpenSIPS MySQL (when configured), <span class="os-mono">/etc/ownswitch</span>,
+        Each backup includes portal MySQL, OpenSIPS MySQL (when configured), <span class="os-mono">/etc/onswitchopensips</span>,
         OpenSIPS config, nginx vhost, backup cron schedule, and related admin settings — so a new server can restore the switch as configured.
         After each daily backup, MySQL binary logs older than 1 day are purged automatically to reclaim disk.
     </div>
@@ -134,7 +134,7 @@ $fmtBytes = static function (int $n): string {
 </div>
 
 <div class="small text-muted mt-3">
-    Restore on a new host: install Ownswitch → install backup helper → upload this archive → Restore.
-    After restore, verify <span class="os-mono">/etc/ownswitch/ownswitch.env</span> hostnames/IPs for the new machine, then reload php-fpm, nginx, and OpenSIPS.
+    Restore on a new host: install Onswitchopensips → install backup helper → upload this archive → Restore.
+    After restore, verify <span class="os-mono">/etc/onswitchopensips/onswitchopensips.env</span> hostnames/IPs for the new machine, then reload php-fpm, nginx, and OpenSIPS.
     Backup schedule is under <a href="<?= e(url('/settings/system-tools?tab=cron')) ?>">Settings → System Tools → Cron</a>.
 </div>

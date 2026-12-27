@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Billing;
+namespace Onswitchopensips\Services\Billing;
 
 /** Admin billing calculator. Server-side only: always delegates to RatingService. */
 final class BillingPreviewService

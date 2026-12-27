@@ -4,7 +4,7 @@
 # This script boots as the opensips user with stderr on, prints the error,
 # applies safe fixes, and only succeeds if the process stays running.
 #
-#   sudo bash /opt/ownswitch-src/deploy/fix-opensips-activating.sh
+#   sudo bash /opt/onswitchopensips-src/deploy/fix-opensips-activating.sh
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
@@ -83,7 +83,7 @@ fi
 rm -f /etc/systemd/system/opensips.service.d/*.conf
 cat >/etc/systemd/system/opensips.service <<'EOF'
 [Unit]
-Description=OpenSIPS SIP server (Ownswitch)
+Description=OpenSIPS SIP server (Onswitchopensips)
 After=network-online.target mysql.service
 Wants=network-online.target
 StartLimitIntervalSec=60

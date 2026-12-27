@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Media\RecordingService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Media\RecordingService;
 
 final class RecordingController extends BaseController
 {
@@ -20,7 +20,7 @@ final class RecordingController extends BaseController
             try {
                 $svc->refreshRecordingsMenu(150);
             } catch (\Throwable $e) {
-                error_log('[ownswitch] recordings refresh: ' . $e->getMessage());
+                error_log('[onswitchopensips] recordings refresh: ' . $e->getMessage());
             }
         }
         $sort = is_string($r->query('sort')) ? (string) $r->query('sort') : 'id';

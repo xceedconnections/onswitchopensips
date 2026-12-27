@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Cdr;
+namespace Onswitchopensips\Services\Cdr;
 
-use Ownswitch\Support\CapBlockNote;
-use Ownswitch\Support\SipCode;
-use Ownswitch\Repositories\AreaCodeRepository;
-use Ownswitch\Support\Destination;
-use Ownswitch\Support\NumberSearch;
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\Support\CapBlockNote;
+use Onswitchopensips\Support\SipCode;
+use Onswitchopensips\Repositories\AreaCodeRepository;
+use Onswitchopensips\Support\Destination;
+use Onswitchopensips\Support\NumberSearch;
+use Onswitchopensips\Support\TenantScope;
 use PDO;
 
 /** Tenant-scoped, injection-safe CDR search with CSV export. */
@@ -57,19 +57,19 @@ final class CdrSearchService
         $w = ["({$sql})"];
         $from = $this->date($f['from'] ?? null);
         $to = $this->date($f['to'] ?? null);
-        $tz = \Ownswitch\Support\Timezone::normalize(is_string($f['tz'] ?? null) ? (string) $f['tz'] : 'UTC');
+        $tz = \Onswitchopensips\Support\Timezone::normalize(is_string($f['tz'] ?? null) ? (string) $f['tz'] : 'UTC');
         if ($from && $to) {
-            [$fromUtc, $toUtc] = \Ownswitch\Support\Timezone::localDayRangeToUtc($from, $to, $tz);
+            [$fromUtc, $toUtc] = \Onswitchopensips\Support\Timezone::localDayRangeToUtc($from, $to, $tz);
             $w[] = 'c.setup_at >= ?';
             $params[] = $fromUtc;
             $w[] = 'c.setup_at < ?';
             $params[] = $toUtc;
         } elseif ($from) {
-            [$fromUtc] = \Ownswitch\Support\Timezone::localDayRangeToUtc($from, $from, $tz);
+            [$fromUtc] = \Onswitchopensips\Support\Timezone::localDayRangeToUtc($from, $from, $tz);
             $w[] = 'c.setup_at >= ?';
             $params[] = $fromUtc;
         } elseif ($to) {
-            [, $toUtc] = \Ownswitch\Support\Timezone::localDayRangeToUtc($to, $to, $tz);
+            [, $toUtc] = \Onswitchopensips\Support\Timezone::localDayRangeToUtc($to, $to, $tz);
             $w[] = 'c.setup_at < ?';
             $params[] = $toUtc;
         }
@@ -230,8 +230,8 @@ final class CdrSearchService
         $perPage = min(500, max(1, $perPage));
         [$where, $params] = $this->where($scope, $filters);
         $from = $this->cdrFrom($filters);
-        $sort = \Ownswitch\Support\Sql::ident($sort, self::SORTABLE, 'setup_at');
-        $dir = \Ownswitch\Support\Sql::dir($dir);
+        $sort = \Onswitchopensips\Support\Sql::ident($sort, self::SORTABLE, 'setup_at');
+        $dir = \Onswitchopensips\Support\Sql::dir($dir);
 
         // Totals for the full filtered set (hero stats update as soon as filters are applied).
         $cnt = $this->pdo->prepare(
@@ -412,7 +412,7 @@ final class CdrSearchService
     public function find(TenantScope $scope, int $id): ?array
     {
         [$sql, $params] = $scope->where('owned', 'c');
-        \Ownswitch\Support\DelayedBye::ensureColumns($this->pdo);
+        \Onswitchopensips\Support\DelayedBye::ensureColumns($this->pdo);
         $st = $this->pdo->prepare("SELECT c.*,
                        COALESCE(NULLIF(cu.name, ''), NULLIF(c.customer_name, '')) AS customer_name,
                        COALESCE(NULLIF(ca.name, ''), NULLIF(c.carrier_name, '')) AS carrier_name,
@@ -454,7 +454,7 @@ final class CdrSearchService
         try {
             return (new AreaCodeRepository($this->pdo))->namesForNumbers($destinations);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] CDR areaNames: ' . $e->getMessage());
+            error_log('[onswitchopensips] CDR areaNames: ' . $e->getMessage());
             return [];
         }
     }
@@ -464,7 +464,7 @@ final class CdrSearchService
         try {
             return (new AreaCodeRepository($this->pdo))->nameForNumber($destination);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] CDR areaNameOne: ' . $e->getMessage());
+            error_log('[onswitchopensips] CDR areaNameOne: ' . $e->getMessage());
             return null;
         }
     }
@@ -645,10 +645,10 @@ final class CdrSearchService
     private function freezeSummariesBeforeDelete(array $ids): void
     {
         try {
-            (new \Ownswitch\Services\Reports\CallSummaryRollupService($this->pdo))
+            (new \Onswitchopensips\Services\Reports\CallSummaryRollupService($this->pdo))
                 ->freezeDaysForCdrIds($ids);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] freeze summaries before CDR delete: ' . $e->getMessage());
+            error_log('[onswitchopensips] freeze summaries before CDR delete: ' . $e->getMessage());
         }
     }
 
@@ -718,7 +718,7 @@ final class CdrSearchService
                 }
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] CDR orphan leg cleanup: ' . $e->getMessage());
+            error_log('[onswitchopensips] CDR orphan leg cleanup: ' . $e->getMessage());
         }
     }
 
@@ -749,7 +749,7 @@ final class CdrSearchService
                 }
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] CDR dangling leg cleanup: ' . $e->getMessage());
+            error_log('[onswitchopensips] CDR dangling leg cleanup: ' . $e->getMessage());
         }
     }
 
@@ -767,10 +767,10 @@ final class CdrSearchService
         if ($from === null || $to === null) {
             return;
         }
-        $tz = \Ownswitch\Support\Timezone::normalize(
+        $tz = \Onswitchopensips\Support\Timezone::normalize(
             is_string($filters['tz'] ?? null) ? (string) $filters['tz'] : 'UTC'
         );
-        [$fromUtc, $toUtc] = \Ownswitch\Support\Timezone::localDayRangeToUtc($from, $to, $tz);
+        [$fromUtc, $toUtc] = \Onswitchopensips\Support\Timezone::localDayRangeToUtc($from, $to, $tz);
         $batch = max(500, min(10000, $batch));
         $legTime = 'COALESCE(l.occurred_at, l.created_at)';
         try {
@@ -799,7 +799,7 @@ final class CdrSearchService
                 }
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] CDR date-range leg cleanup: ' . $e->getMessage());
+            error_log('[onswitchopensips] CDR date-range leg cleanup: ' . $e->getMessage());
         }
     }
 
@@ -866,12 +866,12 @@ final class CdrSearchService
             return;
         }
         try {
-            $os = \Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig()->pdo();
+            $os = \Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig()->pdo();
             if ($os === null) {
                 $os = $this->opensipsPdoFallback();
             }
             if ($os === null) {
-                error_log('[ownswitch] CDR delete OpenSIPS ACC cleanup: no OpenSIPS DB connection');
+                error_log('[onswitchopensips] CDR delete OpenSIPS ACC cleanup: no OpenSIPS DB connection');
                 return;
             }
             foreach (array_chunk($callIds, 200) as $chunk) {
@@ -879,23 +879,23 @@ final class CdrSearchService
                 try {
                     $os->prepare("DELETE FROM acc WHERE callid IN ({$ph})")->execute($chunk);
                 } catch (\Throwable $e) {
-                    error_log('[ownswitch] CDR delete ACC cleanup: ' . $e->getMessage());
+                    error_log('[onswitchopensips] CDR delete ACC cleanup: ' . $e->getMessage());
                 }
                 try {
                     $os->prepare("DELETE FROM missed_calls WHERE callid IN ({$ph})")->execute($chunk);
                 } catch (\Throwable $e) {
-                    error_log('[ownswitch] CDR delete missed_calls cleanup: ' . $e->getMessage());
+                    error_log('[onswitchopensips] CDR delete missed_calls cleanup: ' . $e->getMessage());
                 }
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] CDR delete OpenSIPS ACC cleanup: ' . $e->getMessage());
+            error_log('[onswitchopensips] CDR delete OpenSIPS ACC cleanup: ' . $e->getMessage());
         }
     }
 
     private function opensipsPdoFallback(): ?PDO
     {
         try {
-            $cfg = \Ownswitch\App::config('app.integrations.opensips') ?: [];
+            $cfg = \Onswitchopensips\App::config('app.integrations.opensips') ?: [];
             $host = (string) ($cfg['db_host'] ?? getenv('OPENSIPS_DB_HOST') ?: '127.0.0.1');
             $name = (string) ($cfg['db_name'] ?? getenv('OPENSIPS_DB_DATABASE') ?: getenv('OPENSIPS_DB_NAME') ?: 'opensips');
             $user = (string) ($cfg['db_user'] ?? getenv('OPENSIPS_DB_USER') ?: 'opensips');
@@ -962,7 +962,7 @@ final class CdrSearchService
     /** Stream CSV in chunks (keyset on id) so large exports do not exhaust memory. Max 200k rows. */
     public function exportCsv(TenantScope $scope, array $filters, callable $write): void
     {
-        $tz = \Ownswitch\Support\Timezone::normalize(is_string($filters['tz'] ?? null) ? (string) $filters['tz'] : 'UTC');
+        $tz = \Onswitchopensips\Support\Timezone::normalize(is_string($filters['tz'] ?? null) ? (string) $filters['tz'] : 'UTC');
         $staff = $scope->isStaff();
         $hdr = $staff
             ? ['id', 'setup_at_' . $tz, 'src', 'pp', 'dst', 'disposition', 'sip_code', 'sip_code_label', 'duration_s', 'billable_s', 'rate', 'increment', 'charge', 'currency']
@@ -970,7 +970,7 @@ final class CdrSearchService
         if ($staff) {
             array_push($hdr, 'carrier', 'carrier_cost', 'margin');
         }
-        $write(\Ownswitch\Support\Csv::line($hdr));
+        $write(\Onswitchopensips\Support\Csv::line($hdr));
         [$where, $params] = $this->where($scope, $filters);
         $from = $this->cdrFrom($filters);
         $last = PHP_INT_MAX;
@@ -985,7 +985,7 @@ final class CdrSearchService
             }
             foreach ($rows as $r) {
                 $code = (int) ($r['sip_response'] ?? 0);
-                $setupLocal = \Ownswitch\Support\Timezone::format(isset($r['setup_at']) ? (string) $r['setup_at'] : null, $tz);
+                $setupLocal = \Onswitchopensips\Support\Timezone::format(isset($r['setup_at']) ? (string) $r['setup_at'] : null, $tz);
                 $pp = (string) ($r['plan_prefix'] ?? '');
                 $why = trim((string) ($r['failure_reason'] ?? ''));
                 $block = CapBlockNote::code($why);
@@ -1012,7 +1012,7 @@ final class CdrSearchService
                 if ($staff) {
                     array_push($line, $r['carrier_name'], $r['carrier_cost'], $r['gross_margin']);
                 }
-                $write(\Ownswitch\Support\Csv::line($line));
+                $write(\Onswitchopensips\Support\Csv::line($line));
                 $last = (int) $r['id'];
                 $sent++;
             }

@@ -25,25 +25,25 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 require $root . '/app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Services\Billing\RateCapService;
-use Ownswitch\Services\Billing\RateResolver;
-use Ownswitch\Services\Dial\CallLimitService;
-use Ownswitch\Services\Dial\CallerIdPickerService;
-use Ownswitch\Services\Dial\DialHotCache;
-use Ownswitch\Services\Dial\DialInviteService;
-use Ownswitch\Services\Dial\DialTrunkGateService;
-use Ownswitch\Services\Dial\IpSipUserResolver;
-use Ownswitch\Services\Settings\SettingsService;
-use Ownswitch\Support\DstFormat;
-use Ownswitch\Support\MediaPolicy;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\Billing\RateCapService;
+use Onswitchopensips\Services\Billing\RateResolver;
+use Onswitchopensips\Services\Dial\CallLimitService;
+use Onswitchopensips\Services\Dial\CallerIdPickerService;
+use Onswitchopensips\Services\Dial\DialHotCache;
+use Onswitchopensips\Services\Dial\DialInviteService;
+use Onswitchopensips\Services\Dial\DialTrunkGateService;
+use Onswitchopensips\Services\Dial\IpSipUserResolver;
+use Onswitchopensips\Services\Settings\SettingsService;
+use Onswitchopensips\Support\DstFormat;
+use Onswitchopensips\Support\MediaPolicy;
 
-$sock = getenv('OWNSWITCH_DIALD_SOCK') ?: '/run/ownswitch/diald.sock';
-$envWorkers = getenv('OWNSWITCH_DIALD_WORKERS');
+$sock = getenv('ONSWITCHOPENSIPS_DIALD_SOCK') ?: '/run/onswitchopensips/diald.sock';
+$envWorkers = getenv('ONSWITCHOPENSIPS_DIALD_WORKERS');
 if ($envWorkers !== false && trim((string) $envWorkers) !== '') {
     $workers = max(1, min(16, (int) $envWorkers));
 } else {
-    // Auto-scale: ~2 workers per CPU (2–16). Override with OWNSWITCH_DIALD_WORKERS.
+    // Auto-scale: ~2 workers per CPU (2–16). Override with ONSWITCHOPENSIPS_DIALD_WORKERS.
     $ncpu = (int) trim((string) (@shell_exec('nproc 2>/dev/null') ?: '1'));
     if ($ncpu < 1) {
         $ncpu = 1;
@@ -235,7 +235,7 @@ function diald_build_handler(): array
                 return [$empty, 1];
             }
             $cacheKey = 'prof:' . strtolower($user);
-            $row = \Ownswitch\Services\Dial\DialSnapshotCache::sipByUsername($user);
+            $row = \Onswitchopensips\Services\Dial\DialSnapshotCache::sipByUsername($user);
             $fromSnap = is_array($row);
             if (!$fromSnap) {
                 $cached = DialHotCache::get($cacheKey);
@@ -264,7 +264,7 @@ function diald_build_handler(): array
                 }
                 return [$out, 1];
             }
-            $allow = \Ownswitch\Support\CustomerAccountStatus::allowsDialing(
+            $allow = \Onswitchopensips\Support\CustomerAccountStatus::allowsDialing(
                 (string) ($row['customer_status'] ?? '')
             ) ? 1 : 0;
             $dncid = max(0, (int) ($row['dnc_group_id'] ?? 0));
@@ -334,13 +334,13 @@ function diald_build_handler(): array
             if ($user === '' || $cli === '' || strlen($cli) < 3) {
                 return ['ALLOW skip', 1];
             }
-            $snapSip = \Ownswitch\Services\Dial\DialSnapshotCache::sipByUsername($user);
+            $snapSip = \Onswitchopensips\Services\Dial\DialSnapshotCache::sipByUsername($user);
             if (is_array($snapSip)) {
                 $sipId = (int) ($snapSip['id'] ?? 0);
                 if ($sipId <= 0) {
                     return ['ALLOW no-sip', 1];
                 }
-                $hit = \Ownswitch\Services\Dial\DialSnapshotCache::cliRestricted($sipId, $cli);
+                $hit = \Onswitchopensips\Services\Dial\DialSnapshotCache::cliRestricted($sipId, $cli);
                 if ($hit === true) {
                     return ['DENY CLI restricted', 0];
                 }

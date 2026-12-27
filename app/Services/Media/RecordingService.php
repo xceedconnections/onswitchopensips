@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Media;
+namespace Onswitchopensips\Services\Media;
 
-use Ownswitch\App;
-use Ownswitch\Repositories\BaseRepository;
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\App;
+use Onswitchopensips\Repositories\BaseRepository;
+use Onswitchopensips\Support\TenantScope;
 use PDO;
 
 /** Secure recording access: tenant-scoped lookup, path confinement, access audit. */
@@ -21,7 +21,7 @@ final class RecordingService
         $this->repo = new BaseRepository($pdo, 'recordings',
             ['cdr_id', 'reseller_id', 'customer_id', 'file_path', 'sha256', 'duration_sec', 'size_bytes', 'status', 'retention_until'],
             'owned', ['file_path'], ['id', 'created_at', 'duration_sec']);
-        (new \Ownswitch\Services\Cdr\CdrIdentityService($pdo))->ensureColumns();
+        (new \Onswitchopensips\Services\Cdr\CdrIdentityService($pdo))->ensureColumns();
     }
 
     public function repo(): BaseRepository
@@ -80,7 +80,7 @@ final class RecordingService
         ];
         $sortKey = array_key_exists($sort, $sortMap) ? $sort : 'id';
         $orderBy = $sortMap[$sortKey];
-        $dirSql = \Ownswitch\Support\Sql::dir($dir);
+        $dirSql = \Onswitchopensips\Support\Sql::dir($dir);
         [$tw, $tp] = $scope->where('owned', 'r');
         $where = "({$tw})";
         $params = $tp;
@@ -352,7 +352,7 @@ final class RecordingService
                     }
                 }
             } catch (\Throwable $e) {
-                error_log('[ownswitch] recording sync pending: ' . $e->getMessage());
+                error_log('[onswitchopensips] recording sync pending: ' . $e->getMessage());
             }
         }
         return $done;
@@ -397,7 +397,7 @@ final class RecordingService
                 'retention_until' => gmdate('Y-m-d', time() + $this->retentionDays() * 86400),
             ]);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] recording enqueue pending: ' . $e->getMessage());
+            error_log('[onswitchopensips] recording enqueue pending: ' . $e->getMessage());
         }
     }
 
@@ -539,7 +539,7 @@ final class RecordingService
                     $registered++;
                 }
             } catch (\Throwable $e) {
-                error_log('[ownswitch] recording discover wav: ' . $e->getMessage());
+                error_log('[onswitchopensips] recording discover wav: ' . $e->getMessage());
             }
         }
         return $registered;
@@ -619,7 +619,7 @@ final class RecordingService
                     $registered++;
                 }
             } catch (\Throwable $e) {
-                error_log('[ownswitch] recording discover pcap: ' . $e->getMessage());
+                error_log('[onswitchopensips] recording discover pcap: ' . $e->getMessage());
             }
         }
         return $registered;
@@ -727,7 +727,7 @@ final class RecordingService
     private function retentionDays(): int
     {
         try {
-            $raw = (new \Ownswitch\Services\Settings\SettingsService($this->pdo))->get('recording_retention_days', '7');
+            $raw = (new \Onswitchopensips\Services\Settings\SettingsService($this->pdo))->get('recording_retention_days', '7');
             if (is_numeric($raw) && (int) $raw > 0) {
                 return (int) $raw;
             }

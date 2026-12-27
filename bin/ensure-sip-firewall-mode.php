@@ -10,7 +10,7 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 require $root . '/app/bootstrap.php';
 
-use Ownswitch\Services\System\SipFirewallPolicyService;
+use Onswitchopensips\Services\System\SipFirewallPolicyService;
 
 $res = (new SipFirewallPolicyService())->ensure();
 fwrite(STDOUT, ($res['ok'] ? 'OK' : 'ERR') . ' mode=' . $res['mode'] . ' ' . $res['detail'] . "\n");

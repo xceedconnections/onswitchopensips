@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /**
  * Shared SIP peer option lists for Trunks and SIP Users (OpenSIPS).
@@ -38,7 +38,7 @@ final class SipPeerOptions
         'user' => 'user (register only)',
     ];
 
-    /** How the endpoint authenticates to Ownswitch / OpenSIPS. */
+    /** How the endpoint authenticates to Onswitchopensips / OpenSIPS. */
     public const CONNECTION_MODE = [
         'dynamic' => 'Dynamic (REGISTER + username/password)',
         'ip' => 'IP based (fixed IP peer / PBX)',

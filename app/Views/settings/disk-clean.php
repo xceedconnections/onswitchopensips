@@ -79,7 +79,7 @@ $can = !empty($s['helper']);
                     <td class="small text-muted"><code>apt-get clean</code></td>
                 </tr>
                 <tr>
-                    <td>Old portal releases (<code>/opt/ownswitch/releases</code>)</td>
+                    <td>Old portal releases (<code>/opt/onswitchopensips/releases</code>)</td>
                     <td><?= e((string) ($s['releases_h'] ?? '—')) ?></td>
                     <td class="small text-muted">Keep current + 3 newest UI builds</td>
                 </tr>
@@ -100,7 +100,7 @@ $can = !empty($s['helper']);
     <?php if (!$can): ?>
         <div class="alert alert-warning mt-3 mb-0">
             The Disk Clean helper is not installed yet. As root run:
-            <pre class="mb-0 mt-2 small">sudo bash /opt/ownswitch-src/deploy/install-disk-clean-helper.sh</pre>
+            <pre class="mb-0 mt-2 small">sudo bash /opt/onswitchopensips-src/deploy/install-disk-clean-helper.sh</pre>
             Or open <a href="<?= e(url('/settings/version')) ?>">Update</a> and click Update / Redeploy once (after this change is on the server), then reload this page.
         </div>
     <?php endif; ?>

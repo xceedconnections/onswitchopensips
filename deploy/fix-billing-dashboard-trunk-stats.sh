@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # Fix: CDR customer/SIP attribution + billing; admin host metrics; trunk ASR/failed/long>12s.
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/fix-billing-dashboard-trunk-stats.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
-ENV_FILE=/etc/ownswitch/ownswitch.env
+ENV_FILE=/etc/onswitchopensips/onswitchopensips.env
 cd "$SRC"
 git fetch origin main
 git reset --hard origin/main
 chattr -i "$CFG" 2>/dev/null || true
 
 # --- PHP-FPM open_basedir: allow /proc /sys / for host widgets ---
-for f in /etc/php/*/fpm/pool.d/ownswitch.conf; do
+for f in /etc/php/*/fpm/pool.d/onswitchopensips.conf; do
   [[ -f "$f" ]] || continue
   if grep -q 'open_basedir' "$f"; then
     if ! grep -q ':/proc' "$f"; then
@@ -148,17 +148,17 @@ sleep 2
 systemctl is-active opensips
 
 bash "$SRC/deploy/refresh-ui.sh"
-CUR="$(readlink -f /opt/ownswitch/current)"
+CUR="$(readlink -f /opt/onswitchopensips/current)"
 
 # Re-attribute + rate existing unattributed CDRs (customer / SIP / charges)
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/reattribute_cdrs.php" --limit=1000 || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/reattribute_cdrs.php" --limit=1000 || true
 
 # Pull any new ACC rows
 PDB=$(grep -E '^DB_DATABASE=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || true)
-PDB="${PDB:-ownswitch}"
+PDB="${PDB:-onswitchopensips}"
 # Do NOT reset last_id — would duplicate. Just process pending queue.
-systemctl restart ownswitch-worker 2>/dev/null || true
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/worker_cdr.php" --limit=500 || true
+systemctl restart onswitchopensips-worker 2>/dev/null || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/worker_cdr.php" --limit=500 || true
 
 echo
 echo "################################################################"

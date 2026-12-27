@@ -1,20 +1,20 @@
 #!/usr/bin/env bash
 # Surgical patch: force digest REGISTER on whatever opensips.cfg is live.
-# Does NOT depend on full Ownswitch template / stage 50 succeeding.
+# Does NOT depend on full Onswitchopensips template / stage 50 succeeding.
 #
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/patch-opensips-register-auth-now.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/patch-opensips-register-auth-now.sh | sudo bash
 #
 set -euo pipefail
-[[ "$(id -u)" -eq 0 ]] || { echo "Run as root (sudo bash ...), not sudo -u ownswitch"; exit 1; }
+[[ "$(id -u)" -eq 0 ]] || { echo "Run as root (sudo bash ...), not sudo -u onswitchopensips"; exit 1; }
 
 CFG="$(systemctl show -p ExecStart opensips 2>/dev/null | sed -n 's/.*-f[[:space:]]*\([^[:space:]]*\).*/\1/p' || true)"
 [[ -n "$CFG" && -f "$CFG" ]] || CFG=/etc/opensips/opensips.cfg
 [[ -f "$CFG" ]] || { echo "FATAL: no opensips.cfg at $CFG"; exit 1; }
 
-OWN_ETC=/etc/ownswitch
+OWN_ETC=/etc/onswitchopensips
 IC="${OWN_ETC}/install.conf"
-ENV_FILE="${OWN_ETC}/ownswitch.env"
-DOMAIN="$(grep -E '^OWNSWITCH_DOMAIN=' "$IC" 2>/dev/null | cut -d= -f2- || true)"
+ENV_FILE="${OWN_ETC}/onswitchopensips.env"
+DOMAIN="$(grep -E '^ONSWITCHOPENSIPS_DOMAIN=' "$IC" 2>/dev/null | cut -d= -f2- || true)"
 DOMAIN="${DOMAIN:-voip.xceedconnections.com}"
 DNS_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk '{print $1; exit}' || true)"
 DETECT_IP="$(curl -4 -s --max-time 5 ifconfig.me 2>/dev/null || true)"
@@ -29,8 +29,8 @@ echo "CFG=$CFG"
 echo "DOMAIN=$DOMAIN PUBLIC_IP=$PUBLIC_IP"
 echo "ExecStart: $(systemctl show -p ExecStart opensips 2>/dev/null | head -1 || true)"
 
-BACKUP="/var/backups/ownswitch-config/opensips.cfg.pre-patch.$(date -u +%Y%m%dT%H%M%SZ)"
-install -d -m 0755 /var/backups/ownswitch-config
+BACKUP="/var/backups/onswitchopensips-config/opensips.cfg.pre-patch.$(date -u +%Y%m%dT%H%M%SZ)"
+install -d -m 0755 /var/backups/onswitchopensips-config
 cp -a "$CFG" "$BACKUP"
 echo "Backup: $BACKUP"
 
@@ -127,7 +127,7 @@ print("Patched", path)
 PY
 
 # Ensure subscriber.password column exists and portal secrets are synced
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
 if [[ -d "$SRC" ]]; then
   cd "$SRC"
   git fetch origin main 2>/dev/null && git reset --hard origin/main 2>/dev/null || true
@@ -137,9 +137,9 @@ fi
 mysql --protocol=socket -uroot opensips -e "ALTER TABLE subscriber ADD COLUMN password VARCHAR(64) NOT NULL DEFAULT ''" 2>/dev/null || true
 
 # Push passwords from portal if possible
-if [[ -f /opt/ownswitch/current/bin/sync-opensips-sip-users.php ]]; then
-  runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" \
-    php /opt/ownswitch/current/bin/sync-opensips-sip-users.php || true
+if [[ -f /opt/onswitchopensips/current/bin/sync-opensips-sip-users.php ]]; then
+  runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" \
+    php /opt/onswitchopensips/current/bin/sync-opensips-sip-users.php || true
 fi
 
 echo "Syntax check..."
@@ -207,4 +207,4 @@ echo
 echo "SUCCESS: REGISTER now requires digest."
 echo "Softphone: User=owner  Domain=${PUBLIC_IP}  Proxy=BLANK  Port=5060 UDP"
 echo "Re-save SIP password in portal, then:"
-echo "  sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env php /opt/ownswitch/current/bin/test-sip-register.php owner 'YOUR_PASS'"
+echo "  sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env php /opt/onswitchopensips/current/bin/test-sip-register.php owner 'YOUR_PASS'"

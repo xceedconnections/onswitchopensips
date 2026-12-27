@@ -52,17 +52,17 @@ if ($retHm === '') {
     $retHm = '03:30';
 }
 $retTz = (string) ($dbRetention['timezone'] ?? '');
-$viewerTimezone = \Ownswitch\Support\Timezone::normalize((string) ($viewerTimezone ?? user_timezone()));
+$viewerTimezone = \Onswitchopensips\Support\Timezone::normalize((string) ($viewerTimezone ?? user_timezone()));
 $backupHm = (string) ($backupJob['time_hm'] ?? '12:00');
 $backupTz = (string) ($backupJob['timezone'] ?? '');
 if ($backupHm === '') {
     $backupHm = '12:00';
 }
 // Default backup schedule timezone to this admin's profile (System → Karachi, or London/US…).
-if ($backupTz === '' || !isset(\Ownswitch\Support\Timezone::OPTIONS[$backupTz])) {
+if ($backupTz === '' || !isset(\Onswitchopensips\Support\Timezone::OPTIONS[$backupTz])) {
     $backupTz = $viewerTimezone;
 }
-$reportIntervals = is_array($reportIntervals ?? null) ? $reportIntervals : \Ownswitch\Services\System\SystemToolsService::REPORT_INTERVALS;
+$reportIntervals = is_array($reportIntervals ?? null) ? $reportIntervals : \Onswitchopensips\Services\System\SystemToolsService::REPORT_INTERVALS;
 $reportIntervalMin = (int) ($reportIntervalMin ?? ($reportJob['interval_min'] ?? 5));
 if (!isset($reportIntervals[$reportIntervalMin])) {
     $reportIntervalMin = 5;
@@ -79,8 +79,8 @@ if (!isset($reportIntervals[$reportIntervalMin])) {
 <?php if (!$helper && !$diskHelper && !$restartHelper): ?>
     <div class="alert alert-warning">
         System helpers are not installed yet. As root run:
-        <pre class="mb-0 mt-2 small">sudo bash /opt/ownswitch-src/deploy/install-system-tools-helper.sh
-sudo bash /opt/ownswitch-src/deploy/install-disk-clean-helper.sh</pre>
+        <pre class="mb-0 mt-2 small">sudo bash /opt/onswitchopensips-src/deploy/install-system-tools-helper.sh
+sudo bash /opt/onswitchopensips-src/deploy/install-disk-clean-helper.sh</pre>
         Or open <a href="<?= e(url('/settings/version')) ?>">Update</a> after pulling latest main.
     </div>
 <?php endif; ?>
@@ -180,7 +180,7 @@ sudo bash /opt/ownswitch-src/deploy/install-disk-clean-helper.sh</pre>
                     <td class="small text-muted"><code>apt-get clean</code></td>
                 </tr>
                 <tr>
-                    <td>Old portal releases (<code>/opt/ownswitch/releases</code>)</td>
+                    <td>Old portal releases (<code>/opt/onswitchopensips/releases</code>)</td>
                     <td><?= e((string) ($s['releases_h'] ?? '—')) ?></td>
                     <td class="small text-muted">Keep current + 3 newest UI builds</td>
                 </tr>
@@ -201,7 +201,7 @@ sudo bash /opt/ownswitch-src/deploy/install-disk-clean-helper.sh</pre>
         <?php if (!$diskHelper): ?>
             <div class="alert alert-warning mt-3 mb-0">
                 The Disk Clean helper is not installed yet. As root run:
-                <pre class="mb-0 mt-2 small">sudo bash /opt/ownswitch-src/deploy/install-disk-clean-helper.sh</pre>
+                <pre class="mb-0 mt-2 small">sudo bash /opt/onswitchopensips-src/deploy/install-disk-clean-helper.sh</pre>
             </div>
         <?php endif; ?>
         <p class="small text-muted mt-3 mb-0">
@@ -424,7 +424,7 @@ sudo bash /opt/ownswitch-src/deploy/install-disk-clean-helper.sh</pre>
                 <p class="small text-muted mb-3">
                     Daily at the time below in the timezone you choose (defaults to your profile:
                     <strong><?= e(tz_label($viewerTimezone)) ?></strong>).
-                    Saved on <span class="os-mono">ownswitch-backup.timer</span>.
+                    Saved on <span class="os-mono">onswitchopensips-backup.timer</span>.
                 </p>
                 <form method="post" action="<?= e(url('/settings/system-tools/cron')) ?>">
                     <?= csrf_field() ?>
@@ -437,7 +437,7 @@ sudo bash /opt/ownswitch-src/deploy/install-disk-clean-helper.sh</pre>
                         <div class="col-sm-5">
                             <label class="form-label small mb-1" for="backup_timezone">Timezone</label>
                             <select class="form-select" id="backup_timezone" name="backup_timezone"<?= !$helper ? ' disabled' : '' ?>>
-                                <?php foreach (\Ownswitch\Support\Timezone::GROUPS as $group => $opts): ?>
+                                <?php foreach (\Onswitchopensips\Support\Timezone::GROUPS as $group => $opts): ?>
                                     <optgroup label="<?= e((string) $group) ?>">
                                         <?php foreach ($opts as $k => $label): ?>
                                             <option value="<?= e((string) $k) ?>"<?= $backupTz === $k ? ' selected' : '' ?>><?= e((string) $label) ?></option>
@@ -454,7 +454,7 @@ sudo bash /opt/ownswitch-src/deploy/install-disk-clean-helper.sh</pre>
                 <?php if (!$helper): ?>
                     <div class="alert alert-warning mt-3 mb-0 small">
                         Install System Tools helper to change backup timer:
-                        <span class="os-mono">sudo bash /opt/ownswitch-src/deploy/install-system-tools-helper.sh</span>
+                        <span class="os-mono">sudo bash /opt/onswitchopensips-src/deploy/install-system-tools-helper.sh</span>
                     </div>
                 <?php endif; ?>
             </div>
@@ -495,7 +495,7 @@ sudo bash /opt/ownswitch-src/deploy/install-disk-clean-helper.sh</pre>
             </p>
         <?php endif; ?>
         <?php
-        if ($retTz === '' || !isset(\Ownswitch\Support\Timezone::OPTIONS[$retTz])) {
+        if ($retTz === '' || !isset(\Onswitchopensips\Support\Timezone::OPTIONS[$retTz])) {
             $retTz = $viewerTimezone;
         }
         ?>
@@ -528,7 +528,7 @@ sudo bash /opt/ownswitch-src/deploy/install-disk-clean-helper.sh</pre>
                 <div class="col-sm-2">
                     <label class="form-label small mb-1" for="db_retention_timezone">Timezone</label>
                     <select class="form-select" id="db_retention_timezone" name="db_retention_timezone">
-                        <?php foreach (\Ownswitch\Support\Timezone::GROUPS as $group => $opts): ?>
+                        <?php foreach (\Onswitchopensips\Support\Timezone::GROUPS as $group => $opts): ?>
                             <optgroup label="<?= e((string) $group) ?>">
                                 <?php foreach ($opts as $k => $label): ?>
                                     <option value="<?= e((string) $k) ?>"<?= $retTz === $k ? ' selected' : '' ?>><?= e((string) $label) ?></option>
@@ -552,7 +552,7 @@ sudo bash /opt/ownswitch-src/deploy/install-disk-clean-helper.sh</pre>
         $dcHm = '04:15';
     }
     $dcTz = (string) ($dialCache['timezone'] ?? '');
-    if ($dcTz === '' || !isset(\Ownswitch\Support\Timezone::OPTIONS[$dcTz])) {
+    if ($dcTz === '' || !isset(\Onswitchopensips\Support\Timezone::OPTIONS[$dcTz])) {
         $dcTz = $viewerTimezone;
     }
     $dcStatus = is_array($dialCache['status'] ?? null) ? $dialCache['status'] : [];
@@ -585,7 +585,7 @@ sudo bash /opt/ownswitch-src/deploy/install-disk-clean-helper.sh</pre>
             <?php endif; ?>
             Generation <?= (int) ($dcStatus['generation'] ?? 0) ?>
             <?php if (($dcStatus['built_at'] ?? '') !== ''): ?>
-                · built <?= e(\Ownswitch\Support\Timezone::formatAny((string) $dcStatus['built_at'], $viewerTimezone)) ?>
+                · built <?= e(\Onswitchopensips\Support\Timezone::formatAny((string) $dcStatus['built_at'], $viewerTimezone)) ?>
             <?php endif; ?>
             <?php if (($dcStatus['reason'] ?? '') !== ''): ?>
                 · <?= e((string) $dcStatus['reason']) ?>
@@ -620,7 +620,7 @@ sudo bash /opt/ownswitch-src/deploy/install-disk-clean-helper.sh</pre>
                 <div class="col-sm-4">
                     <label class="form-label small mb-1" for="dial_cache_timezone">Timezone</label>
                     <select class="form-select" id="dial_cache_timezone" name="dial_cache_timezone">
-                        <?php foreach (\Ownswitch\Support\Timezone::GROUPS as $group => $opts): ?>
+                        <?php foreach (\Onswitchopensips\Support\Timezone::GROUPS as $group => $opts): ?>
                             <optgroup label="<?= e((string) $group) ?>">
                                 <?php foreach ($opts as $k => $label): ?>
                                     <option value="<?= e((string) $k) ?>"<?= $dcTz === $k ? ' selected' : '' ?>><?= e((string) $label) ?></option>
@@ -665,7 +665,7 @@ sudo bash /opt/ownswitch-src/deploy/install-disk-clean-helper.sh</pre>
             <?php if (($binlog['total_bytes'] ?? '') !== '' && (string) $binlog['total_bytes'] !== '0'): ?>
                 <tr>
                     <td class="text-muted">Total size</td>
-                    <td class="os-mono"><?= e(\Ownswitch\Services\System\SystemToolsService::formatBytes((int) $binlog['total_bytes'])) ?></td>
+                    <td class="os-mono"><?= e(\Onswitchopensips\Services\System\SystemToolsService::formatBytes((int) $binlog['total_bytes'])) ?></td>
                 </tr>
             <?php endif; ?>
             <?php if (($binlog['oldest'] ?? '') !== '' || ($binlog['newest'] ?? '') !== ''): ?>
@@ -687,7 +687,7 @@ sudo bash /opt/ownswitch-src/deploy/install-disk-clean-helper.sh</pre>
     <?php
     $status = $firewall['status'] ?? [];
     $available = !empty($firewall['available']);
-    $helperPath = (string) ($firewall['helperPath'] ?? '/usr/local/sbin/ownswitch-fail2ban');
+    $helperPath = (string) ($firewall['helperPath'] ?? '/usr/local/sbin/onswitchopensips-fail2ban');
     $q = (string) ($firewall['q'] ?? '');
     $query = is_array($firewall['query'] ?? null) ? $firewall['query'] : ['tab' => 'firewall'];
     $result = is_array($firewall['result'] ?? null) ? $firewall['result'] : ['total' => 0, 'page' => 1, 'pages' => 1, 'perPage' => 10];
@@ -833,7 +833,7 @@ sudo bash /opt/ownswitch-src/deploy/install-disk-clean-helper.sh</pre>
     <div class="os-panel p-3 p-md-4">
         <h2 class="h5 mb-1">ASR Cool-down</h2>
         <p class="text-muted small mb-3">
-            Per SIP user: after you turn this on (and again after each unblock), Ownswitch waits a full lookback window of
+            Per SIP user: after you turn this on (and again after each unblock), Onswitchopensips waits a full lookback window of
             fresh dialing, then calculates that user’s ASR from CDRs in that window only. If ASR is at or below the max,
             all known SIP source IPs for that user are DENY’d on the firewall (SIP 5060) so INVITEs never reach OpenSIPS
             (saves CPU; no ACC / no CDR). Pre-enable / pre-unblock CDRs cannot trip a block. Other SIP users keep dialing.

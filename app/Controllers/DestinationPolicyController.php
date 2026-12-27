@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Repositories\BaseRepository;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Repositories\BaseRepository;
 
 /** Block/allow destination prefixes (global or per customer). */
 final class DestinationPolicyController extends CrudController

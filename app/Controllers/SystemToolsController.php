@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Access\FeatureVisibilityService;
-use Ownswitch\Services\Desktop\DesktopApiGate;
-use Ownswitch\Services\Sip\AdminSipService;
-use Ownswitch\Services\System\DiskCleanService;
-use Ownswitch\Services\System\RestartService;
-use Ownswitch\Services\System\SslService;
-use Ownswitch\Services\System\SystemToolsService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Access\FeatureVisibilityService;
+use Onswitchopensips\Services\Desktop\DesktopApiGate;
+use Onswitchopensips\Services\Sip\AdminSipService;
+use Onswitchopensips\Services\System\DiskCleanService;
+use Onswitchopensips\Services\System\RestartService;
+use Onswitchopensips\Services\System\SslService;
+use Onswitchopensips\Services\System\SystemToolsService;
 
 final class SystemToolsController extends BaseController
 {
@@ -50,7 +50,7 @@ final class SystemToolsController extends BaseController
         $wipeStatus = [];
         if ($tab === 'wipe') {
             try {
-                $wipeStatus = (new \Ownswitch\Services\Reports\CallSummaryRollupService($this->db()))->wipeStatus();
+                $wipeStatus = (new \Onswitchopensips\Services\Reports\CallSummaryRollupService($this->db()))->wipeStatus();
             } catch (\Throwable) {
                 $wipeStatus = [];
             }
@@ -80,12 +80,12 @@ final class SystemToolsController extends BaseController
         }
         $attentionCatalog = [];
         if ($tab === 'attention') {
-            $attentionCatalog = (new \Ownswitch\Services\Dashboard\AttentionAlertService($this->db()))->catalogWithState();
+            $attentionCatalog = (new \Onswitchopensips\Services\Dashboard\AttentionAlertService($this->db()))->catalogWithState();
         }
         $asrCooldown = [];
         $asrBlocked = [];
         if ($tab === 'asr-cooldown') {
-            $asrSvc = new \Ownswitch\Services\Dial\AsrCooldownService($this->db());
+            $asrSvc = new \Onswitchopensips\Services\Dial\AsrCooldownService($this->db());
             $asrCooldown = $asrSvc->config();
             $asrBlocked = $asrSvc->listActiveBlocks();
         }
@@ -103,7 +103,7 @@ final class SystemToolsController extends BaseController
             'reportIntervalMin' => (int) ($cron['report_interval_min'] ?? 5),
             'dbRetention' => is_array($cron['db_retention'] ?? null)
                 ? $cron['db_retention']
-                : (new \Ownswitch\Services\System\DbRetentionPurgeService($this->db()))->config(),
+                : (new \Onswitchopensips\Services\System\DbRetentionPurgeService($this->db()))->config(),
             'dialCache' => is_array($cron['dial_cache'] ?? null) ? $cron['dial_cache'] : $tools->dialCacheConfig(),
             'viewerTimezone' => $viewerTz,
             'restartStatus' => $restart,
@@ -134,10 +134,10 @@ final class SystemToolsController extends BaseController
             return $this->forbidden('403 Forbidden — Attention settings are disabled for your account.');
         }
         $posted = is_array($r->post['attention'] ?? null) ? $r->post['attention'] : [];
-        (new \Ownswitch\Services\Dashboard\AttentionAlertService($this->db()))
+        (new \Onswitchopensips\Services\Dashboard\AttentionAlertService($this->db()))
             ->saveEnabledMap($posted, isset($user['id']) ? (int) $user['id'] : null);
         $this->audit($r, 'attention_settings_update', 'system_settings', 0, null, [
-            'kinds' => array_keys(\Ownswitch\Services\Dashboard\AttentionAlertService::CATALOG),
+            'kinds' => array_keys(\Onswitchopensips\Services\Dashboard\AttentionAlertService::CATALOG),
         ]);
         return $this->redirect($r, '/settings/system-tools?tab=attention&attention=1', 'Attention alerts saved.');
     }
@@ -157,7 +157,7 @@ final class SystemToolsController extends BaseController
         if (!in_array('asr-cooldown', $tabs, true) && !in_array('firewall', $tabs, true)) {
             return Response::json(['ok' => false, 'error' => 'forbidden'], 403);
         }
-        $svc = new \Ownswitch\Services\Dial\AsrCooldownService($this->db());
+        $svc = new \Onswitchopensips\Services\Dial\AsrCooldownService($this->db());
         $blocks = $svc->listActiveBlocks();
         $tzName = $this->userTimezone($r);
         try {
@@ -203,7 +203,7 @@ final class SystemToolsController extends BaseController
             return $this->forbidden('403 Forbidden — ASR Cool-down settings are disabled for your account.');
         }
         $posted = is_array($r->post['asr_cooldown'] ?? null) ? $r->post['asr_cooldown'] : [];
-        $svc = new \Ownswitch\Services\Dial\AsrCooldownService($this->db());
+        $svc = new \Onswitchopensips\Services\Dial\AsrCooldownService($this->db());
         $svc->saveConfig($posted, isset($user['id']) ? (int) $user['id'] : null);
         $this->audit($r, 'asr_cooldown_settings_update', 'system_settings', 0, null, $svc->config());
         return $this->redirect($r, '/settings/system-tools?tab=asr-cooldown&asr=1', 'ASR Cool-down settings saved.');
@@ -230,7 +230,7 @@ final class SystemToolsController extends BaseController
             }
             return $this->redirect($r, '/settings/system-tools?tab=asr-cooldown', 'SIP username required.');
         }
-        $svc = new \Ownswitch\Services\Dial\AsrCooldownService($this->db());
+        $svc = new \Onswitchopensips\Services\Dial\AsrCooldownService($this->db());
         $res = $svc->clearBlock($sipUser);
         $this->audit($r, 'asr_cooldown_unblock', 'sip_account', 0, null, [
             'username' => $sipUser,
@@ -282,7 +282,7 @@ final class SystemToolsController extends BaseController
             ]);
         } catch (\Throwable) {
         }
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('admin-sip');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('admin-sip');
         $flash = 'Admin SIP ' . (string) ($res['username'] ?? '') . ' created.';
         $type = 'success';
         if (!empty($res['warning'])) {
@@ -310,7 +310,7 @@ final class SystemToolsController extends BaseController
             return $this->redirect($r, '/settings/system-tools?tab=admin-sip', (string) ($res['error'] ?? 'Update failed'), 'danger');
         }
         $label = ($res['phone_type'] ?? '') === 'udp' ? 'UDP softphone' : 'WebRTC webphone';
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('admin-sip');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('admin-sip');
         return $this->redirect($r, '/settings/system-tools?tab=admin-sip', 'Phone type set to ' . $label . '.', 'success');
     }
 
@@ -337,7 +337,7 @@ final class SystemToolsController extends BaseController
             $this->audit($r, 'admin_sip_reset', 'sip_accounts', $id, null, ['username' => $user]);
         } catch (\Throwable) {
         }
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('admin-sip');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('admin-sip');
         $flash = 'Password reset for ' . $user . '.';
         $type = 'success';
         if (!empty($res['warning'])) {
@@ -371,7 +371,7 @@ final class SystemToolsController extends BaseController
             ]);
         } catch (\Throwable) {
         }
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('admin-sip');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('admin-sip');
         return $this->redirect($r, '/settings/system-tools?tab=admin-sip', 'Admin SIP deleted.', 'success');
     }
 
@@ -385,7 +385,7 @@ final class SystemToolsController extends BaseController
             }
         } catch (\Throwable) {
         }
-        $cfg = (string) \Ownswitch\App::config('app.integrations.opensips.sip_domain', '');
+        $cfg = (string) \Onswitchopensips\App::config('app.integrations.opensips.sip_domain', '');
         $cfg = strtolower(trim($cfg));
         if ($cfg !== '' && preg_match('/^[a-z0-9.-]+$/', $cfg)) {
             return $cfg;
@@ -419,7 +419,7 @@ final class SystemToolsController extends BaseController
         }
         try {
             @set_time_limit(0);
-            $res = (new \Ownswitch\Services\Reports\CallSummaryRollupService($this->db()))->wipeAllReports();
+            $res = (new \Onswitchopensips\Services\Reports\CallSummaryRollupService($this->db()))->wipeAllReports();
             try {
                 $this->audit($r, 'system_tools_wipe_reports', 'cdr_summary', null, null, $res['cleared'] ?? []);
             } catch (\Throwable) {
@@ -431,7 +431,7 @@ final class SystemToolsController extends BaseController
                 'success'
             );
         } catch (\Throwable $e) {
-            error_log('[ownswitch] wipe reports: ' . $e->getMessage());
+            error_log('[onswitchopensips] wipe reports: ' . $e->getMessage());
             return $this->redirect(
                 $r,
                 '/settings/system-tools?tab=wipe',
@@ -463,7 +463,7 @@ final class SystemToolsController extends BaseController
             }
             return $this->redirect($r, '/settings/system-tools?tab=disk', $res['detail'], 'danger');
         } catch (\Throwable $e) {
-            error_log('[ownswitch] system tools disk clean: ' . $e->getMessage());
+            error_log('[onswitchopensips] system tools disk clean: ' . $e->getMessage());
             return $this->redirect(
                 $r,
                 '/settings/system-tools?tab=disk',

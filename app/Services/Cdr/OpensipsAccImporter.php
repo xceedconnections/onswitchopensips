@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Cdr;
+namespace Onswitchopensips\Services\Cdr;
 
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Support\CallerIp;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Support\CallerIp;
 use PDO;
 
 /**
@@ -143,7 +143,7 @@ final class OpensipsAccImporter
             $payload = $this->mapRow($row, $table);
             if ($payload === null) {
                 // Do not advance last_id past unmapped rows — retry next cycle
-                error_log('[ownswitch] opensips acc skip id=' . $id . ' table=' . $table);
+                error_log('[onswitchopensips] opensips acc skip id=' . $id . ' table=' . $table);
                 break;
             }
             // Disabled SIP: consume ACC row but do not create portal CDR / reports.
@@ -162,7 +162,7 @@ final class OpensipsAccImporter
                     $maxId = $id;
                 }
             } catch (\Throwable $e) {
-                error_log('[ownswitch] opensips acc queue: ' . $e->getMessage());
+                error_log('[onswitchopensips] opensips acc queue: ' . $e->getMessage());
                 break;
             }
         }
@@ -189,7 +189,7 @@ final class OpensipsAccImporter
         $code = (int) ($row['sip_code'] ?? $row['sip_status'] ?? 0);
         $reason = trim((string) ($row['sip_reason'] ?? ''));
         // Closed: OpenSIPS rejects without ACC; if a row still appears, never ingest it.
-        if (\Ownswitch\Support\CapBlockNote::isAccountClosed($reason)
+        if (\Onswitchopensips\Support\CapBlockNote::isAccountClosed($reason)
             || ($code === 403 && str_contains(strtolower($reason), 'account closed'))) {
             return null;
         }
@@ -300,24 +300,24 @@ final class OpensipsAccImporter
             $customerMs = $talkMs;
         }
         $carrierMs = $accMs > 0 ? $accMs : $customerMs;
-        $duration = \Ownswitch\Services\Billing\RatingService::connectedSecondsFromMs($customerMs);
+        $duration = \Onswitchopensips\Services\Billing\RatingService::connectedSecondsFromMs($customerMs);
         if ($duration <= 0 && $accSec > 0 && $customerMs <= 0) {
             $duration = max(0, min(172800, $accSec));
         }
         $duration = max(0, min(172800, $duration));
-        $carrierDuration = \Ownswitch\Services\Billing\RatingService::connectedSecondsFromMs($carrierMs);
+        $carrierDuration = \Onswitchopensips\Services\Billing\RatingService::connectedSecondsFromMs($carrierMs);
         if ($carrierDuration <= 0) {
             $carrierDuration = $duration;
         }
         $carrierDuration = max(0, min(172800, $carrierDuration));
-        $talk = $talkMs > 0 ? \Ownswitch\Services\Billing\RatingService::connectedSecondsFromMs($talkMs) : 0;
+        $talk = $talkMs > 0 ? \Onswitchopensips\Services\Billing\RatingService::connectedSecondsFromMs($talkMs) : 0;
 
         $disposition = 'FAILED';
-        $isSuspended = \Ownswitch\Support\CapBlockNote::isSuspended($reason)
+        $isSuspended = \Onswitchopensips\Support\CapBlockNote::isSuspended($reason)
             || ($code === 403 && str_contains(strtolower($reason), 'account suspended'));
         if ($isSuspended) {
             $disposition = 'SUSPENDED';
-            if ($reason === '' || !\Ownswitch\Support\CapBlockNote::isSuspended($reason)) {
+            if ($reason === '' || !\Onswitchopensips\Support\CapBlockNote::isSuspended($reason)) {
                 $reason = 'Account Suspended';
             }
         } elseif ($table === 'missed_calls') {
@@ -343,7 +343,7 @@ final class OpensipsAccImporter
         }
 
         // Web dialer signals via nginx loopback ($si=127.0.0.1). Prefer portal web_client_ip /
-        // ACC src_ip already rewritten by OpenSIPS from X-Ownswitch-Client-IP.
+        // ACC src_ip already rewritten by OpenSIPS from X-Onswitchopensips-Client-IP.
         $webIp = $this->webClientIpForUser($username);
         $fromLoopback = CallerIp::isLocalProxy($sourceIp);
         if ($fromLoopback && $webIp !== '') {
@@ -366,7 +366,7 @@ final class OpensipsAccImporter
         if (CallerIp::usable($mediaIp) === '') {
             $mediaIp = '';
         }
-        $pub = trim((string) (\Ownswitch\App::config('app.integrations.opensips.public_ip', '') ?: ''));
+        $pub = trim((string) (\Onswitchopensips\App::config('app.integrations.opensips.public_ip', '') ?: ''));
         // Never keep switch public IP as "media" for a web dialer call.
         if ($mediaIp !== '' && $pub !== '' && $mediaIp === $pub && ($webIp !== '' || $fromLoopback)) {
             $mediaIp = '';
@@ -407,10 +407,10 @@ final class OpensipsAccImporter
         if ($trunkId !== null) {
             $payload['carrier_trunk_id'] = $trunkId;
         }
-        $codec = \Ownswitch\Support\SipTracePresenter::normalizeCodec(
+        $codec = \Onswitchopensips\Support\SipTracePresenter::normalizeCodec(
             (string) ($row['codec'] ?? $row['os_codec'] ?? '')
         );
-        $hang = \Ownswitch\Support\HangupSide::normalize(
+        $hang = \Onswitchopensips\Support\HangupSide::normalize(
             (string) ($row['hang'] ?? $row['os_hang'] ?? $row['hangup_initiator'] ?? '')
         );
         // Pre-answer CANCEL → user side when ACC hang was not stamped yet.
@@ -425,7 +425,7 @@ final class OpensipsAccImporter
             $payload['codec'] = mb_substr($codec, 0, 64);
             $traceNotes[] = 'Codec: ' . $codec;
         }
-        $hangLine = \Ownswitch\Support\HangupSide::traceLine($hang);
+        $hangLine = \Onswitchopensips\Support\HangupSide::traceLine($hang);
         if ($hangLine !== null) {
             $traceNotes[] = $hangLine;
         }
@@ -455,7 +455,7 @@ final class OpensipsAccImporter
     {
         $u = trim((string) $username);
         if ($u === '') {
-            $actual = \Ownswitch\Support\MediaPolicy::resolve(null, $this->portalDb);
+            $actual = \Onswitchopensips\Support\MediaPolicy::resolve(null, $this->portalDb);
             return ['default', $actual];
         }
         try {
@@ -463,11 +463,11 @@ final class OpensipsAccImporter
             $st->execute([$u]);
             $stored = $st->fetchColumn();
             $storedStr = is_string($stored) || $stored === null ? $stored : (string) $stored;
-            $actual = \Ownswitch\Support\MediaPolicy::resolve(
+            $actual = \Onswitchopensips\Support\MediaPolicy::resolve(
                 isset($storedStr) ? (string) $storedStr : null,
                 $this->portalDb
             );
-            if (\Ownswitch\Support\MediaPolicy::isDefault($storedStr !== null ? (string) $storedStr : null)) {
+            if (\Onswitchopensips\Support\MediaPolicy::isDefault($storedStr !== null ? (string) $storedStr : null)) {
                 return ['default', $actual];
             }
             $mp = strtolower(trim((string) $storedStr));
@@ -477,7 +477,7 @@ final class OpensipsAccImporter
             return ['default', $actual];
         } catch (\Throwable) {
         }
-        $actual = \Ownswitch\Support\MediaPolicy::resolve(null, $this->portalDb);
+        $actual = \Onswitchopensips\Support\MediaPolicy::resolve(null, $this->portalDb);
         return ['default', $actual];
     }
 
@@ -572,7 +572,7 @@ final class OpensipsAccImporter
                 $this->renumberAttemptLegs(mb_substr($callid, 0, 190));
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] attempt leg: ' . $e->getMessage());
+            error_log('[onswitchopensips] attempt leg: ' . $e->getMessage());
         }
     }
 

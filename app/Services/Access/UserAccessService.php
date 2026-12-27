@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Access;
+namespace Onswitchopensips\Services\Access;
 
-use Ownswitch\Repositories\UserRepository;
-use Ownswitch\Services\Auth\AuthService;
+use Onswitchopensips\Repositories\UserRepository;
+use Onswitchopensips\Services\Auth\AuthService;
 use PDO;
 
 /**
@@ -36,7 +36,7 @@ final class UserAccessService
                 );
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] managed_by ensure: ' . $e->getMessage());
+            error_log('[onswitchopensips] managed_by ensure: ' . $e->getMessage());
         }
         try {
             $this->db->exec(
@@ -52,7 +52,7 @@ final class UserAccessService
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
             );
         } catch (\Throwable $e) {
-            error_log('[ownswitch] user_feature_access ensure: ' . $e->getMessage());
+            error_log('[onswitchopensips] user_feature_access ensure: ' . $e->getMessage());
         }
         self::$schemaReady = true;
     }
@@ -384,7 +384,7 @@ final class UserAccessService
             $st->execute([$userId, $managerId]);
             return $st->rowCount() > 0;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] deleteSubAdmin: ' . $e->getMessage());
+            error_log('[onswitchopensips] deleteSubAdmin: ' . $e->getMessage());
             return false;
         }
     }

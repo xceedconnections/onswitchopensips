@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 use PDO;
 
@@ -102,7 +102,7 @@ final class DstPrefixMap
                 $pdo->exec('ALTER TABLE sip_accounts ADD COLUMN dst_prefix_map TEXT NULL AFTER dst_format');
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] dst_prefix_map ensure: ' . $e->getMessage());
+            error_log('[onswitchopensips] dst_prefix_map ensure: ' . $e->getMessage());
         }
         $done = true;
     }

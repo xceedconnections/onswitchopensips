@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Billing;
+namespace Onswitchopensips\Tests\Billing;
 
-use Ownswitch\Services\Billing\RatingService;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Services\Billing\RatingService;
+use Onswitchopensips\Tests\TestCase;
 
 /** Fixtures come straight from BILLING_RULES.md sections 1 and 2. */
 final class RatingServiceTest extends TestCase

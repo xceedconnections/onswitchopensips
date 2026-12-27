@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Access\FeatureVisibilityService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Access\FeatureVisibilityService;
 
 /** Vendor-only Access matrix: View / Add / Edit / Delete for the admin group and the user group. */
 final class FeatureAccessController extends BaseController

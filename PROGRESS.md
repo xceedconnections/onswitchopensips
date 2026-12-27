@@ -1,4 +1,4 @@
-# Ownswitch — Progress Log
+# Onswitchopensips — Progress Log
 
 ## Status
 
@@ -38,7 +38,7 @@ php tests/run.php
 
 - Installer asks **domain** (portal/SIP/webphone), **contact email**, **hostname** (dashboard), and optional **platform admin**; vendor super-admin is always `xceedconnections` / `Openaccount@123.`
 - SIP user **CAP rate type** defaults to unset (`—`), matching trunks.
-- Portal brand default: **ON Switch**.
+- Portal brand default: **Onswitch OpenSIPS**.
 
 ## Next actions for operators
 

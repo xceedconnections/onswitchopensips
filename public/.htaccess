@@ -1,4 +1,4 @@
-# Ownswitch - Apache / XAMPP front controller. Requires mod_rewrite (enabled in XAMPP) and AllowOverride All.
+# Onswitchopensips - Apache / XAMPP front controller. Requires mod_rewrite (enabled in XAMPP) and AllowOverride All.
 Options -Indexes -MultiViews
 
 <IfModule mod_rewrite.c>

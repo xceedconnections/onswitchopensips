@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Repositories\CustomerRepository;
-use Ownswitch\Services\Billing\LedgerService;
-use Ownswitch\Services\Billing\RatingService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Repositories\CustomerRepository;
+use Onswitchopensips\Services\Billing\LedgerService;
+use Onswitchopensips\Services\Billing\RatingService;
 
 /** Billing → Redeem voucher: a customer turns an unused voucher code into ledger credit. */
 final class VoucherRedeemController extends BaseController
@@ -97,7 +97,7 @@ final class VoucherRedeemController extends BaseController
         } catch (\DomainException $e) {
             return $this->render($r, ['code' => $code], [$e->getMessage()], 422);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] voucher redeem: ' . $e->getMessage());
+            error_log('[onswitchopensips] voucher redeem: ' . $e->getMessage());
             return $this->render($r, ['code' => $code], ['Could not redeem the voucher; please try again or contact support.'], 500);
         }
 
@@ -144,7 +144,7 @@ final class VoucherRedeemController extends BaseController
                 $cust = (new CustomerRepository($this->db()))->find($cid, $this->scope($r));
                 $currency = $cust['currency'] ?? null;
             } catch (\Throwable $e) {
-                error_log('[ownswitch] voucher redeem page: ' . $e->getMessage());
+                error_log('[onswitchopensips] voucher redeem page: ' . $e->getMessage());
             }
         }
         return $this->view('billing/redeem_voucher', [

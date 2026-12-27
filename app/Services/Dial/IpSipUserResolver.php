@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Dial;
+namespace Onswitchopensips\Services\Dial;
 
-use Ownswitch\Support\SipHosts;
+use Onswitchopensips\Support\SipHosts;
 use PDO;
 
 /**

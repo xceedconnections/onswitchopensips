@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
 
 /** Admin lists of caller IDs that a SIP user is not allowed to present. */
 final class CliRestrictionController extends BaseController
@@ -22,11 +22,11 @@ final class CliRestrictionController extends BaseController
                  LIMIT 500'
             )->fetchAll() ?: [];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] cli restriction index: ' . $e->getMessage());
+            error_log('[onswitchopensips] cli restriction index: ' . $e->getMessage());
             return $this->view('error', [
                 'title' => 'CLI Restriction',
                 'message' => 'CLI restriction tables are missing. On the server run: '
-                    . 'sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env php /opt/ownswitch/current/bin/migrate.php',
+                    . 'sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env php /opt/onswitchopensips/current/bin/migrate.php',
                 'code' => 500,
             ], 500);
         }
@@ -80,7 +80,7 @@ final class CliRestrictionController extends BaseController
             ], 422);
         }
         $this->audit($r, 'create', 'cli_restrictions', $id, null, ['name' => $name]);
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('cli');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('cli');
         return $this->redirect($r, '/cli-restrictions/' . $id, 'CLI restriction list created.');
     }
 
@@ -131,7 +131,7 @@ final class CliRestrictionController extends BaseController
             $msg = ((int) ($e->errorInfo[1] ?? 0) === 1062) ? 'A list with that name already exists.' : 'Could not save the list.';
             return $this->redirect($r, '/cli-restrictions/' . (int) $g['id'], $msg, 'danger');
         }
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('cli');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('cli');
         return $this->redirect($r, '/cli-restrictions/' . (int) $g['id'], 'CLI restriction list saved.');
     }
 
@@ -143,7 +143,7 @@ final class CliRestrictionController extends BaseController
         $id = (int) $p['id'];
         $this->db()->prepare('DELETE FROM cli_restrictions WHERE id = ?')->execute([$id]);
         $this->audit($r, 'delete', 'cli_restrictions', $id, null, null);
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('cli');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('cli');
         return $this->redirect($r, '/cli-restrictions', 'CLI restriction list deleted.');
     }
 
@@ -171,7 +171,7 @@ final class CliRestrictionController extends BaseController
             $n += $ins->rowCount() > 0 ? 1 : 0;
         }
         if ($n > 0) {
-            \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('cli');
+            \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('cli');
         }
         return $this->redirect(
             $r,
@@ -190,7 +190,7 @@ final class CliRestrictionController extends BaseController
         $nid = (int) $p['numberId'];
         $this->db()->prepare('DELETE FROM cli_restriction_numbers WHERE id = ? AND cli_restriction_id = ?')
             ->execute([$nid, $gid]);
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('cli');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('cli');
         return $this->redirect($r, '/cli-restrictions/' . $gid, 'Caller ID removed.');
     }
 

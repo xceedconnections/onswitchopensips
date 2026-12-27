@@ -1,4 +1,4 @@
-# Ownswitch on Hetzner Cloud
+# Onswitchopensips on Hetzner Cloud
 
 ## Recommended server
 
@@ -32,23 +32,23 @@ Use **Ubuntu 24.04 LTS**, **x86_64 (Intel/AMD)** — not ARM (CAX).
 SSH into the new server, then:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/install-server.sh \
+curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/install-server.sh \
   | sudo bash -s -- \
       --domain voip.yourdomain.com \
       --email ops@yourdomain.com \
       --password 'ChooseALongPassword1!'
 ```
 
-Omit `--password` to auto-generate (saved under `/root/ownswitch-credentials.txt`).
+Omit `--password` to auto-generate (saved under `/root/onswitchopensips-credentials.txt`).
 
 ### What gets installed
 
-- MySQL **8.4 LTS** (databases `ownswitch`, `cgrates`; `opensips` DB kept for schema compatibility)
+- MySQL **8.4 LTS** (databases `onswitchopensips`, `cgrates`; `opensips` DB kept for schema compatibility)
 - Redis (CGRateS DataDB)
 - CGRateS **v0.10.4**
 - RTPengine + recording daemon
 - OpenSIPS **3.6** SIP edge (UDP/TCP 5060)
-- Nginx + PHP **8.3**-FPM + Ownswitch portal
+- Nginx + PHP **8.3**-FPM + Onswitchopensips portal
 - Firewall, fail2ban (SSH), workers, backup timer
 - First administrator account + migrations
 

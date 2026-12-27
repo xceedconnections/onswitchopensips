@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Unit\Payments;
+namespace Onswitchopensips\Tests\Unit\Payments;
 
-use Ownswitch\Services\Payments\PaymentSecret;
-use Ownswitch\Services\Settings\SettingsService;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Services\Payments\PaymentSecret;
+use Onswitchopensips\Services\Settings\SettingsService;
+use Onswitchopensips\Tests\TestCase;
 
 final class PaymentSecretTest extends TestCase
 {

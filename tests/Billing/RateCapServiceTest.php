@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Billing;
+namespace Onswitchopensips\Tests\Billing;
 
-use Ownswitch\Services\Billing\RateCapService;
+use Onswitchopensips\Services\Billing\RateCapService;
 use PHPUnit\Framework\TestCase;
 
 final class RateCapServiceTest extends TestCase

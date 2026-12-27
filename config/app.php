@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-use Ownswitch\Support\Env;
+use Onswitchopensips\Support\Env;
 
 return [
-    'name'     => Env::get('APP_NAME', 'ON Switch'),
+    'name'     => Env::get('APP_NAME', 'Onswitch OpenSIPS'),
     'env'      => Env::get('APP_ENV', 'production'),
     'debug'    => (bool) Env::get('APP_DEBUG', false),
     'key'      => (string) Env::get('APP_KEY', ''),
@@ -68,5 +68,5 @@ return [
     'rtpengine_spool_dir' => Env::get('RTPENGINE_SPOOL_DIR', '/var/spool/rtpengine'),
 
     // Optional: private-repo access for Settings → Update (GitHub main SHA).
-    'github_token' => (string) (Env::get('GITHUB_TOKEN') ?: Env::get('OWNSWITCH_GITHUB_TOKEN', '')),
+    'github_token' => (string) (Env::get('GITHUB_TOKEN') ?: Env::get('ONSWITCHOPENSIPS_GITHUB_TOKEN', '')),
 ];

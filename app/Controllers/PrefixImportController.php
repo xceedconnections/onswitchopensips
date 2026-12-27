@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Tariffs\ImportUploadStore;
-use Ownswitch\Services\Tariffs\PrefixCsvService;
-use Ownswitch\Support\SpreadsheetReader;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Tariffs\ImportUploadStore;
+use Onswitchopensips\Services\Tariffs\PrefixCsvService;
+use Onswitchopensips\Support\SpreadsheetReader;
 
 final class PrefixImportController extends BaseController
 {
@@ -108,7 +108,7 @@ final class PrefixImportController extends BaseController
             }
             $n = (new PrefixCsvService($this->db()))->importRows($preview['rows']);
             ImportUploadStore::forget($token);
-            \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('prefix-import');
+            \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('prefix-import');
             return $this->view('prefixes/import', [
                 'title' => 'Prefix import / export', 'step' => 'upload', 'flash' => "Imported {$n} prefix(es).",
                 'token' => null, 'headers' => [], 'map' => [], 'sample' => [], 'row_count' => 0, 'preview' => null,

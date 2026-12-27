@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Asterisk 416 = From missing sip: scheme. Force-replace apply_outbound_cid.
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/fix-from-sip-scheme.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
 cd "$SRC"
 git fetch origin main
@@ -50,7 +50,7 @@ new_route = r'''route[apply_outbound_cid] {
 
 	remove_hf("From");
 	append_hf("From: <sip:$var(user)@$var(dom)>;tag=$ft\r\n");
-	xlog("L_WARN", "OWNSWITCH outbound From → sip:$var(user)@$var(dom) dst=$rU gw=$rd\n");
+	xlog("L_WARN", "ONSWITCHOPENSIPS outbound From → sip:$var(user)@$var(dom) dst=$rU gw=$rd\n");
 }
 '''
 
@@ -118,7 +118,7 @@ open(path, "w", encoding="utf-8").write(text2)
 
 # Verify
 for i, ln in enumerate(text2.splitlines(), 1):
-    if "append_hf(\"From:" in ln or "OWNSWITCH outbound From" in ln:
+    if "append_hf(\"From:" in ln or "ONSWITCHOPENSIPS outbound From" in ln:
         print(f"L{i}: {ln.strip()}")
 if 'From: <sip:$var(user)' not in text2:
     raise SystemExit("FATAL: sip: still missing in From append_hf")
@@ -138,7 +138,7 @@ systemctl is-active opensips
 echo
 echo "################################################################"
 echo " Dial ONE call from Eyebeam, then:"
-echo "   grep 'OWNSWITCH outbound' /var/log/syslog | tail -n 3"
+echo "   grep 'ONSWITCHOPENSIPS outbound' /var/log/syslog | tail -n 3"
 echo " Must show:  sip:DID@...   and  dst=  gw="
 echo "   grep -E 'SIP/2.0 416|SIP/2.0 403|SIP/2.0 183|SIP/2.0 200' /var/log/syslog | tail -n 5"
 echo "################################################################"

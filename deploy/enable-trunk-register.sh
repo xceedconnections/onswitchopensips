@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Install OpenSIPS UAC registrant support + re-render cfg + sync trunks.
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/enable-trunk-register.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/enable-trunk-register.sh | sudo bash
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
 cd "$SRC"
 git fetch origin main && git reset --hard origin/main
 
@@ -41,7 +41,7 @@ if ! mysql --protocol=socket -uroot -N -e "SELECT 1 FROM information_schema.tabl
 fi
 
 # Re-run OpenSIPS stage WITH UAC registrant enabled
-export OWNSWITCH_ENABLE_UAC_REGISTRANT=1
+export ONSWITCHOPENSIPS_ENABLE_UAC_REGISTRANT=1
 bash "$SRC/deploy/install.sh" --only 50 --yes --non-interactive || true
 # If still down, diagnose module init
 if ! systemctl is-active --quiet opensips; then
@@ -51,10 +51,10 @@ fi
 # Portal release with new PHP sync code
 bash "$SRC/deploy/refresh-ui.sh"
 
-CUR=$(readlink -f /opt/ownswitch/current)
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env \
+CUR=$(readlink -f /opt/onswitchopensips/current)
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env \
   php "$CUR/bin/migrate.php" || php "$CUR/bin/migrate.php" || true
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env \
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env \
   php "$CUR/bin/sync-opensips-trunks.php" || php "$CUR/bin/sync-opensips-trunks.php" || true
 
 # Force UAC reload (MI name is reg_* when uac_registrant.so is loaded)

@@ -4,7 +4,7 @@
 #   NO Outbound Proxy required
 #   REGISTER WITHOUT digest must get 401 (never open 200)
 #
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/fix-softphone-register-magnus.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/fix-softphone-register-magnus.sh | sudo bash
 # Optional:  sudo bash .../fix-softphone-register-magnus.sh <sip_user> <sip_pass>
 #
 set -euo pipefail
@@ -13,9 +13,9 @@ set -euo pipefail
 TEST_USER="${1:-}"
 TEST_PASS="${2:-}"
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-OWN_ETC=/etc/ownswitch
-ENV_FILE="${OWN_ETC}/ownswitch.env"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+OWN_ETC=/etc/onswitchopensips
+ENV_FILE="${OWN_ETC}/onswitchopensips.env"
 IC="${OWN_ETC}/install.conf"
 CFG=/etc/opensips/opensips.cfg
 
@@ -23,7 +23,7 @@ cd "$SRC"
 git fetch origin main
 git reset --hard origin/main
 
-DOMAIN="$(grep -E '^OWNSWITCH_DOMAIN=' "$IC" 2>/dev/null | cut -d= -f2- || true)"
+DOMAIN="$(grep -E '^ONSWITCHOPENSIPS_DOMAIN=' "$IC" 2>/dev/null | cut -d= -f2- || true)"
 DOMAIN="${DOMAIN:-voip.xceedconnections.com}"
 DNS_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk '{print $1; exit}' || true)"
 DETECT_IP="$(curl -4 -s --max-time 5 ifconfig.me 2>/dev/null || true)"
@@ -44,14 +44,14 @@ ss -ulnp 'sport = :5060' 2>/dev/null || ss -ulnp | grep 5060 || true
 ss -tlnp 'sport = :5060' 2>/dev/null || true
 systemctl show opensips -p FragmentPath -p ExecStart -p MainPID -p ActiveState 2>/dev/null || true
 
-grep -vE '^(PRIVATE_IP|PUBLIC_IP|OWNSWITCH_DOMAIN)=' "$IC" > /tmp/ic.$$ 2>/dev/null || true
-{ echo "OWNSWITCH_DOMAIN=${DOMAIN}"; echo "PUBLIC_IP=${PUBLIC_IP}"; echo "PRIVATE_IP=${PRIV}"; cat /tmp/ic.$$; } > "$IC"
+grep -vE '^(PRIVATE_IP|PUBLIC_IP|ONSWITCHOPENSIPS_DOMAIN)=' "$IC" > /tmp/ic.$$ 2>/dev/null || true
+{ echo "ONSWITCHOPENSIPS_DOMAIN=${DOMAIN}"; echo "PUBLIC_IP=${PUBLIC_IP}"; echo "PRIVATE_IP=${PRIV}"; cat /tmp/ic.$$; } > "$IC"
 rm -f /tmp/ic.$$
 grep -q '^OPENSIPS_SIP_DOMAIN=' "$ENV_FILE" 2>/dev/null && sed -i "s/^OPENSIPS_SIP_DOMAIN=.*/OPENSIPS_SIP_DOMAIN=${DOMAIN}/" "$ENV_FILE" || echo "OPENSIPS_SIP_DOMAIN=${DOMAIN}" >>"$ENV_FILE"
 grep -q '^SIP_PUBLIC_IP=' "$ENV_FILE" 2>/dev/null && sed -i "s/^SIP_PUBLIC_IP=.*/SIP_PUBLIC_IP=${PUBLIC_IP}/" "$ENV_FILE" || echo "SIP_PUBLIC_IP=${PUBLIC_IP}" >>"$ENV_FILE"
 grep -q '^OPENSIPS_ENABLED=' "$ENV_FILE" 2>/dev/null && sed -i 's/^OPENSIPS_ENABLED=.*/OPENSIPS_ENABLED=1/' "$ENV_FILE" || echo 'OPENSIPS_ENABLED=1' >>"$ENV_FILE"
 
-export OWNSWITCH_DOMAIN="$DOMAIN" PUBLIC_IP="$PUBLIC_IP" PRIVATE_IP="$PRIV" SIP_PORT="${SIP_PORT:-5060}"
+export ONSWITCHOPENSIPS_DOMAIN="$DOMAIN" PUBLIC_IP="$PUBLIC_IP" PRIVATE_IP="$PRIV" SIP_PORT="${SIP_PORT:-5060}"
 
 # Ensure template in SRC has digest REGISTER (fail early if git pull stale)
 grep -q 'www_authorize("$td"' "$SRC/deploy/templates/opensips.cfg.tpl" \
@@ -65,7 +65,7 @@ bash "$SRC/deploy/install.sh" --only 50 --yes --non-interactive
 
 # Hard assertions on LIVE cfg
 [[ -f "$CFG" ]] || { echo "FATAL: missing $CFG"; exit 1; }
-cp -a "$CFG" "/var/backups/ownswitch-config/opensips.cfg.pre-magnus.$(date -u +%Y%m%dT%H%M%SZ)" 2>/dev/null || true
+cp -a "$CFG" "/var/backups/onswitchopensips-config/opensips.cfg.pre-magnus.$(date -u +%Y%m%dT%H%M%SZ)" 2>/dev/null || true
 
 grep -qE 'calculate_ha1",[ ]*1' "$CFG" \
   || { echo "FATAL: live $CFG calculate_ha1 is not 1"; grep -n calculate_ha1 "$CFG" || true; exit 1; }
@@ -100,9 +100,9 @@ systemctl --no-pager -l status opensips | head -n 25 || true
 echo "== Who owns UDP 5060 (after) =="
 ss -ulnp 'sport = :5060' 2>/dev/null || ss -ulnp | grep 5060 || true
 
-CUR="$(readlink -f /opt/ownswitch/current)"
+CUR="$(readlink -f /opt/onswitchopensips/current)"
 bash "$SRC/deploy/refresh-ui.sh" || true
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
 
 mysql --protocol=socket -uroot opensips -e \
   "SELECT username, domain, IF(password IS NULL OR password='', 'EMPTY', 'set') AS pwd FROM subscriber LIMIT 20;" \
@@ -169,11 +169,11 @@ if [[ -n "$TEST_USER" && -n "$TEST_PASS" ]]; then
   if [[ "$TEST_USER" == "OWNER_USER" || "$TEST_PASS" == "OWNER_PASS" ]]; then
     echo "WARN: replace OWNER_USER/OWNER_PASS with the real portal SIP username and password"
   else
-    runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/test-sip-register.php" "$TEST_USER" "$TEST_PASS" || true
+    runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/test-sip-register.php" "$TEST_USER" "$TEST_PASS" || true
   fi
 fi
 
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/diagnose-sip-portal.php" || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/diagnose-sip-portal.php" || true
 
 echo
 echo "################################################################"

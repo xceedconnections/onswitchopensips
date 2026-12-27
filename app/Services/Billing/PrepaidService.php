@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Billing;
+namespace Onswitchopensips\Services\Billing;
 
 use PDO;
 
@@ -20,7 +20,7 @@ final class PrepaidService
     /** System default hard cap from Settings (prepaid_hard_cap_seconds). */
     public function systemHardCap(): int
     {
-        return (new \Ownswitch\Services\Settings\MaxCallDuration($this->pdo))->systemDefault();
+        return (new \Onswitchopensips\Services\Settings\MaxCallDuration($this->pdo))->systemDefault();
     }
 
     /**

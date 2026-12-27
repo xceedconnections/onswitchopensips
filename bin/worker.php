@@ -4,7 +4,7 @@
 declare(strict_types=1);
 
 /**
- * systemd entrypoint (deploy/templates/systemd/ownswitch-worker.service).
+ * systemd entrypoint (deploy/templates/systemd/onswitchopensips-worker.service).
  * Forwards to worker_cdr.php with --loop when no args are given.
  */
 if (PHP_SAPI !== 'cli') {

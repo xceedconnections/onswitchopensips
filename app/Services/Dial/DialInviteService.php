@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Dial;
+namespace Onswitchopensips\Services\Dial;
 
-use Ownswitch\Services\Billing\RateResolver;
-use Ownswitch\Support\DstFormat;
-use Ownswitch\Support\DstPrefixMap;
-use Ownswitch\Services\Dial\DialSnapshotCache;
-use Ownswitch\Support\MediaPolicy;
+use Onswitchopensips\Services\Billing\RateResolver;
+use Onswitchopensips\Support\DstFormat;
+use Onswitchopensips\Support\DstPrefixMap;
+use Onswitchopensips\Services\Dial\DialSnapshotCache;
+use Onswitchopensips\Support\MediaPolicy;
 use PDO;
 
 /**
@@ -77,7 +77,7 @@ final class DialInviteService
 
         $fields = array_merge($fields, $this->profileFields($acct));
         if (($fields['allow'] ?? '1') === '0') {
-            $acctDeny = \Ownswitch\Support\CustomerAccountStatus::dialDeny(
+            $acctDeny = \Onswitchopensips\Support\CustomerAccountStatus::dialDeny(
                 (string) ($acct['customer_status'] ?? '')
             );
             // Suspended → DENY account_suspended (ACC/CDR). Closed → DENY account_closed (no ACC).
@@ -113,13 +113,13 @@ final class DialInviteService
             return ['ok' => false, 'deny' => 'wallet_unavailable', 'fields' => $fields];
         }
         [$walletBal, $walletRes] = $wallet;
-        $rawAvail = \Ownswitch\Services\Billing\LedgerService::computeAvailable(
+        $rawAvail = \Onswitchopensips\Services\Billing\LedgerService::computeAvailable(
             $walletBal,
             $walletRes,
             $creditLimit,
             '0'
         );
-        $avail = \Ownswitch\Services\Billing\LedgerService::computeAvailable(
+        $avail = \Onswitchopensips\Services\Billing\LedgerService::computeAvailable(
             $walletBal,
             $walletRes,
             $creditLimit,
@@ -311,7 +311,7 @@ final class DialInviteService
             }
             return [(string) ($row['balance'] ?? '0'), (string) ($row['reserved'] ?? '0')];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] wallet read failed customer=' . $customerId . ': ' . $e->getMessage());
+            error_log('[onswitchopensips] wallet read failed customer=' . $customerId . ': ' . $e->getMessage());
             return null;
         }
     }
@@ -322,7 +322,7 @@ final class DialInviteService
      */
     private function profileFields(array $acct): array
     {
-        $allow = \Ownswitch\Support\CustomerAccountStatus::allowsDialing(
+        $allow = \Onswitchopensips\Support\CustomerAccountStatus::allowsDialing(
             (string) ($acct['customer_status'] ?? '')
         ) ? 1 : 0;
         $mode = strtolower(trim((string) ($acct['caller_id_mode'] ?? '')));

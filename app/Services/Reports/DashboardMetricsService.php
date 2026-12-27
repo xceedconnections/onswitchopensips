@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Reports;
+namespace Onswitchopensips\Services\Reports;
 
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\Support\TenantScope;
 use PDO;
 
 /** KPI pack for the Xceed-style admin/customer dashboards. Never throws on missing tables. */
@@ -56,7 +56,7 @@ final class DashboardMetricsService
                 $this->buildReports($scope, $tz),
             );
         } catch (\Throwable $e) {
-            error_log('[ownswitch] dashboard metrics: ' . $e->getMessage());
+            error_log('[onswitchopensips] dashboard metrics: ' . $e->getMessage());
             return self::empty();
         }
     }
@@ -77,7 +77,7 @@ final class DashboardMetricsService
             'traffic_sips' => 0,
         ];
         try {
-            $tz = \Ownswitch\Support\Timezone::normalize($tz);
+            $tz = \Onswitchopensips\Support\Timezone::normalize($tz);
             // Today totals are report figures — read frozen summaries, not live CDRs.
             $out['today'] = $this->todayFromSummary($scope, $tz);
             if (!$this->tableExists('cdrs')) {
@@ -94,7 +94,7 @@ final class DashboardMetricsService
             $out['traffic_users'] = $traffic['users'];
             $out['traffic_sips'] = $traffic['sips'];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] dashboard kpis: ' . $e->getMessage());
+            error_log('[onswitchopensips] dashboard kpis: ' . $e->getMessage());
         }
         return $out;
     }
@@ -121,7 +121,7 @@ final class DashboardMetricsService
                 'sips' => (int) ($r['sips'] ?? 0),
             ];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] traffic participants: ' . $e->getMessage());
+            error_log('[onswitchopensips] traffic participants: ' . $e->getMessage());
             return ['users' => 0, 'sips' => 0];
         }
     }
@@ -137,7 +137,7 @@ final class DashboardMetricsService
     public function buildAttention(TenantScope $scope, array $window60 = []): array
     {
         $items = [];
-        $flags = new \Ownswitch\Services\Dashboard\AttentionAlertService($this->pdo);
+        $flags = new \Onswitchopensips\Services\Dashboard\AttentionAlertService($this->pdo);
         try {
             if ($flags->isEnabled('user_low_asr')) {
                 foreach ($this->lowAsrUsers($scope) as $row) {
@@ -208,7 +208,7 @@ final class DashboardMetricsService
                         'level' => 'critical',
                         'title' => 'Low balance for USER ' . $row['name'],
                         'body' => 'On a live call with available balance '
-                            . \Ownswitch\Services\Billing\RatingService::round($row['available'], 2)
+                            . \Onswitchopensips\Services\Billing\RatingService::round($row['available'], 2)
                             . ' (under 10). Refill before calls are paused.',
                         'href' => '/billing/refill',
                     ];
@@ -319,7 +319,7 @@ final class DashboardMetricsService
                 }
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] dashboard attention: ' . $e->getMessage());
+            error_log('[onswitchopensips] dashboard attention: ' . $e->getMessage());
         }
         return array_slice($items, 0, 16);
     }
@@ -332,7 +332,7 @@ final class DashboardMetricsService
     private function asrCooldownBlocks(TenantScope $scope): array
     {
         try {
-            $cool = new \Ownswitch\Services\Dial\AsrCooldownService($this->pdo);
+            $cool = new \Onswitchopensips\Services\Dial\AsrCooldownService($this->pdo);
             $cfg = $cool->config();
             if (empty($cfg['enabled'])) {
                 return [];
@@ -371,7 +371,7 @@ final class DashboardMetricsService
             }
             return $out;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] asrCooldownBlocks attention: ' . $e->getMessage());
+            error_log('[onswitchopensips] asrCooldownBlocks attention: ' . $e->getMessage());
             return [];
         }
     }
@@ -384,7 +384,7 @@ final class DashboardMetricsService
     private function sharedSipIpAttention(TenantScope $scope): array
     {
         try {
-            $groups = (new \Ownswitch\Services\Sip\SharedSipIpService($this->pdo))->findShared($scope, 8);
+            $groups = (new \Onswitchopensips\Services\Sip\SharedSipIpService($this->pdo))->findShared($scope, 8);
         } catch (\Throwable) {
             return [];
         }
@@ -465,7 +465,7 @@ final class DashboardMetricsService
             }
             return $out;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] low ASR trunks: ' . $e->getMessage());
+            error_log('[onswitchopensips] low ASR trunks: ' . $e->getMessage());
             return [];
         }
     }
@@ -532,7 +532,7 @@ final class DashboardMetricsService
             }
             return $out;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] low ACD trunks: ' . $e->getMessage());
+            error_log('[onswitchopensips] low ACD trunks: ' . $e->getMessage());
             return [];
         }
     }
@@ -565,7 +565,7 @@ final class DashboardMetricsService
         } catch (\Throwable) {
             return [];
         }
-        $limits = new \Ownswitch\Services\Dial\CallLimitService($this->pdo);
+        $limits = new \Onswitchopensips\Services\Dial\CallLimitService($this->pdo);
         $out = [];
         $seen = [];
         foreach ($rows as $r) {
@@ -623,7 +623,7 @@ final class DashboardMetricsService
         } catch (\Throwable) {
             return [];
         }
-        $limits = new \Ownswitch\Services\Dial\CallLimitService($this->pdo);
+        $limits = new \Onswitchopensips\Services\Dial\CallLimitService($this->pdo);
         $out = [];
         foreach ($rows as $r) {
             $tid = (int) ($r['id'] ?? 0);
@@ -707,7 +707,7 @@ final class DashboardMetricsService
             }
             return $out;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] zero ASR trunks: ' . $e->getMessage());
+            error_log('[onswitchopensips] zero ASR trunks: ' . $e->getMessage());
             return [];
         }
     }
@@ -766,7 +766,7 @@ final class DashboardMetricsService
         }
         $stats = [];
         try {
-            $stats = (new \Ownswitch\Services\Routing\TrunkHourStatsService($this->pdo))
+            $stats = (new \Onswitchopensips\Services\Routing\TrunkHourStatsService($this->pdo))
                 ->window(60, $trunkIds === [] ? [] : array_values(array_unique($trunkIds)));
         } catch (\Throwable) {
             $stats = [];
@@ -924,7 +924,7 @@ final class DashboardMetricsService
             }
             return $out;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] low ACD users: ' . $e->getMessage());
+            error_log('[onswitchopensips] low ACD users: ' . $e->getMessage());
             return [];
         }
     }
@@ -966,7 +966,7 @@ final class DashboardMetricsService
             if ($mode === 'postpaid') {
                 continue;
             }
-            $avail = \Ownswitch\Services\Billing\LedgerService::computeAvailable(
+            $avail = \Onswitchopensips\Services\Billing\LedgerService::computeAvailable(
                 (string) ($r['balance'] ?? '0'),
                 (string) ($r['reserved'] ?? '0'),
                 (string) ($r['credit_limit'] ?? '0'),
@@ -989,7 +989,7 @@ final class DashboardMetricsService
     private function liveSipUsernames(): array
     {
         try {
-            $prov = \Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig();
+            $prov = \Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig();
             if (!$prov->enabled()) {
                 return [];
             }
@@ -1005,7 +1005,7 @@ final class DashboardMetricsService
             }
             return array_values($names);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] live sip usernames: ' . $e->getMessage());
+            error_log('[onswitchopensips] live sip usernames: ' . $e->getMessage());
             return [];
         }
     }
@@ -1058,8 +1058,8 @@ final class DashboardMetricsService
             'moneyMonth' => ['buy' => '0', 'sell' => '0', 'profit' => '0'],
         ];
         try {
-            $tz = \Ownswitch\Support\Timezone::normalize($tz);
-            $todayYmd = \Ownswitch\Support\Timezone::today($tz);
+            $tz = \Onswitchopensips\Support\Timezone::normalize($tz);
+            $todayYmd = \Onswitchopensips\Support\Timezone::today($tz);
             // Prefer report summaries so money survives CDR delete.
             [$t0, $t1] = $this->summaryDayRange($todayYmd, $todayYmd, $tz);
             $out['moneyToday'] = $this->moneyFromSummary($scope, $t0, $t1);
@@ -1073,7 +1073,7 @@ final class DashboardMetricsService
             $out['moneyMonth'] = $this->moneyFromSummary($scope, $m0, $m1);
             // Money widgets never fall back to live CDR scans.
         } catch (\Throwable $e) {
-            error_log('[ownswitch] dashboard money pack: ' . $e->getMessage());
+            error_log('[onswitchopensips] dashboard money pack: ' . $e->getMessage());
         }
         return $out;
     }
@@ -1106,7 +1106,7 @@ final class DashboardMetricsService
             $out['traffic60'] = $traffic60;
             $out['peakPerMin'] = $peakPerMin;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] dashboard charts: ' . $e->getMessage());
+            error_log('[onswitchopensips] dashboard charts: ' . $e->getMessage());
         }
         return $out;
     }
@@ -1131,11 +1131,11 @@ final class DashboardMetricsService
             'window60' => self::empty()['window60'],
         ];
         try {
-            $tz = \Ownswitch\Support\Timezone::normalize($tz);
-            $todayYmd = \Ownswitch\Support\Timezone::today($tz);
-            $yYmd = \Ownswitch\Support\Timezone::daysAgo($tz, 1);
-            $from7 = \Ownswitch\Support\Timezone::daysAgo($tz, 6);
-            $from30 = \Ownswitch\Support\Timezone::daysAgo($tz, 29);
+            $tz = \Onswitchopensips\Support\Timezone::normalize($tz);
+            $todayYmd = \Onswitchopensips\Support\Timezone::today($tz);
+            $yYmd = \Onswitchopensips\Support\Timezone::daysAgo($tz, 1);
+            $from7 = \Onswitchopensips\Support\Timezone::daysAgo($tz, 6);
+            $from30 = \Onswitchopensips\Support\Timezone::daysAgo($tz, 29);
             [$storeFrom7, $storeTo7] = $this->summaryDayRange($from7, $todayYmd, $tz);
             [$storeFrom30, $storeTo30] = $this->summaryDayRange($from30, $todayYmd, $tz);
             [$storeY, $storeYTo] = $this->summaryDayRange($yYmd, $yYmd, $tz);
@@ -1157,7 +1157,7 @@ final class DashboardMetricsService
                 $out['lastCdrAt'] = $this->lastCdrAt($tw, $tp);
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] dashboard reports: ' . $e->getMessage());
+            error_log('[onswitchopensips] dashboard reports: ' . $e->getMessage());
         }
         return $out;
     }
@@ -1205,7 +1205,7 @@ final class DashboardMetricsService
                 'profit' => (string) ($r['profit'] ?? '0'),
             ];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] dashboard money: ' . $e->getMessage());
+            error_log('[onswitchopensips] dashboard money: ' . $e->getMessage());
             return $zero;
         }
     }
@@ -1234,7 +1234,7 @@ final class DashboardMetricsService
                 'profit' => (string) ($r['profit'] ?? '0'),
             ];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] moneyFromSummary: ' . $e->getMessage());
+            error_log('[onswitchopensips] moneyFromSummary: ' . $e->getMessage());
             return $zero;
         }
     }
@@ -1286,7 +1286,7 @@ final class DashboardMetricsService
             }
             return $rows;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] trafficBuckets: ' . $e->getMessage());
+            error_log('[onswitchopensips] trafficBuckets: ' . $e->getMessage());
             return [];
         }
     }
@@ -1334,7 +1334,7 @@ final class DashboardMetricsService
     {
         $days = [];
         try {
-            $zone = new \DateTimeZone(\Ownswitch\Support\Timezone::normalize($viewerTz));
+            $zone = new \DateTimeZone(\Onswitchopensips\Support\Timezone::normalize($viewerTz));
             $cursor = \DateTimeImmutable::createFromFormat('!Y-m-d', $fromYmd, $zone)
                 ?: new \DateTimeImmutable('today', $zone);
             $end = \DateTimeImmutable::createFromFormat('!Y-m-d', $toYmd, $zone) ?: $cursor;
@@ -1414,7 +1414,7 @@ final class DashboardMetricsService
             }
             return $out;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] dailyUsageFromSummary: ' . $e->getMessage());
+            error_log('[onswitchopensips] dailyUsageFromSummary: ' . $e->getMessage());
             return [];
         }
     }
@@ -1424,7 +1424,7 @@ final class DashboardMetricsService
      */
     private function summaryDayRange(string $fromYmd, string $toYmd, string $viewerTz): array
     {
-        return \Ownswitch\Support\Timezone::overlappingYmdRange(
+        return \Onswitchopensips\Support\Timezone::overlappingYmdRange(
             $fromYmd,
             $toYmd,
             $viewerTz,
@@ -1439,17 +1439,17 @@ final class DashboardMetricsService
             $st->execute(['rollup_tz']);
             $v = trim((string) ($st->fetchColumn() ?: ''));
             if ($v !== '') {
-                return \Ownswitch\Support\Timezone::normalize($v);
+                return \Onswitchopensips\Support\Timezone::normalize($v);
             }
         } catch (\Throwable) {
         }
-        return \Ownswitch\Support\Timezone::systemDefault();
+        return \Onswitchopensips\Support\Timezone::systemDefault();
     }
 
     /** @return array{attempts:int,answered:int,seconds:int,spend:string,asr:string,acd:string} */
     private function todayFromSummary(TenantScope $scope, string $tz): array
     {
-        $todayYmd = \Ownswitch\Support\Timezone::today($tz);
+        $todayYmd = \Onswitchopensips\Support\Timezone::today($tz);
         [$from, $to] = $this->summaryDayRange($todayYmd, $todayYmd, $tz);
         return $this->summaryTotals($scope, $from, $to);
     }
@@ -1464,9 +1464,9 @@ final class DashboardMetricsService
     {
         $empty = ['total' => 0, 'attempts' => 0, 'pct' => '0', 'reasons' => []];
         try {
-            $tz = \Ownswitch\Support\Timezone::normalize($tz);
-            $todayYmd = \Ownswitch\Support\Timezone::today($tz);
-            $yYmd = \Ownswitch\Support\Timezone::daysAgo($tz, 1);
+            $tz = \Onswitchopensips\Support\Timezone::normalize($tz);
+            $todayYmd = \Onswitchopensips\Support\Timezone::today($tz);
+            $yYmd = \Onswitchopensips\Support\Timezone::daysAgo($tz, 1);
             [$from, $to] = $this->summaryDayRange($yYmd, $todayYmd, $tz);
             [$table, $tenantSql, $tenantParams] = $this->summaryTable($scope);
             if (!$this->tableExists($table)) {
@@ -1484,7 +1484,7 @@ final class DashboardMetricsService
             $failed = (int) ($r['failed'] ?? 0);
             $reasons = $this->failedReasonsFromSipSummary($scope, $from, $to, $failed);
             $failPct = $attempts > 0
-                ? \Ownswitch\Services\Billing\RatingService::round(
+                ? \Onswitchopensips\Services\Billing\RatingService::round(
                     bcdiv(bcmul((string) $failed, '100', 8), (string) $attempts, 8),
                     0
                 )
@@ -1496,7 +1496,7 @@ final class DashboardMetricsService
                 'reasons' => $reasons,
             ];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] failedFromSummary: ' . $e->getMessage());
+            error_log('[onswitchopensips] failedFromSummary: ' . $e->getMessage());
             return $empty;
         }
     }
@@ -1535,7 +1535,7 @@ final class DashboardMetricsService
             }
             return $reasons;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] failedReasonsFromSipSummary: ' . $e->getMessage());
+            error_log('[onswitchopensips] failedReasonsFromSipSummary: ' . $e->getMessage());
             return [];
         }
     }
@@ -1594,7 +1594,7 @@ final class DashboardMetricsService
             $stats = AsrAcdService::compute((int) ($r['attempts'] ?? 0), (int) ($r['answered'] ?? 0), (int) ($r['seconds'] ?? 0));
             return $stats + ['spend' => (string) ($r['spend'] ?? '0')];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] summaryTotals: ' . $e->getMessage());
+            error_log('[onswitchopensips] summaryTotals: ' . $e->getMessage());
             return $empty;
         }
     }
@@ -1623,7 +1623,7 @@ final class DashboardMetricsService
     private function dailyUsage(string $tw, array $tp, string $from, string $tz = 'UTC'): array
     {
         try {
-            $offset = \Ownswitch\Support\Timezone::offsetSeconds($tz);
+            $offset = \Onswitchopensips\Support\Timezone::offsetSeconds($tz);
             $st = $this->pdo->prepare(
                 "SELECT DATE(DATE_ADD(c.setup_at, INTERVAL {$offset} SECOND)) AS day, COUNT(*) AS attempts,
                     SUM(CASE WHEN c.disposition = 'ANSWERED' AND c.duration_actual > 0 THEN 1 ELSE 0 END) AS answered,
@@ -1651,7 +1651,7 @@ final class DashboardMetricsService
             }
             return $out;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] dailyUsage: ' . $e->getMessage());
+            error_log('[onswitchopensips] dailyUsage: ' . $e->getMessage());
             return [];
         }
     }
@@ -1698,7 +1698,7 @@ final class DashboardMetricsService
                 ];
             }
             $failPct = $attempts > 0
-                ? \Ownswitch\Services\Billing\RatingService::round(
+                ? \Onswitchopensips\Services\Billing\RatingService::round(
                     bcdiv(bcmul((string) $failed, '100', 8), (string) $attempts, 8),
                     0
                 )
@@ -1711,7 +1711,7 @@ final class DashboardMetricsService
                 'reasons' => $reasons,
             ];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] failedBreakdown: ' . $e->getMessage());
+            error_log('[onswitchopensips] failedBreakdown: ' . $e->getMessage());
             return $empty;
         }
     }
@@ -1793,7 +1793,7 @@ final class DashboardMetricsService
                 }
             }
             $tz = $this->storageTimezone();
-            $today = \Ownswitch\Support\Timezone::today($tz);
+            $today = \Onswitchopensips\Support\Timezone::today($tz);
             $st = $this->pdo->prepare(
                 'SELECT trunk_id, COALESCE(SUM(calls),0) AS attempts,
                         COALESCE(SUM(answered),0) AS answered,
@@ -1818,7 +1818,7 @@ final class DashboardMetricsService
                 $buckets[$plan]['seconds'] += (int) ($row['seconds'] ?? 0);
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] routeHealth stats: ' . $e->getMessage());
+            error_log('[onswitchopensips] routeHealth stats: ' . $e->getMessage());
         }
         return $this->finishPlanStats($buckets);
     }

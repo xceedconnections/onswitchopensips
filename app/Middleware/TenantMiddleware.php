@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Middleware;
+namespace Onswitchopensips\Middleware;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Support\TenantScope;
 
 /** Derives the TenantScope from the authenticated user. Never trusts request input. */
 final class TenantMiddleware implements MiddlewareInterface

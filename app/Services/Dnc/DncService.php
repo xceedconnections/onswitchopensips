@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Dnc;
+namespace Onswitchopensips\Services\Dnc;
 
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Support\Destination;
-use Ownswitch\Support\RedisClient;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Support\Destination;
+use Onswitchopensips\Support\RedisClient;
 use PDO;
 
 /**
@@ -15,7 +15,7 @@ use PDO;
  */
 final class DncService
 {
-    public const REDIS_KEY_PREFIX = 'ownswitch:dnc:';
+    public const REDIS_KEY_PREFIX = 'onswitchopensips:dnc:';
 
     public function __construct(private PDO $pdo)
     {
@@ -51,7 +51,7 @@ final class DncService
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
             );
         } catch (\Throwable $e) {
-            error_log('[ownswitch] DNC ensure groups: ' . $e->getMessage());
+            error_log('[onswitchopensips] DNC ensure groups: ' . $e->getMessage());
             throw $e;
         }
         try {
@@ -84,7 +84,7 @@ final class DncService
                     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
                 );
             } catch (\Throwable $e2) {
-                error_log('[ownswitch] DNC ensure numbers: ' . $e->getMessage() . ' / ' . $e2->getMessage());
+                error_log('[onswitchopensips] DNC ensure numbers: ' . $e->getMessage() . ' / ' . $e2->getMessage());
                 throw $e2;
             }
         }
@@ -99,7 +99,7 @@ final class DncService
                 );
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] DNC ensure trunk column: ' . $e->getMessage());
+            error_log('[onswitchopensips] DNC ensure trunk column: ' . $e->getMessage());
         }
         $done = true;
     }
@@ -151,7 +151,7 @@ final class DncService
         $st = $this->pdo->prepare('INSERT INTO dnc_groups (name, status, notes) VALUES (?,?,?)');
         $st->execute([$name, $status, $notes !== null && trim($notes) !== '' ? trim($notes) : null]);
         $id = (int) $this->pdo->lastInsertId();
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('dnc-group');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('dnc-group');
         return $id;
     }
 
@@ -167,7 +167,7 @@ final class DncService
         $st = $this->pdo->prepare('UPDATE dnc_groups SET name = ?, status = ?, notes = ? WHERE id = ?');
         $st->execute([$name, $status, $notes !== null && trim($notes) !== '' ? trim($notes) : null, $id]);
         $this->rebuildGroupCache($id);
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('dnc-group');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('dnc-group');
     }
 
     public function deleteGroup(int $id): void
@@ -175,7 +175,7 @@ final class DncService
         $this->pdo->prepare('UPDATE carrier_trunks SET dnc_group_id = NULL WHERE dnc_group_id = ?')->execute([$id]);
         $this->pdo->prepare('DELETE FROM dnc_groups WHERE id = ?')->execute([$id]);
         $this->dropGroupCache($id);
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('dnc-group');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('dnc-group');
     }
 
     /**
@@ -198,8 +198,8 @@ final class DncService
                 $params[] = '%' . $q . '%';
             }
         }
-        $sort = \Ownswitch\Support\Sql::ident($sort, ['id', 'number_digits', 'note', 'created_at'], 'id');
-        $dirSql = \Ownswitch\Support\Sql::dir($dir);
+        $sort = \Onswitchopensips\Support\Sql::ident($sort, ['id', 'number_digits', 'note', 'created_at'], 'id');
+        $dirSql = \Onswitchopensips\Support\Sql::dir($dir);
         $cst = $this->pdo->prepare("SELECT COUNT(*) FROM dnc_numbers WHERE {$where}");
         $cst->execute($params);
         $total = (int) $cst->fetchColumn();
@@ -245,7 +245,7 @@ final class DncService
         }
         $this->bumpCount($groupId, 1);
         $this->cacheAdd($groupId, self::nanpAliases($digits));
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('dnc-number');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('dnc-number');
         return $digits;
     }
 
@@ -286,7 +286,7 @@ final class DncService
         if ($n > 0) {
             $this->bumpCount($groupId, -$n);
             $this->cacheRemove($groupId, $digits);
-            \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('dnc-number');
+            \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('dnc-number');
         }
         return $n;
     }
@@ -370,7 +370,7 @@ final class DncService
             $this->recount($groupId);
         }
         if ($ok > 0) {
-            \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('dnc-import');
+            \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('dnc-import');
         }
         return ['ok' => $ok, 'skipped' => $skipped, 'errors' => $errors];
     }
@@ -439,7 +439,7 @@ final class DncService
                         $redis->replaceSet(self::redisKey($gid), $nums);
                     }
                 } catch (\Throwable $e) {
-                    error_log('[ownswitch] DNC redis rebuild: ' . $e->getMessage());
+                    error_log('[onswitchopensips] DNC redis rebuild: ' . $e->getMessage());
                 }
             }
             $this->replaceOpensipsCache($gid, $active ? $nums : []);
@@ -478,7 +478,7 @@ final class DncService
             try {
                 $redis->sadd(self::redisKey($groupId), $digits);
             } catch (\Throwable $e) {
-                error_log('[ownswitch] DNC redis sadd: ' . $e->getMessage());
+                error_log('[onswitchopensips] DNC redis sadd: ' . $e->getMessage());
             }
         }
         $this->ensureOpensipsCacheTable();
@@ -544,7 +544,7 @@ final class DncService
                 }
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] DNC opensips cache: ' . $e->getMessage());
+            error_log('[onswitchopensips] DNC opensips cache: ' . $e->getMessage());
         }
     }
 
@@ -563,7 +563,7 @@ final class DncService
                 ) ENGINE=InnoDB DEFAULT CHARSET=latin1'
             );
         } catch (\Throwable $e) {
-            error_log('[ownswitch] DNC ensure opensips table: ' . $e->getMessage());
+            error_log('[onswitchopensips] DNC ensure opensips table: ' . $e->getMessage());
         }
     }
 

@@ -3,15 +3,15 @@
 # Typical cause: xlog() with punctuation/em-dash immediately after $si / $rU / $T_reply_code
 # (OpenSIPS refuses to start; `opensips -c` can still print listeners and look "OK").
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/fix-opensips-start-now.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
-ENV_FILE=/etc/ownswitch/ownswitch.env
+ENV_FILE=/etc/onswitchopensips/onswitchopensips.env
 cd "$SRC"
 git fetch origin main
 git reset --hard origin/main
@@ -20,8 +20,8 @@ echo "======== journal (last start errors) ========"
 journalctl -u opensips -n 60 --no-pager 2>/dev/null | tail -n 60 || true
 
 chattr -i "$CFG" 2>/dev/null || true
-cp -a "$CFG" "/var/backups/ownswitch-config/opensips.cfg.pre-startfix.$(date -u +%Y%m%dT%H%M%SZ)" 2>/dev/null \
-  || mkdir -p /var/backups/ownswitch-config && cp -a "$CFG" "/var/backups/ownswitch-config/opensips.cfg.pre-startfix.$(date -u +%Y%m%dT%H%M%SZ)"
+cp -a "$CFG" "/var/backups/onswitchopensips-config/opensips.cfg.pre-startfix.$(date -u +%Y%m%dT%H%M%SZ)" 2>/dev/null \
+  || mkdir -p /var/backups/onswitchopensips-config && cp -a "$CFG" "/var/backups/onswitchopensips-config/opensips.cfg.pre-startfix.$(date -u +%Y%m%dT%H%M%SZ)"
 
 python3 - "$CFG" <<'PY'
 import re, sys
@@ -222,9 +222,9 @@ fi
 
 # Re-sync SIP users → subscriber so password auth works
 bash "$SRC/deploy/refresh-ui.sh" || true
-CUR="$(readlink -f /opt/ownswitch/current)"
+CUR="$(readlink -f /opt/onswitchopensips/current)"
 if [[ -f "$CUR/bin/sync-opensips-sip-users.php" ]]; then
-  runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
+  runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
 fi
 
 echo
@@ -237,7 +237,7 @@ if systemctl is-active --quiet opensips; then
   echo " OpenSIPS is UP. Re-register Eyebeam now:"
   echo "   Domain = voip.xceedconnections.com   Port=5060   Transport=UDP"
   echo " If still failing, run:"
-  echo "   bash /opt/ownswitch-src/deploy/fix-softphone-register-magnus.sh"
+  echo "   bash /opt/onswitchopensips-src/deploy/fix-softphone-register-magnus.sh"
   echo "################################################################"
 else
   echo

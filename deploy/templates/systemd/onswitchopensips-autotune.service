@@ -1,0 +1,18 @@
+# Managed by Onswitchopensips installer — scales FPM/MySQL/nginx/OpenSIPS from CPU+RAM
+[Unit]
+Description=Onswitchopensips hardware auto-tune (CPU/RAM → FPM/MySQL/nginx/OpenSIPS)
+Documentation=file:///usr/local/sbin/onswitchopensips-autotune
+After=local-fs.target
+# Write configs before app services start. --boot MUST NOT systemctl restart/reload
+# those units or systemd deadlocks until TimeoutStartSec (portal appears "down").
+Before=php8.3-fpm.service php8.2-fpm.service nginx.service opensips.service mysql.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/onswitchopensips-autotune --boot
+RemainAfterExit=yes
+TimeoutStartSec=60
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

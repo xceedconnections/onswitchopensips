@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Payments;
+namespace Onswitchopensips\Services\Payments;
 
-use Ownswitch\Support\Crypto;
+use Onswitchopensips\Support\Crypto;
 
 /** Encrypt / decrypt payment gateway secrets stored in system_settings (same enc: pattern as SMTP). */
 final class PaymentSecret

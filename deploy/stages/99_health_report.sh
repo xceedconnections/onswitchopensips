@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Stage 99 - health checks + deployment report.
-# Report: /var/lib/ownswitch-install/reports/deploy-report-<run>.txt (+ .json, latest.txt symlink)
+# Report: /var/lib/onswitchopensips-install/reports/deploy-report-<run>.txt (+ .json, latest.txt symlink)
 # The report NEVER contains secret values - only the locations of secret files.
 # Exit code: 1 when any check FAILS (set HEALTH_FAIL_EXIT=0 to always exit 0).
 set -Eeuo pipefail
@@ -58,22 +58,22 @@ ensure_timer_active() { # unit
   systemctl restart "$u" >/dev/null 2>&1 || systemctl start "$u" >/dev/null 2>&1 || true
   systemctl is-active --quiet "$u"
 }
-if [[ -f /etc/systemd/system/ownswitch-scheduler.timer ]]; then
-  ensure_timer_active ownswitch-scheduler.timer || true
-  svc_check ownswitch-scheduler.timer 1
+if [[ -f /etc/systemd/system/onswitchopensips-scheduler.timer ]]; then
+  ensure_timer_active onswitchopensips-scheduler.timer || true
+  svc_check onswitchopensips-scheduler.timer 1
 else
-  add WARN "service ownswitch-scheduler.timer" "unit not installed yet (run stage 95)"
+  add WARN "service onswitchopensips-scheduler.timer" "unit not installed yet (run stage 95)"
 fi
-if [[ -f /etc/systemd/system/ownswitch-backup.timer ]]; then
-  ensure_timer_active ownswitch-backup.timer || true
-  svc_check ownswitch-backup.timer 1
+if [[ -f /etc/systemd/system/onswitchopensips-backup.timer ]]; then
+  ensure_timer_active onswitchopensips-backup.timer || true
+  svc_check onswitchopensips-backup.timer 1
 else
-  add WARN "service ownswitch-backup.timer" "unit not installed yet (run stage 95)"
+  add WARN "service onswitchopensips-backup.timer" "unit not installed yet (run stage 95)"
 fi
 if [[ -f "${OWN_OPT}/current/bin/worker.php" || -f "${OWN_OPT}/current/bin/worker_cdr.php" ]]; then
-  svc_check ownswitch-worker 1
+  svc_check onswitchopensips-worker 1
 else
-  add WARN "service ownswitch-worker" "dormant: bin/worker.php not deployed yet"
+  add WARN "service onswitchopensips-worker" "dormant: bin/worker.php not deployed yet"
 fi
 
 # ---------------------------------------------------------------------------
@@ -91,7 +91,7 @@ cv_="$(cat /usr/share/cgrates/.installed-version 2>/dev/null || true)"
 # ---------------------------------------------------------------------------
 # functional probes
 # ---------------------------------------------------------------------------
-for db in "${DB_OWNSWITCH}" "${DB_OPENSIPS}" "${DB_CGRATES}"; do
+for db in "${DB_ONSWITCHOPENSIPS}" "${DB_OPENSIPS}" "${DB_CGRATES}"; do
   cnt="$(mysql_scalar "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='${db}'" 2>/dev/null || echo ERR)"
   if [[ "$cnt" == "ERR" ]]; then add FAIL "database ${db}" "not reachable"
   else add OK "database ${db}" "${cnt} tables"; fi
@@ -122,11 +122,11 @@ else
 fi
 if nginx -t >/dev/null 2>&1; then add OK "nginx config" "nginx -t passed"; else add FAIL "nginx config" "nginx -t failed"; fi
 
-code="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 10 --resolve "${OWNSWITCH_DOMAIN}:443:127.0.0.1" "https://${OWNSWITCH_DOMAIN}/" || true)"
+code="$(curl -ks -o /dev/null -w '%{http_code}' --max-time 10 --resolve "${ONSWITCHOPENSIPS_DOMAIN}:443:127.0.0.1" "https://${ONSWITCHOPENSIPS_DOMAIN}/" || true)"
 if [[ "$code" =~ ^[2345][0-9][0-9]$ ]]; then add OK "HTTPS portal" "HTTP ${code}"; else add FAIL "HTTPS portal" "no answer (${code})"; fi
 _cur="$(readlink -f "${OWN_OPT}/current" 2>/dev/null || true)"
 if [[ -z "${_cur}" || "${_cur}" == "${OWN_OPT}/bootstrap" ]] \
-  || [[ -f "${OWN_OPT}/current/.ownswitch-placeholder" || -f "${_cur}/.ownswitch-placeholder" ]] \
+  || [[ -f "${OWN_OPT}/current/.onswitchopensips-placeholder" || -f "${_cur}/.onswitchopensips-placeholder" ]] \
   || grep -ql 'application not deployed yet' "${OWN_OPT}/current/public/index.php" 2>/dev/null; then
   add FAIL "application" "bootstrap/placeholder still live — run: sudo ${DEPLOY_DIR}/install.sh --from 90"
 elif [[ ! -f "${OWN_OPT}/current/public/index.php" ]]; then
@@ -154,9 +154,9 @@ ufw_state="$(ufw status verbose 2>/dev/null || true)"
 # secrets hygiene
 bad="$(find "${OWN_SECRETS}" -type f ! -perm 0600 2>/dev/null | head -n3 || true)"
 [[ -z "$bad" ]] && add OK "secrets permissions" "all files 0600" || add FAIL "secrets permissions" "$bad"
-[[ "$(stat -c '%a' "${OWN_ETC}/ownswitch.env" 2>/dev/null || echo missing)" == "640" ]] \
-  && add OK "env file permissions" "${OWN_ETC}/ownswitch.env 0640 root:ownswitch" || add WARN "env file permissions" "check ${OWN_ETC}/ownswitch.env"
-leak="$(grep -rIl --exclude-dir=.git -e "$(get_secret mysql_ownswitch_password 2>/dev/null || echo __none__)" "${OWN_OPT}/current/" 2>/dev/null || true)"
+[[ "$(stat -c '%a' "${OWN_ETC}/onswitchopensips.env" 2>/dev/null || echo missing)" == "640" ]] \
+  && add OK "env file permissions" "${OWN_ETC}/onswitchopensips.env 0640 root:onswitchopensips" || add WARN "env file permissions" "check ${OWN_ETC}/onswitchopensips.env"
+leak="$(grep -rIl --exclude-dir=.git -e "$(get_secret mysql_onswitchopensips_password 2>/dev/null || echo __none__)" "${OWN_OPT}/current/" 2>/dev/null || true)"
 if [[ -n "$leak" ]]; then
   add FAIL "secret leakage" "a DB password was found inside the application tree"
 else add OK "secret leakage" "no DB password found under ${OWN_OPT}/current"; fi
@@ -165,14 +165,14 @@ else add OK "secret leakage" "no DB password found under ${OWN_OPT}/current"; fi
 # write report
 # ---------------------------------------------------------------------------
 {
-  echo "OWNSWITCH DEPLOYMENT REPORT"
+  echo "ONSWITCHOPENSIPS DEPLOYMENT REPORT"
   echo "==========================="
   echo "Run ID      : ${RUN_ID}"
   echo "Generated   : $(date -u +%FT%TZ)"
   echo "Host        : $(hostname -f 2>/dev/null || hostname)"
   echo "OS          : ${OS_PRETTY} (${OS_ARCH}), kernel $(uname -r)"
   echo "Resources   : $(nproc) CPU, $(awk '/MemTotal/ {printf "%d MB", $2/1024}' /proc/meminfo) RAM, $(df -h --output=avail / | tail -n1 | tr -d ' ') free on /"
-  echo "Domain      : ${OWNSWITCH_DOMAIN}   Public IP: ${PUBLIC_IP}   Private IP: ${PRIVATE_IP}"
+  echo "Domain      : ${ONSWITCHOPENSIPS_DOMAIN}   Public IP: ${PUBLIC_IP}   Private IP: ${PRIVATE_IP}"
   echo
   echo "SUMMARY: ${n_ok} OK, ${n_warn} WARN, ${n_fail} FAIL"
   echo
@@ -196,7 +196,7 @@ else add OK "secret leakage" "no DB password found under ${OWN_OPT}/current"; fi
   echo
   echo "DATABASES (separate by design)"
   echo "------------------------------"
-  echo "  ownswitch (portal)  user: ownswitch      -> .env DB_*"
+  echo "  onswitchopensips (portal)  user: onswitchopensips      -> .env DB_*"
   echo "  opensips (SIP)      user: opensips"
   echo "  cgrates (StorDB)    user: cgrates (+ cgrates_ro read-only for the portal)"
   echo "  Redis DataDB index  : ${REDIS_CGR_DB} (CGRateS), ${REDIS_PORTAL_DB} (portal cache)"
@@ -209,12 +209,12 @@ else add OK "secret leakage" "no DB password found under ${OWN_OPT}/current"; fi
   echo "--------------------------------------------------"
   echo "  Secrets directory     : ${OWN_SECRETS}  (root:root 0700, files 0600)"
   ls -1 "${OWN_SECRETS}" 2>/dev/null | sed 's/^/    - /' || true
-  echo "  Application env file  : ${OWN_ETC}/ownswitch.env (root:ownswitch 0640)"
+  echo "  Application env file  : ${OWN_ETC}/onswitchopensips.env (root:onswitchopensips 0640)"
   echo "  Persisted settings    : ${OWN_ETC}/install.conf (non-secret)"
   echo "  CGRateS config        : /etc/cgrates/cgrates.json (root:cgrates 0640)"
   echo "  OpenSIPS config       : /etc/opensips/opensips.cfg (SIP ${SIP_PORT}, MI 127.0.0.1:8888)"
   echo "  Backup passphrase     : $(secret_path backup_passphrase)  <-- COPY OFFLINE"
-  [[ -f /root/ownswitch-initial-admin.txt ]] && echo "  Initial admin password: /root/ownswitch-initial-admin.txt (delete after first login)"
+  [[ -f /root/onswitchopensips-initial-admin.txt ]] && echo "  Initial admin password: /root/onswitchopensips-initial-admin.txt (delete after first login)"
   echo
   echo "CHANGES MADE IN THIS RUN"
   echo "------------------------"
@@ -222,12 +222,12 @@ else add OK "secret leakage" "no DB password found under ${OWN_OPT}/current"; fi
   echo
   echo "NEXT STEPS"
   echo "----------"
-  echo "  1. Browse https://${OWNSWITCH_DOMAIN}/ (self-signed unless Let's Encrypt succeeded)."
+  echo "  1. Browse https://${ONSWITCHOPENSIPS_DOMAIN}/ (self-signed unless Let's Encrypt succeeded)."
   echo "  2. Login as vendor super-admin: xceedconnections / Openaccount@123. — then change the password."
   echo "  3. Webphone/dialer uses the same domain (WSS); ensure DNS A → this host."
   echo "  4. Restrict SIP/SSH with SIP_ALLOW_CIDRS / SSH_ALLOW_CIDRS and re-run stage 20."
-  echo "  5. Copy ${OWN_SECRETS}/backup_passphrase offline; run: sudo ownswitch-backup"
-  echo "  Credentials: /root/ownswitch-credentials.txt (if install-server.sh was used)"
+  echo "  5. Copy ${OWN_SECRETS}/backup_passphrase offline; run: sudo onswitchopensips-backup"
+  echo "  Credentials: /root/onswitchopensips-credentials.txt (if install-server.sh was used)"
   echo "  Install log: ${INSTALL_LOG}"
 } >"${REPORT}"
 chmod 0640 "${REPORT}"

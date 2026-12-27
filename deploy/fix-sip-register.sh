@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Enable OpenSIPS provisioning + diagnose/fix softphone REGISTER and trunk sync.
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/fix-sip-register.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/fix-sip-register.sh | sudo bash
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-OWN_ETC="${OWN_ETC:-/etc/ownswitch}"
-ENV_FILE="${OWN_ETC}/ownswitch.env"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+OWN_ETC="${OWN_ETC:-/etc/onswitchopensips}"
+ENV_FILE="${OWN_ETC}/onswitchopensips.env"
 cd "$SRC"
 git fetch origin main && git reset --hard origin/main
 
-DOMAIN="$(grep -E '^OWNSWITCH_DOMAIN=' "${OWN_ETC}/install.conf" 2>/dev/null | cut -d= -f2- || true)"
+DOMAIN="$(grep -E '^ONSWITCHOPENSIPS_DOMAIN=' "${OWN_ETC}/install.conf" 2>/dev/null | cut -d= -f2- || true)"
 DOMAIN="${DOMAIN:-voip.xceedconnections.com}"
 PUBLIC_IP="$(curl -4 -s --max-time 5 ifconfig.me 2>/dev/null || curl -4 -s --max-time 5 icanhazip.com 2>/dev/null || hostname -I | awk '{print $1}')"
 
@@ -31,7 +31,7 @@ else
 fi
 grep -q '^OPENSIPS_MI_URL=' "$ENV_FILE" && sed -i "s|^OPENSIPS_MI_URL=.*|OPENSIPS_MI_URL=${MI}|" "$ENV_FILE" || echo "OPENSIPS_MI_URL=${MI}" >>"$ENV_FILE"
 chmod 0640 "$ENV_FILE"
-chown root:ownswitch "$ENV_FILE"
+chown root:onswitchopensips "$ENV_FILE"
 
 echo "== Deploy portal code =="
 bash "$SRC/deploy/refresh-ui.sh"
@@ -54,17 +54,17 @@ if command -v ufw >/dev/null; then
   ufw status | head -n 30 || true
 fi
 
-CUR=$(readlink -f /opt/ownswitch/current)
+CUR=$(readlink -f /opt/onswitchopensips/current)
 echo "== Migrate + sync =="
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/migrate.php" || true
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-trunks.php" || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/migrate.php" || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-trunks.php" || true
 
 echo "== opensips.subscriber rows =="
 mysql --protocol=socket -uroot opensips -e "SELECT id,username,domain,LEFT(ha1,8) AS ha1_prefix FROM subscriber LIMIT 20;" || true
 
-echo "== ownswitch sip_accounts =="
-mysql --protocol=socket -uroot ownswitch -e "SELECT id,username,domain,status FROM sip_accounts LIMIT 20;" || true
+echo "== onswitchopensips sip_accounts =="
+mysql --protocol=socket -uroot onswitchopensips -e "SELECT id,username,domain,status FROM sip_accounts LIMIT 20;" || true
 
 echo
 echo "============================================================"

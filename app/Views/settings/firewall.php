@@ -18,7 +18,7 @@ $sip = $jails['opensips-auth'] ?? [
     'jail_enabled' => $s['jail_enabled'] ?? 'true', 'sip_port' => $s['sip_port'] ?? '5060',
     'currently_banned' => 0,
 ];
-$portal = $jails['ownswitch-portal'] ?? [
+$portal = $jails['onswitchopensips-portal'] ?? [
     'label' => 'Portal login', 'enabled' => false, 'maxretry' => '5',
     'findtime' => '10m', 'bantime' => '1h', 'jail_enabled' => 'true', 'currently_banned' => 0,
 ];
@@ -56,12 +56,12 @@ $listUrl = url('/settings/system-tools' . $refreshQs);
 <?php if (empty($s['ok'])): ?>
     <div class="alert alert-warning">
         <?= e((string) ($s['detail'] ?? 'fail2ban not available')) ?>
-        <div class="small mt-1">On the server: <code>sudo bash /opt/ownswitch-src/deploy/fix-portal-firewall.sh</code></div>
+        <div class="small mt-1">On the server: <code>sudo bash /opt/onswitchopensips-src/deploy/fix-portal-firewall.sh</code></div>
     </div>
 <?php else: ?>
     <div class="os-dash-grid os-dash-kpis mb-3">
         <div class="os-kpi os-kpi--teal"><div class="lbl">SIP jail</div><div class="val"><?= !empty($sip['enabled']) ? 'On' : 'Off' ?></div><div class="sub">OpenSIPS · UDP/TCP <?= e((string) ($sip['sip_port'] ?? '5060')) ?></div></div>
-        <div class="os-kpi os-kpi--blue"><div class="lbl">Portal jail</div><div class="val"><?= !empty($portal['enabled']) ? 'On' : 'Off' ?></div><div class="sub">ownswitch-portal · HTTP/S</div></div>
+        <div class="os-kpi os-kpi--blue"><div class="lbl">Portal jail</div><div class="val"><?= !empty($portal['enabled']) ? 'On' : 'Off' ?></div><div class="sub">onswitchopensips-portal · HTTP/S</div></div>
         <div class="os-kpi os-kpi--amber"><div class="lbl">Banned now</div><div class="val"><?= e((string) ($s['currently_banned'] ?? count($entries))) ?></div><div class="sub">active blocks</div></div>
         <div class="os-kpi os-kpi--violet"><div class="lbl">Permanent allow</div><div class="val"><?= e((string) count($allowList)) ?></div><div class="sub">never auto-banned</div></div>
     </div>
@@ -69,7 +69,7 @@ $listUrl = url('/settings/system-tools' . $refreshQs);
 
 <div class="row g-3">
     <div class="col-lg-4">
-        <?php foreach ([['key' => 'opensips-auth', 'cfg' => $sip, 'title' => 'SIP auth thresholds', 'hint' => 'Unknown users and wrong SIP passwords on 5060 are rejected, then banned'], ['key' => 'ownswitch-portal', 'cfg' => $portal, 'title' => 'Portal login thresholds', 'hint' => 'Wrong password or CAPTCHA on web login']] as $block):
+        <?php foreach ([['key' => 'opensips-auth', 'cfg' => $sip, 'title' => 'SIP auth thresholds', 'hint' => 'Unknown users and wrong SIP passwords on 5060 are rejected, then banned'], ['key' => 'onswitchopensips-portal', 'cfg' => $portal, 'title' => 'Portal login thresholds', 'hint' => 'Wrong password or CAPTCHA on web login']] as $block):
             $cfg = $block['cfg'];
             $jid = preg_replace('/[^a-z0-9]/', '', $block['key']);
             ?>
@@ -197,7 +197,7 @@ $listUrl = url('/settings/system-tools' . $refreshQs);
                     <label class="form-label" for="ban_jail">Jail <?= field_help('SIP auth = OpenSIPS port 5060 (recommended for scanners). Portal login = web UI only.') ?></label>
                     <select class="form-select form-select-sm" id="ban_jail" name="jail"<?= !$available ? ' disabled' : '' ?>>
                         <option value="opensips-auth">SIP auth (port 5060)</option>
-                        <option value="ownswitch-portal">Portal login</option>
+                        <option value="onswitchopensips-portal">Portal login</option>
                     </select>
                 </div>
                 <div class="col-auto">
@@ -227,7 +227,7 @@ $listUrl = url('/settings/system-tools' . $refreshQs);
                         <label class="form-label small mb-0" for="import_ban_jail">Default jail</label>
                         <select class="form-select form-select-sm" id="import_ban_jail" name="jail"<?= !$available ? ' disabled' : '' ?>>
                             <option value="opensips-auth" selected>SIP auth (port 5060)</option>
-                            <option value="ownswitch-portal">Portal login</option>
+                            <option value="onswitchopensips-portal">Portal login</option>
                         </select>
                     </div>
                     <div class="col-auto">
@@ -249,7 +249,7 @@ $listUrl = url('/settings/system-tools' . $refreshQs);
                         <select class="form-select form-select-sm" id="import_unban_jail" name="jail"<?= !$available ? ' disabled' : '' ?>>
                             <option value="" selected>All jails</option>
                             <option value="opensips-auth">SIP auth only</option>
-                            <option value="ownswitch-portal">Portal only</option>
+                            <option value="onswitchopensips-portal">Portal only</option>
                         </select>
                     </div>
                     <div class="col-auto">
@@ -294,7 +294,7 @@ $listUrl = url('/settings/system-tools' . $refreshQs);
                         $d = $details[$ip . '|' . $jail] ?? $details[$ip] ?? ['country' => '—', 'city' => '', 'isp' => '', 'reason' => '—', 'attempts' => []];
                         $cid = 'ban-detail-' . preg_replace('/[^a-zA-Z0-9]/', '', $ip . $jail) . '-' . $i;
                         $attempts = $d['attempts'] ?? [];
-                        $badge = $jail === 'ownswitch-portal' ? 'bg-primary' : 'bg-secondary';
+                        $badge = $jail === 'onswitchopensips-portal' ? 'bg-primary' : 'bg-secondary';
                         ?>
                         <div class="list-group-item px-3 py-3">
                             <div class="d-flex flex-wrap gap-2 justify-content-between align-items-start">

@@ -3,7 +3,7 @@
 $codecOptions = $codecOptions ?? [];
 $smtpPasswordSet = !empty($smtpPasswordSet);
 $activeTab = in_array(($activeTab ?? 'general'), ['general', 'email', 'font'], true) ? $activeTab : 'general';
-$groups = \Ownswitch\Services\Settings\SettingsService::groups();
+$groups = \Onswitchopensips\Services\Settings\SettingsService::groups();
 
 $renderField = static function (string $key, array $meta, array $values, array $errors, array $codecOptions, bool $smtpPasswordSet): void {
     [$label, $type, $help] = $meta;
@@ -23,14 +23,14 @@ $renderField = static function (string $key, array $meta, array $values, array $
         <?php elseif ($type === 'timezone'): ?>
             <label class="form-label" for="<?= e($key) ?>"><?= e($label) ?><?= $helpIcon ?></label>
             <select class="form-select<?= $err ? ' is-invalid' : '' ?>" id="<?= e($key) ?>" name="<?= e($key) ?>">
-                <?php foreach (\Ownswitch\Support\Timezone::GROUPS as $region => $zones): ?>
+                <?php foreach (\Onswitchopensips\Support\Timezone::GROUPS as $region => $zones): ?>
                     <optgroup label="<?= e($region) ?>">
                         <?php foreach ($zones as $zoneId => $zoneLabel): ?>
                             <option value="<?= e($zoneId) ?>"<?= $val === $zoneId ? ' selected' : '' ?>><?= e($zoneLabel) ?></option>
                         <?php endforeach; ?>
                     </optgroup>
                 <?php endforeach; ?>
-                <?php if ($val !== '' && !isset(\Ownswitch\Support\Timezone::OPTIONS[$val])): ?>
+                <?php if ($val !== '' && !isset(\Onswitchopensips\Support\Timezone::OPTIONS[$val])): ?>
                     <option value="<?= e((string) $val) ?>" selected><?= e((string) $val) ?></option>
                 <?php endif; ?>
             </select>

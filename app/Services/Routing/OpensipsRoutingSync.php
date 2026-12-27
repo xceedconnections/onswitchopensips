@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Routing;
+namespace Onswitchopensips\Services\Routing;
 
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Services\Billing\RateResolver;
-use Ownswitch\Services\Billing\RatingService;
-use Ownswitch\Services\Settings\SettingsService;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Services\Billing\RateResolver;
+use Onswitchopensips\Services\Billing\RatingService;
+use Onswitchopensips\Services\Settings\SettingsService;
 use PDO;
 
-/** Write drouting gateways. Routing rules stay in the Ownswitch database for the dialplan. */
+/** Write drouting gateways. Routing rules stay in the Onswitchopensips database for the dialplan. */
 final class OpensipsRoutingSync
 {
     public function __construct(private PDO $own, private OpensipsProvisioner $prov)
@@ -29,10 +29,10 @@ final class OpensipsRoutingSync
             if (!$prov->enabled()) {
                 return ['trunks' => 0, 'rules' => 0, 'warnings' => ['OpenSIPS is not configured']];
             }
-            $own ??= \Ownswitch\App::db();
+            $own ??= \Onswitchopensips\App::db();
             return (new self($own, $prov))->syncAll();
         } catch (\Throwable $e) {
-            error_log('[ownswitch] OpensipsRoutingSync::pushNow: ' . $e->getMessage());
+            error_log('[onswitchopensips] OpensipsRoutingSync::pushNow: ' . $e->getMessage());
             return ['trunks' => 0, 'rules' => 0, 'warnings' => [$e->getMessage()]];
         }
     }

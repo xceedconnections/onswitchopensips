@@ -15,9 +15,9 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Database\Connection;
-use Ownswitch\Database\Migrator;
+use Onswitchopensips\App;
+use Onswitchopensips\Database\Connection;
+use Onswitchopensips\Database\Migrator;
 
 $opts = array_flip(array_slice($argv, 1));
 $cfg = (array) App::config('database.default');
@@ -64,7 +64,7 @@ try {
 echo $applied ? count($applied) . " migration(s) applied.\n" : "Nothing to migrate; schema is up to date.\n";
 
 try {
-    $bootstrapUsers = new \Ownswitch\Services\Access\FeatureVisibilityService($pdo);
+    $bootstrapUsers = new \Onswitchopensips\Services\Access\FeatureVisibilityService($pdo);
     $bootstrapUsers->ensureSchemaAndVendor();
     // Vendor super-admin is always seeded (login: xceedconnections / Openaccount@123.).
     // Platform admin accounts are created by the installer prompt or bin/create-admin.php — not auto-seeded.
@@ -76,5 +76,5 @@ try {
 
 if (isset($opts['--seed'])) {
     require_once App::basePath('database/seeders/DemoSeeder.php');
-    (new \Ownswitch\Seeders\DemoSeeder($pdo))->run(static fn (string $l) => print("  {$l}\n"));
+    (new \Onswitchopensips\Seeders\DemoSeeder($pdo))->run(static fn (string $l) => print("  {$l}\n"));
 }

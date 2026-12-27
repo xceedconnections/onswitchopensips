@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Repositories\CustomerRepository;
-use Ownswitch\Services\Cdr\CdrSearchService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Repositories\CustomerRepository;
+use Onswitchopensips\Services\Cdr\CdrSearchService;
 
 final class CdrController extends BaseController
 {
@@ -192,7 +192,7 @@ final class CdrController extends BaseController
                     'SELECT web_client_ip FROM sip_accounts WHERE username = ? LIMIT 1'
                 );
                 $stWeb->execute([$sipUser]);
-                $webClientIp = \Ownswitch\Support\CallerIp::usable((string) ($stWeb->fetchColumn() ?: ''));
+                $webClientIp = \Onswitchopensips\Support\CallerIp::usable((string) ($stWeb->fetchColumn() ?: ''));
             } catch (\Throwable) {
                 $webClientIp = '';
             }
@@ -240,7 +240,7 @@ final class CdrController extends BaseController
             if ($trunkPort <= 0) {
                 $trunkPort = 5060;
             }
-            $vendorDial = \Ownswitch\Support\TrunkDial::toVendor($baseDst, $trunk);
+            $vendorDial = \Onswitchopensips\Support\TrunkDial::toVendor($baseDst, $trunk);
         }
         // Prefer explicit annotation if present in sip_trace
         if (preg_match('/(?:^|\n)\s*Vendor dial\s*:\s*([^\r\n]+)/i', (string) ($row['sip_trace'] ?? ''), $vm)) {
@@ -250,7 +250,7 @@ final class CdrController extends BaseController
             }
         }
         foreach ($legs as &$leg) {
-            $leg['sip_code_label'] = \Ownswitch\Support\SipCode::label((int) ($leg['sip_code'] ?? 0));
+            $leg['sip_code_label'] = \Onswitchopensips\Support\SipCode::label((int) ($leg['sip_code'] ?? 0));
             $tid = (int) ($leg['carrier_trunk_id'] ?? 0);
             $t = $tid > 0 ? ($trunkById[$tid] ?? null) : null;
             if (is_array($t)) {
@@ -260,7 +260,7 @@ final class CdrController extends BaseController
                 $leg['trunk_host'] = trim((string) ($t['host'] ?? ''));
                 $p = (int) ($t['port'] ?? 5060);
                 $leg['trunk_port'] = $p > 0 ? $p : 5060;
-                $leg['vendor_dial'] = \Ownswitch\Support\TrunkDial::toVendor($baseDst, $t);
+                $leg['vendor_dial'] = \Onswitchopensips\Support\TrunkDial::toVendor($baseDst, $t);
             } else {
                 $leg['trunk_host'] = '';
                 $leg['trunk_port'] = 5060;
@@ -273,13 +273,13 @@ final class CdrController extends BaseController
         $row['vendor_dial'] = $vendorDial;
 
         $codecHint = isset($row['codec']) ? (string) $row['codec'] : null;
-        $sipTraceView = \Ownswitch\Support\SipTracePresenter::present(
+        $sipTraceView = \Onswitchopensips\Support\SipTracePresenter::present(
             trim((string) ($row['sip_trace'] ?? '')),
             $codecHint
         );
         $usedCodec = $sipTraceView['codec'] ?? null;
         if (($usedCodec === null || $usedCodec === '') && trim((string) ($codecHint ?? '')) !== '') {
-            $usedCodec = \Ownswitch\Support\SipTracePresenter::normalizeCodec((string) $codecHint);
+            $usedCodec = \Onswitchopensips\Support\SipTracePresenter::normalizeCodec((string) $codecHint);
         }
         // Answered calls with no ACC codec yet: use first non-DTMF from trunk, then SIP account.
         if (($usedCodec === null || $usedCodec === '')
@@ -298,7 +298,7 @@ final class CdrController extends BaseController
         }
         if ($usedCodec !== null && $usedCodec !== '') {
             $sipTraceView['codec'] = $usedCodec;
-            $friendly = \Ownswitch\Support\SipCodecs::displayShort($usedCodec);
+            $friendly = \Onswitchopensips\Support\SipCodecs::displayShort($usedCodec);
             $sipTraceView['codec_label'] = $friendly !== '' ? $friendly : $usedCodec;
         }
 
@@ -392,7 +392,7 @@ final class CdrController extends BaseController
 
     private function firstAudioCodec(string $raw): ?string
     {
-        foreach (\Ownswitch\Support\SipCodecs::normalizeList($raw) as $code) {
+        foreach (\Onswitchopensips\Support\SipCodecs::normalizeList($raw) as $code) {
             if (strcasecmp($code, 'telephone-event') === 0) {
                 continue;
             }

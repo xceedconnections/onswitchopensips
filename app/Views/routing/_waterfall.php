@@ -5,8 +5,8 @@
  * @var array $wfMeta @var array $wfOpts @var list<string> $wfOn @var list<string> $wfOff @var list<string> $wfUsed
  * @var int $wfStatsWindow
  */
-$wfStatsWindow = \Ownswitch\Services\Routing\TrunkHourStatsService::normalizeMinutes((int) ($wfStatsWindow ?? 60));
-$wfWindowLabel = \Ownswitch\Services\Routing\TrunkHourStatsService::windowLabel($wfStatsWindow);
+$wfStatsWindow = \Onswitchopensips\Services\Routing\TrunkHourStatsService::normalizeMinutes((int) ($wfStatsWindow ?? 60));
+$wfWindowLabel = \Onswitchopensips\Services\Routing\TrunkHourStatsService::windowLabel($wfStatsWindow);
 $wfWindowOpts = [
     15 => 'Last 15 min',
     30 => 'Last 30 min',

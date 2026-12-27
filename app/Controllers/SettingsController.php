@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\App;
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Mail\MailService;
-use Ownswitch\Services\Routing\FailoverSipCodesSync;
-use Ownswitch\Services\Settings\MediaPolicyDefaultSync;
-use Ownswitch\Services\Settings\SettingsService;
-use Ownswitch\Support\SipCodecs;
+use Onswitchopensips\App;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Mail\MailService;
+use Onswitchopensips\Services\Routing\FailoverSipCodesSync;
+use Onswitchopensips\Services\Settings\MediaPolicyDefaultSync;
+use Onswitchopensips\Services\Settings\SettingsService;
+use Onswitchopensips\Support\SipCodecs;
 
 final class SettingsController extends BaseController
 {
@@ -173,7 +173,7 @@ final class SettingsController extends BaseController
             }
         }
         $this->audit($r, 'settings_update', 'system_settings', null, array_intersect_key($before, $clean), $clean);
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('settings');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('settings');
         $msg = 'Settings saved.';
         if (array_key_exists('failover_sip_codes', $clean)
             && (($before['failover_sip_codes'] ?? null) !== ($clean['failover_sip_codes'] ?? null))) {
@@ -186,7 +186,7 @@ final class SettingsController extends BaseController
                     $msg .= ' Warning: ' . ($fo['detail'] ?? 'could not patch opensips.cfg') . '.';
                 }
             } catch (\Throwable $e) {
-                error_log('[ownswitch] failover sip sync: ' . $e->getMessage());
+                error_log('[onswitchopensips] failover sip sync: ' . $e->getMessage());
                 $msg .= ' Warning: could not sync failover SIP codes to OpenSIPS.';
             }
         }
@@ -201,7 +201,7 @@ final class SettingsController extends BaseController
                 $msg .= ' Default media synced to OpenSIPS (' . $sync['policy'] . ', '
                     . $sync['subscribers'] . ' default SIP user(s)). Restart OpenSIPS if cfg was patched.';
             } catch (\Throwable $e) {
-                error_log('[ownswitch] media policy sync: ' . $e->getMessage());
+                error_log('[onswitchopensips] media policy sync: ' . $e->getMessage());
                 $msg .= ' Warning: could not sync default media to OpenSIPS.';
             }
         }

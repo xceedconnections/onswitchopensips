@@ -9,11 +9,11 @@
 #  3) apply_sip_cid ran AFTER do_accounting early stamp of cli=$fU
 #  4) append_hf(From) does not refresh $fU → ACC must use $dlg_val(os_cli)
 #
-# Usage: sudo bash /opt/ownswitch-src/deploy/fix-opensips-display-cli.sh
+# Usage: sudo bash /opt/onswitchopensips-src/deploy/fix-opensips-display-cli.sh
 set -Eeuo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 CFG="${1:-/etc/opensips/opensips.cfg}"
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
 [[ -f "$CFG" ]] || { echo "Missing $CFG"; exit 1; }
 
 echo "======== Softphone Display Name → CDR CLI (REGISTER/DNC untouched) ========"
@@ -366,9 +366,9 @@ if ! systemctl is-active --quiet opensips; then
 fi
 
 # Sync cid_mode only (no REGISTER repair scripts)
-if [[ -f /opt/ownswitch/current/bin/sync-opensips-sip-users.php ]]; then
-  sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env \
-    php /opt/ownswitch/current/bin/sync-opensips-sip-users.php || true
+if [[ -f /opt/onswitchopensips/current/bin/sync-opensips-sip-users.php ]]; then
+  sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env \
+    php /opt/onswitchopensips/current/bin/sync-opensips-sip-users.php || true
 fi
 
 echo

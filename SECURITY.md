@@ -1,6 +1,6 @@
-# Ownswitch — Security Design
+# Onswitchopensips — Security Design
 
-Goal: resist common web, telephony, and operational attacks. No system is unhackable; controls below are mandatory for Ownswitch.
+Goal: resist common web, telephony, and operational attacks. No system is unhackable; controls below are mandatory for Onswitchopensips.
 
 ## 1. Threat model (summary)
 
@@ -56,7 +56,7 @@ Goal: resist common web, telephony, and operational attacks. No system is unhack
 - Security headers: CSP, X-Content-Type-Options, Frame-Options/CSP frame-ancestors, Referrer-Policy.
 - Rate-limit login and public APIs.
 - Upload allowlists; path traversal checks; no shell with raw request data.
-- Secrets outside web root and git (`/etc/ownswitch/secrets.env` or equivalent).
+- Secrets outside web root and git (`/etc/onswitchopensips/secrets.env` or equivalent).
 - Redact credentials in logs.
 
 ## 3. SIP / telephony security

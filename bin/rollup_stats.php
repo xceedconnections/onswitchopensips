@@ -13,8 +13,8 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Services\Reports\StatsRollupService;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\Reports\StatsRollupService;
 
 $o = [];
 foreach (array_slice($argv, 1) as $a) {

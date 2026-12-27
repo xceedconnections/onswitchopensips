@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch;
+namespace Onswitchopensips;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Middleware\MiddlewareInterface;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Middleware\MiddlewareInterface;
 
 /** Small regex router with per-route middleware. Handlers: callable|[class,method]. */
 final class Router

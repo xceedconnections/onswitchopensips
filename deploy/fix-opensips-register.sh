@@ -4,7 +4,7 @@
 # do not exist → www_authorize fails → softphone never registers.
 # Also: bad redis:// URL (unescaped password) can stop OpenSIPS from starting.
 #
-# Usage: sudo bash /opt/ownswitch-src/deploy/fix-opensips-register.sh
+# Usage: sudo bash /opt/onswitchopensips-src/deploy/fix-opensips-register.sh
 set -Eeuo pipefail
 
 CFG="${1:-/etc/opensips/opensips.cfg}"
@@ -62,7 +62,7 @@ def has_col(name: str) -> bool:
     out = subprocess.check_output(["mysql", "-Nuroot", "opensips", "-e", q], text=True).strip()
     return out == "1"
 
-# Known Ownswitch credential maps (avp = column)
+# Known Onswitchopensips credential maps (avp = column)
 wanted = [
     ("$avp(os_media)", "media_policy"),
     ("$avp(os_dtmf)", "dtmf_pass"),
@@ -105,7 +105,7 @@ if m:
         pw, host, port, db = pm.group(1) or "", pm.group(2), pm.group(3) or "6379", pm.group(4)
         # Re-read secret file if present (authoritative)
         try:
-            with open("/etc/ownswitch/secrets/redis_password", encoding="utf-8") as f:
+            with open("/etc/onswitchopensips/secrets/redis_password", encoding="utf-8") as f:
                 pw = f.read().strip()
         except OSError:
             pass
@@ -151,7 +151,7 @@ echo "opensips: $(systemctl is-active opensips)"
 if command -v fail2ban-client >/dev/null 2>&1; then
   echo "fail2ban SIP jails:"
   fail2ban-client status 2>/dev/null | sed -n 's/.*Jail list://p' || true
-  for jail in opensips-auth ownswitch-sip sip-auth; do
+  for jail in opensips-auth onswitchopensips-sip sip-auth; do
     if fail2ban-client status "$jail" >/dev/null 2>&1; then
       echo "Unbanning all in jail=$jail"
       # Prefer unban --all when available; else flush banned IPs one by one

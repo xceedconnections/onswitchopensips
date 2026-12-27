@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Support;
+namespace Onswitchopensips\Tests\Support;
 
-use Ownswitch\Support\CallerIp;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Support\CallerIp;
+use Onswitchopensips\Tests\TestCase;
 
 final class CallerIpTest extends TestCase
 {

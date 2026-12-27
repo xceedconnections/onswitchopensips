@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\StirShaken;
+namespace Onswitchopensips\Services\StirShaken;
 
-use Ownswitch\App;
-use Ownswitch\Support\Crypto;
-use Ownswitch\Support\Env;
+use Onswitchopensips\App;
+use Onswitchopensips\Support\Crypto;
+use Onswitchopensips\Support\Env;
 use PDO;
 
 /** Persist and resolve STIR/SHAKEN certificates for admin UI and outbound signing. */
@@ -271,7 +271,7 @@ final class StirShakenCertificateService
                 (string) $cert['origid']
             );
         } catch (\Throwable $e) {
-            error_log('[ownswitch] stir identity: ' . $e->getMessage());
+            error_log('[onswitchopensips] stir identity: ' . $e->getMessage());
             return null;
         }
     }
@@ -292,7 +292,7 @@ final class StirShakenCertificateService
                 );
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] stir sip columns ensure: ' . $e->getMessage());
+            error_log('[onswitchopensips] stir sip columns ensure: ' . $e->getMessage());
         }
     }
 

@@ -30,7 +30,7 @@ ufw logging low            >/dev/null
 declare -A INTERNAL_PORTS=(
   [3306]="mysql" [33060]="mysqlx" [6379]="redis"
   [2012]="cgrates-jsonrpc" [2013]="cgrates-gob" [2014]="cgrates-bijson" [2080]="cgrates-http"
-  [8888]="opensips-mi-http" [8081]="ownswitch-internal"
+  [8888]="opensips-mi-http" [8081]="onswitchopensips-internal"
   ["${RTPENGINE_NG_PORT}"]="rtpengine-ng"
 )
 for port in "${!INTERNAL_PORTS[@]}"; do
@@ -58,7 +58,7 @@ ufw_rule allow 443/tcp comment 'https portal'
 
 # 4. SIP signalling
 # Default: LOCKED (no world-open 5060). IP-auth peers + trunks are allow-listed by
-# ownswitch-sip-peer-fw when saved in the portal. Password/digest SIP users force
+# onswitchopensips-sip-peer-fw when saved in the portal. Password/digest SIP users force
 # world-open via ensure-mode open (digest + fail2ban protect that path).
 # Explicit SIP_ALLOW_CIDRS still adds static allows. SIP_OPEN_WORLD=1 forces open.
 if [[ -n "${SIP_ALLOW_CIDRS}" ]]; then
@@ -68,8 +68,8 @@ if [[ -n "${SIP_ALLOW_CIDRS}" ]]; then
   done < <(csv_each "${SIP_ALLOW_CIDRS}")
   log_info "SIP allow-list from SIP_ALLOW_CIDRS (no world-open)"
 elif is_true "${SIP_OPEN_WORLD:-0}"; then
-  ufw_rule allow "${SIP_PORT}/udp" comment 'ownswitch-sip-world'
-  ufw_rule allow "${SIP_PORT}/tcp" comment 'ownswitch-sip-world'
+  ufw_rule allow "${SIP_PORT}/udp" comment 'onswitchopensips-sip-world'
+  ufw_rule allow "${SIP_PORT}/tcp" comment 'onswitchopensips-sip-world'
   log_warn "SIP is open to the world (SIP_OPEN_WORLD=1). Prefer IP peers + locked mode."
 else
   log_info "SIP port ${SIP_PORT} locked by default — portal IP peers/trunks + fail2ban jail protect it"
@@ -93,23 +93,23 @@ if is_true "${FAIL2BAN_ENABLED}"; then
     install -m 0644 "${f2b_tpl}/opensips-auth.conf" /etc/fail2ban/filter.d/opensips-auth.conf
     note_change "wrote /etc/fail2ban/filter.d/opensips-auth.conf"
   fi
-  if [[ -f "${f2b_tpl}/ownswitch-portal.conf" ]]; then
-    install -m 0644 "${f2b_tpl}/ownswitch-portal.conf" /etc/fail2ban/filter.d/ownswitch-portal.conf
-    note_change "wrote /etc/fail2ban/filter.d/ownswitch-portal.conf"
+  if [[ -f "${f2b_tpl}/onswitchopensips-portal.conf" ]]; then
+    install -m 0644 "${f2b_tpl}/onswitchopensips-portal.conf" /etc/fail2ban/filter.d/onswitchopensips-portal.conf
+    note_change "wrote /etc/fail2ban/filter.d/onswitchopensips-portal.conf"
   fi
-  if [[ -f "${f2b_tpl}/ownswitch-fail2ban.sh" ]]; then
-    install -m 0755 "${f2b_tpl}/ownswitch-fail2ban.sh" /usr/local/sbin/ownswitch-fail2ban
-    note_change "installed /usr/local/sbin/ownswitch-fail2ban"
+  if [[ -f "${f2b_tpl}/onswitchopensips-fail2ban.sh" ]]; then
+    install -m 0755 "${f2b_tpl}/onswitchopensips-fail2ban.sh" /usr/local/sbin/onswitchopensips-fail2ban
+    note_change "installed /usr/local/sbin/onswitchopensips-fail2ban"
   fi
-  if [[ -f "${f2b_tpl}/ownswitch-fail2ban.sudoers" ]]; then
-    install -m 0440 "${f2b_tpl}/ownswitch-fail2ban.sudoers" /etc/sudoers.d/ownswitch-fail2ban
-    visudo -cf /etc/sudoers.d/ownswitch-fail2ban >/dev/null
-    note_change "wrote /etc/sudoers.d/ownswitch-fail2ban"
+  if [[ -f "${f2b_tpl}/onswitchopensips-fail2ban.sudoers" ]]; then
+    install -m 0440 "${f2b_tpl}/onswitchopensips-fail2ban.sudoers" /etc/sudoers.d/onswitchopensips-fail2ban
+    visudo -cf /etc/sudoers.d/onswitchopensips-fail2ban >/dev/null
+    note_change "wrote /etc/sudoers.d/onswitchopensips-fail2ban"
   fi
 
   jail_tmp="$(mktemp)"
   cat >"$jail_tmp" <<EOF
-# Managed by Ownswitch installer
+# Managed by Onswitchopensips installer
 [DEFAULT]
 bantime  = 1h
 findtime = 10m
@@ -121,15 +121,15 @@ enabled = true
 port    = ${SSH_PORT}
 EOF
   jail_changed=0
-  if ! cmp -s "$jail_tmp" /etc/fail2ban/jail.d/ownswitch.local 2>/dev/null; then
-    install -m 0644 "$jail_tmp" /etc/fail2ban/jail.d/ownswitch.local
-    jail_changed=1; note_change "wrote /etc/fail2ban/jail.d/ownswitch.local"
+  if ! cmp -s "$jail_tmp" /etc/fail2ban/jail.d/onswitchopensips.local 2>/dev/null; then
+    install -m 0644 "$jail_tmp" /etc/fail2ban/jail.d/onswitchopensips.local
+    jail_changed=1; note_change "wrote /etc/fail2ban/jail.d/onswitchopensips.local"
   fi
   rm -f "$jail_tmp"
 
   sip_jail_tmp="$(mktemp)"
   cat >"$sip_jail_tmp" <<EOF
-# Managed by Ownswitch installer (portal may update thresholds)
+# Managed by Onswitchopensips installer (portal may update thresholds)
 # Instant-ish ban for illegal/digest-failed SIP probes on 5060
 [opensips-auth]
 enabled  = true
@@ -146,19 +146,19 @@ ignoreip = 127.0.0.1/8 ::1
 usedns   = no
 action   = %(action_)s
 EOF
-  if ! cmp -s "$sip_jail_tmp" /etc/fail2ban/jail.d/ownswitch-sip.local 2>/dev/null; then
+  if ! cmp -s "$sip_jail_tmp" /etc/fail2ban/jail.d/onswitchopensips-sip.local 2>/dev/null; then
     # Do not overwrite portal-tuned thresholds on every reinstall if file exists —
     # only create when missing; filter/helper updates still apply.
-    if [[ ! -f /etc/fail2ban/jail.d/ownswitch-sip.local ]]; then
-      install -m 0644 "$sip_jail_tmp" /etc/fail2ban/jail.d/ownswitch-sip.local
-      jail_changed=1; note_change "wrote /etc/fail2ban/jail.d/ownswitch-sip.local"
+    if [[ ! -f /etc/fail2ban/jail.d/onswitchopensips-sip.local ]]; then
+      install -m 0644 "$sip_jail_tmp" /etc/fail2ban/jail.d/onswitchopensips-sip.local
+      jail_changed=1; note_change "wrote /etc/fail2ban/jail.d/onswitchopensips-sip.local"
     fi
   fi
   rm -f "$sip_jail_tmp"
 
-  if [[ -f "${f2b_tpl}/ownswitch-portal.local" && ! -f /etc/fail2ban/jail.d/ownswitch-portal.local ]]; then
-    install -m 0644 "${f2b_tpl}/ownswitch-portal.local" /etc/fail2ban/jail.d/ownswitch-portal.local
-    jail_changed=1; note_change "wrote /etc/fail2ban/jail.d/ownswitch-portal.local"
+  if [[ -f "${f2b_tpl}/onswitchopensips-portal.local" && ! -f /etc/fail2ban/jail.d/onswitchopensips-portal.local ]]; then
+    install -m 0644 "${f2b_tpl}/onswitchopensips-portal.local" /etc/fail2ban/jail.d/onswitchopensips-portal.local
+    jail_changed=1; note_change "wrote /etc/fail2ban/jail.d/onswitchopensips-portal.local"
   fi
   svc_apply fail2ban 1
 fi

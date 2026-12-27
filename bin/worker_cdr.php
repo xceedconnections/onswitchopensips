@@ -21,16 +21,16 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Repositories\CdrRepository;
-use Ownswitch\Services\Billing\LedgerService;
-use Ownswitch\Services\Billing\PrepaidService;
-use Ownswitch\Services\Billing\RateResolver;
-use Ownswitch\Services\Billing\RatingService;
-use Ownswitch\Services\Cdr\CdrIngestService;
-use Ownswitch\Services\Cdr\OpensipsAccImporter;
-use Ownswitch\Services\Settings\SettingsService;
+use Onswitchopensips\App;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Repositories\CdrRepository;
+use Onswitchopensips\Services\Billing\LedgerService;
+use Onswitchopensips\Services\Billing\PrepaidService;
+use Onswitchopensips\Services\Billing\RateResolver;
+use Onswitchopensips\Services\Billing\RatingService;
+use Onswitchopensips\Services\Cdr\CdrIngestService;
+use Onswitchopensips\Services\Cdr\OpensipsAccImporter;
+use Onswitchopensips\Services\Settings\SettingsService;
 
 $loop = in_array('--loop', $argv, true);
 // Smaller batches smooth MySQL CPU (avoid 2s idle → huge ingest spike).

@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
-use Ownswitch\App;
+use Onswitchopensips\App;
 
 /** AES-256-GCM helper for reversible secrets (carrier trunk credentials). Key = APP_KEY (hex). */
 final class Crypto

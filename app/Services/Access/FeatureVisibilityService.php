@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Access;
+namespace Onswitchopensips\Services\Access;
 
-use Ownswitch\Repositories\UserRepository;
+use Onswitchopensips\Repositories\UserRepository;
 use PDO;
 
 /**
@@ -369,7 +369,7 @@ final class FeatureVisibilityService
         $this->ensureVendorUser(false);
         $this->ensureDefaultAdminUser(false);
         try {
-            (new \Ownswitch\Services\Sip\AdminSipService($this->pdo))->ensureSchema();
+            (new \Onswitchopensips\Services\Sip\AdminSipService($this->pdo))->ensureSchema();
         } catch (\Throwable) {
         }
         self::$schemaReady = true;
@@ -445,7 +445,7 @@ final class FeatureVisibilityService
                 );
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] feature seed: ' . $e->getMessage());
+            error_log('[onswitchopensips] feature seed: ' . $e->getMessage());
         }
     }
 
@@ -482,7 +482,7 @@ final class FeatureVisibilityService
                 $users->setPasswordHash((int) $existing['id'], $hash);
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] ensure vendor: ' . $e->getMessage());
+            error_log('[onswitchopensips] ensure vendor: ' . $e->getMessage());
         }
     }
 
@@ -536,7 +536,7 @@ final class FeatureVisibilityService
                 'UPDATE users SET is_vendor = 0, managed_by_user_id = NULL, failed_logins = 0, locked_until = NULL WHERE id = ?'
             )->execute([(int) $id]);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] ensure default admin: ' . $e->getMessage());
+            error_log('[onswitchopensips] ensure default admin: ' . $e->getMessage());
         }
     }
 
@@ -953,7 +953,7 @@ final class FeatureVisibilityService
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
             );
         } catch (\Throwable $e) {
-            error_log('[ownswitch] feature permissions schema: ' . $e->getMessage());
+            error_log('[onswitchopensips] feature permissions schema: ' . $e->getMessage());
         }
     }
 
@@ -973,7 +973,7 @@ final class FeatureVisibilityService
                 }
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] feature permissions seed: ' . $e->getMessage());
+            error_log('[onswitchopensips] feature permissions seed: ' . $e->getMessage());
         }
     }
 

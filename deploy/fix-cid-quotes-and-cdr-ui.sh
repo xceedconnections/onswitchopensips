@@ -2,22 +2,22 @@
 # Strip quoted Eyebeam Display Name CLI; ACC stores SIP user + CLI + gateway;
 # redeploy portal CDR/report/trunk-window UI.
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/fix-cid-quotes-and-cdr-ui.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
-ENV_FILE=/etc/ownswitch/ownswitch.env
+ENV_FILE=/etc/onswitchopensips/onswitchopensips.env
 cd "$SRC"
 git fetch origin main
 git reset --hard origin/main
 chattr -i "$CFG" 2>/dev/null || true
 
 PW=""
-[[ -f /etc/ownswitch/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/ownswitch/secrets/mysql_opensips_password)"
+[[ -f /etc/onswitchopensips/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/onswitchopensips/secrets/mysql_opensips_password)"
 [[ -n "$PW" ]] || PW="opensips"
 DB_URL="$(python3 -c "import urllib.parse,sys; print('mysql://opensips:%s@127.0.0.1/opensips'%urllib.parse.quote(sys.argv[1],safe=''))" "$PW")"
 
@@ -183,14 +183,14 @@ sleep 2
 systemctl is-active opensips
 
 bash "$SRC/deploy/refresh-ui.sh"
-CUR="$(readlink -f /opt/ownswitch/current)"
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
+CUR="$(readlink -f /opt/onswitchopensips/current)"
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
 
 PDB=$(grep -E '^DB_DATABASE=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || true)
-PDB="${PDB:-ownswitch}"
+PDB="${PDB:-onswitchopensips}"
 mysql --protocol=socket -uroot "$PDB" -e "UPDATE opensips_acc_import_state SET last_id=0;" 2>/dev/null || true
-systemctl restart ownswitch-worker 2>/dev/null || true
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/worker_cdr.php" --limit=500 || true
+systemctl restart onswitchopensips-worker 2>/dev/null || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/worker_cdr.php" --limit=500 || true
 
 echo
 echo "################################################################"

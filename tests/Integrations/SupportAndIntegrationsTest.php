@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Integrations;
+namespace Onswitchopensips\Tests\Integrations;
 
-use Ownswitch\Database\Migrator;
-use Ownswitch\Integrations\CGRateS\CgratesClient;
-use Ownswitch\Integrations\RTPengine\RtpengineClient;
-use Ownswitch\Repositories\IpEndpointRepository;
-use Ownswitch\Services\Media\MediaPolicyService;
-use Ownswitch\Services\Media\RecordingService;
-use Ownswitch\Support\Csv;
-use Ownswitch\Support\Destination;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Database\Migrator;
+use Onswitchopensips\Integrations\CGRateS\CgratesClient;
+use Onswitchopensips\Integrations\RTPengine\RtpengineClient;
+use Onswitchopensips\Repositories\IpEndpointRepository;
+use Onswitchopensips\Services\Media\MediaPolicyService;
+use Onswitchopensips\Services\Media\RecordingService;
+use Onswitchopensips\Support\Csv;
+use Onswitchopensips\Support\Destination;
+use Onswitchopensips\Tests\TestCase;
 
 /** Pure-logic checks for helpers and integration payload builders (no network, no MySQL). */
 final class SupportAndIntegrationsTest extends TestCase
@@ -90,24 +90,24 @@ final class SupportAndIntegrationsTest extends TestCase
 
     public function testRecordingPathTraversalIsBlocked(): void
     {
-        $base = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'ownswitch_rec_' . bin2hex(random_bytes(4));
+        $base = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'onswitchopensips_rec_' . bin2hex(random_bytes(4));
         mkdir($base . DIRECTORY_SEPARATOR . 'sub', 0777, true);
         file_put_contents($base . DIRECTORY_SEPARATOR . 'sub' . DIRECTORY_SEPARATOR . 'ok.wav', 'x');
-        file_put_contents(dirname($base) . DIRECTORY_SEPARATOR . 'ownswitch_outside.txt', 'secret');
+        file_put_contents(dirname($base) . DIRECTORY_SEPARATOR . 'onswitchopensips_outside.txt', 'secret');
         try {
             $svc = new RecordingService(new \PDO('sqlite::memory:'), $base);
             $this->assertNotNull($svc->resolvePath('sub/ok.wav'));
-            $this->assertNull($svc->resolvePath('../ownswitch_outside.txt'));
-            $this->assertNull($svc->resolvePath('sub/../../ownswitch_outside.txt'));
-            $this->assertNull($svc->resolvePath('..\\ownswitch_outside.txt'));
-            $this->assertNull($svc->resolvePath(dirname($base) . DIRECTORY_SEPARATOR . 'ownswitch_outside.txt'), 'absolute path');
+            $this->assertNull($svc->resolvePath('../onswitchopensips_outside.txt'));
+            $this->assertNull($svc->resolvePath('sub/../../onswitchopensips_outside.txt'));
+            $this->assertNull($svc->resolvePath('..\\onswitchopensips_outside.txt'));
+            $this->assertNull($svc->resolvePath(dirname($base) . DIRECTORY_SEPARATOR . 'onswitchopensips_outside.txt'), 'absolute path');
             $this->assertNull($svc->resolvePath("sub/ok.wav\0.txt"));
             $this->assertNull($svc->resolvePath('missing.wav'));
         } finally {
             @unlink($base . DIRECTORY_SEPARATOR . 'sub' . DIRECTORY_SEPARATOR . 'ok.wav');
             @rmdir($base . DIRECTORY_SEPARATOR . 'sub');
             @rmdir($base);
-            @unlink(dirname($base) . DIRECTORY_SEPARATOR . 'ownswitch_outside.txt');
+            @unlink(dirname($base) . DIRECTORY_SEPARATOR . 'onswitchopensips_outside.txt');
         }
     }
 }

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\App;
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Support\TenantScope;
-use Ownswitch\Support\View;
+use Onswitchopensips\App;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Support\TenantScope;
+use Onswitchopensips\Support\View;
 use PDO;
 
 abstract class BaseController
@@ -113,9 +113,9 @@ abstract class BaseController
         if (!$ok($fromRaw)) {
             $fromRaw = $r->input('from');
         }
-        $tz = \Ownswitch\Support\Timezone::fromUser($this->user($r));
-        $to = $ok($toRaw) ? (string) $toRaw : \Ownswitch\Support\Timezone::today($tz);
-        $from = $ok($fromRaw) ? (string) $fromRaw : \Ownswitch\Support\Timezone::daysAgo($tz, $defaultDays);
+        $tz = \Onswitchopensips\Support\Timezone::fromUser($this->user($r));
+        $to = $ok($toRaw) ? (string) $toRaw : \Onswitchopensips\Support\Timezone::today($tz);
+        $from = $ok($fromRaw) ? (string) $fromRaw : \Onswitchopensips\Support\Timezone::daysAgo($tz, $defaultDays);
         if ($from > $to) {
             [$from, $to] = [$to, $from];
         }
@@ -134,13 +134,13 @@ abstract class BaseController
     protected function dateRangeUtc(Request $r, int $defaultDays = 7): array
     {
         [$from, $to] = $this->dateRange($r, $defaultDays);
-        $tz = \Ownswitch\Support\Timezone::fromUser($this->user($r));
-        [$fromUtc, $toUtc] = \Ownswitch\Support\Timezone::localDayRangeToUtc($from, $to, $tz);
+        $tz = \Onswitchopensips\Support\Timezone::fromUser($this->user($r));
+        [$fromUtc, $toUtc] = \Onswitchopensips\Support\Timezone::localDayRangeToUtc($from, $to, $tz);
         return [$from, $to, $fromUtc, $toUtc];
     }
 
     protected function userTimezone(Request $r): string
     {
-        return \Ownswitch\Support\Timezone::fromUser($this->user($r));
+        return \Onswitchopensips\Support\Timezone::fromUser($this->user($r));
     }
 }

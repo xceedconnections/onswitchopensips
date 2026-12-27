@@ -1,10 +1,10 @@
 {
-// Managed by Ownswitch installer (deploy/stages/60_cgrates.sh) - rendered from deploy/templates/cgrates.json.tpl
+// Managed by Onswitchopensips installer (deploy/stages/60_cgrates.sh) - rendered from deploy/templates/cgrates.json.tpl
 // CGRateS v0.10.x. DataDB = Redis (db index @@REDIS_CGR_DB@@), StorDB = MySQL database `cgrates`.
 // Every listener is bound to 127.0.0.1 and must never be exposed publicly.
 
 "general": {
-	"node_id": "ownswitch-cgr1",
+	"node_id": "onswitchopensips-cgr1",
 	"logger": "*syslog",
 	"log_level": 6,
 	"default_request_type": "*prepaid",

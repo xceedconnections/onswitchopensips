@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Repositories\BaseRepository;
-use Ownswitch\Repositories\ResellerRepository;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Repositories\BaseRepository;
+use Onswitchopensips\Repositories\ResellerRepository;
 
 final class ResellerController extends CrudController
 {

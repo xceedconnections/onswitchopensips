@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Reports;
+namespace Onswitchopensips\Services\Reports;
 
-use Ownswitch\Support\TenantScope;
-use Ownswitch\Support\Timezone;
+use Onswitchopensips\Support\TenantScope;
+use Onswitchopensips\Support\Timezone;
 use PDO;
 
 /**
@@ -101,7 +101,7 @@ final class CallSummaryService
 
     public function __construct(private PDO $pdo)
     {
-        (new \Ownswitch\Services\Cdr\CdrIdentityService($pdo))->ensureColumns();
+        (new \Onswitchopensips\Services\Cdr\CdrIdentityService($pdo))->ensureColumns();
     }
 
     /**

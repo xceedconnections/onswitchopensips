@@ -2,13 +2,13 @@
 # Eyebeam INVITE → "Forbidden" (SIP 403) after REGISTER works.
 # Usual causes: proxy_authorize realm mismatch ($fd vs Domain), or leftover billing.
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/fix-invite-forbidden.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
 cd "$SRC"
 git fetch origin main
@@ -51,7 +51,7 @@ text = re.sub(
 #    Replace whole if (!cgrates_auth()) { ... } else { ... } with a log line
 text = re.sub(
     r'if\s*\(\s*!cgrates_auth\s*\(\s*\)\s*\)\s*\{.*?\}\s*else\s*\{.*?\}',
-    'xlog("L_INFO", "OWNSWITCH: cgrates bypassed for $fU -> $rU\\n");',
+    'xlog("L_INFO", "ONSWITCHOPENSIPS: cgrates bypassed for $fU -> $rU\\n");',
     text,
     count=1,
     flags=re.S,
@@ -59,7 +59,7 @@ text = re.sub(
 # Or fail-open / fail-closed single if without else
 text = re.sub(
     r'if\s*\(\s*!cgrates_auth\s*\(\s*\)\s*\)\s*\{.*?\}\s*(?:cgrates_acc\s*\([^)]*\)\s*;)?',
-    'xlog("L_INFO", "OWNSWITCH: cgrates bypassed for $fU -> $rU\\n");',
+    'xlog("L_INFO", "ONSWITCHOPENSIPS: cgrates bypassed for $fU -> $rU\\n");',
     text,
     count=1,
     flags=re.S,
@@ -84,18 +84,18 @@ text = re.sub(
 )
 
 # 4) Log every initial INVITE decision point (insert once after consume_credentials if missing)
-if "OWNSWITCH INVITE" not in text:
+if "ONSWITCHOPENSIPS INVITE" not in text:
     text = text.replace(
         "consume_credentials();",
         'consume_credentials();\n'
-        '\t\txlog("L_WARN", "OWNSWITCH INVITE $fU -> $rU from $si auth=ok\\n");',
+        '\t\txlog("L_WARN", "ONSWITCHOPENSIPS INVITE $fU -> $rU from $si auth=ok\\n");',
         1,
     )
 
 # 5) Clearer 503 when no trunk
 text = text.replace(
     'send_reply(503, "No Route");',
-    'xlog("L_WARN", "OWNSWITCH no drouting for $rU\\n");\n'
+    'xlog("L_WARN", "ONSWITCHOPENSIPS no drouting for $rU\\n");\n'
     '\t\t\tsend_reply(503, "No Route");',
 )
 
@@ -110,7 +110,7 @@ else:
 PY
 
 echo "======== INVITE section (after) ========"
-grep -nE 'proxy_authorize|proxy_challenge|cgrates|OWNSWITCH|do_routing|send_reply\(403|No Route' "$CFG" | head -n 40 || true
+grep -nE 'proxy_authorize|proxy_challenge|cgrates|ONSWITCHOPENSIPS|do_routing|send_reply\(403|No Route' "$CFG" | head -n 40 || true
 
 opensips -c -f "$CFG"
 systemctl restart opensips
@@ -129,10 +129,10 @@ echo
 echo "################################################################"
 echo " 1) Eyebeam: Unregister → Register"
 echo " 2) Place one call"
-echo " 3) Run:  journalctl -u opensips -n 80 --no-pager | grep -iE 'OWNSWITCH|INVITE|403|503|auth|route'"
+echo " 3) Run:  journalctl -u opensips -n 80 --no-pager | grep -iE 'ONSWITCHOPENSIPS|INVITE|403|503|auth|route'"
 echo " Gateways now: ${GW}"
 if [[ "$GW" == "0" ]]; then
   echo " *** NO TRUNKS — PSTN will get 503 No Route. Add Trunks+Routes in portal, then:"
-  echo "   sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env php \$(readlink -f /opt/ownswitch/current)/bin/sync-opensips-trunks.php"
+  echo "   sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env php \$(readlink -f /opt/onswitchopensips/current)/bin/sync-opensips-trunks.php"
 fi
 echo "################################################################"

@@ -1,4 +1,4 @@
-# Ownswitch — Implementation Plan
+# Onswitchopensips — Implementation Plan
 
 Production-oriented multi-tenant VoIP billing platform (native PHP + MySQL), workflow inspired by MagnusBilling, with OpenSIPS, CGRateS, RTPengine, and optional OpenSIPS.
 

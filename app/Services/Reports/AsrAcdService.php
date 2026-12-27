@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Reports;
+namespace Onswitchopensips\Services\Reports;
 
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\Support\TenantScope;
 use PDO;
 
 /**
@@ -23,10 +23,10 @@ final class AsrAcdService
     public static function compute(int $attempts, int $answered, int $seconds): array
     {
         $asr = $attempts > 0
-            ? \Ownswitch\Services\Billing\RatingService::round(bcdiv(bcmul((string) $answered, '100', 10), (string) $attempts, 10), 2)
+            ? \Onswitchopensips\Services\Billing\RatingService::round(bcdiv(bcmul((string) $answered, '100', 10), (string) $attempts, 10), 2)
             : '0.00';
         $acd = $answered > 0
-            ? \Ownswitch\Services\Billing\RatingService::round(bcdiv((string) $seconds, (string) $answered, 10), 1)
+            ? \Onswitchopensips\Services\Billing\RatingService::round(bcdiv((string) $seconds, (string) $answered, 10), 1)
             : '0.0';
         return ['attempts' => $attempts, 'answered' => $answered, 'seconds' => $seconds, 'asr' => $asr, 'acd' => $acd];
     }

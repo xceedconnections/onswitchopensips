@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /**
  * Map ACC/CDR hangup initiator codes to SIP-trace labels (user vs trunk).

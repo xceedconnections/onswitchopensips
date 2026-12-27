@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # One-shot DB unblocker. Bypasses stale local trees and broken 015 qualify.
-# MUST run via curl (do not use an old copy under /opt/ownswitch-src):
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/emergency-db-fix.sh | sudo bash
+# MUST run via curl (do not use an old copy under /opt/onswitchopensips-src):
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/emergency-db-fix.sh | sudo bash
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root" >&2; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-OWN_OPT="${OWNSWITCH_OPT:-/opt/ownswitch}"
-OWN_ETC="${OWNSWITCH_ETC:-/etc/ownswitch}"
-ENV_FILE="${OWN_ETC}/ownswitch.env"
-RAW="https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main"
-REPO="${OWN_REPO_URL:-https://github.com/xceedconnections/OWNswitchOpensips.git}"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+OWN_OPT="${ONSWITCHOPENSIPS_OPT:-/opt/onswitchopensips}"
+OWN_ETC="${ONSWITCHOPENSIPS_ETC:-/etc/onswitchopensips}"
+ENV_FILE="${OWN_ETC}/onswitchopensips.env"
+RAW="https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main"
+REPO="${OWN_REPO_URL:-https://github.com/xceedconnections/onswitchopensips.git}"
 
 echo "== emergency-db-fix =="
 [[ -f "$ENV_FILE" ]] || { echo "FATAL: missing $ENV_FILE" >&2; exit 1; }
@@ -67,10 +67,10 @@ cp -f "$SRC/bin/migrate.php" "$CUR/bin/"
 
 MIG="$CUR/bin/migrate.php"
 echo "Migrate via $MIG"
-env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$MIG" --status || true
-if ! env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$MIG"; then
+env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$MIG" --status || true
+if ! env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$MIG"; then
   echo "FATAL: migrate still failed" >&2
   exit 1
 fi
-env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$MIG" --status || true
+env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$MIG" --status || true
 echo "OK — hard-refresh browser (Ctrl+Shift+R)"

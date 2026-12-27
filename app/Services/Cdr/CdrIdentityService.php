@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Cdr;
+namespace Onswitchopensips\Services\Cdr;
 
 use PDO;
 

@@ -14,8 +14,8 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 require $root . '/app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Services\Dial\IpSipUserResolver;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\Dial\IpSipUserResolver;
 
 $ip = isset($argv[1]) ? trim((string) $argv[1]) : '';
 $dst = isset($argv[2]) ? trim((string) $argv[2]) : '';

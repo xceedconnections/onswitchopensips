@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\System;
+namespace Onswitchopensips\Services\System;
 
 /**
  * Live host resource snapshot for the admin dashboard (CPU, RAM, disk, NIC throughput).

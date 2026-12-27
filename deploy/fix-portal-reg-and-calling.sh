@@ -2,15 +2,15 @@
 # 1) Portal "offline" while softphone is registered → deploy expires=INT fix
 # 2) Calls "user not registered" → enable drouting outbound
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/fix-portal-reg-and-calling.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
-ENV_FILE=/etc/ownswitch/ownswitch.env
+ENV_FILE=/etc/onswitchopensips/onswitchopensips.env
 cd "$SRC"
 git fetch origin main
 git reset --hard origin/main
@@ -32,15 +32,15 @@ if ! grep -q 'do_routing' "$CFG" || grep -q 'User not registered' "$CFG"; then
 fi
 
 echo "======== D) Sync trunks ========"
-CUR="$(readlink -f /opt/ownswitch/current)"
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-trunks.php" || true
+CUR="$(readlink -f /opt/onswitchopensips/current)"
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-trunks.php" || true
 mysql --protocol=socket -uroot opensips -e \
   "SELECT COUNT(*) AS gateways FROM dr_gateways; SELECT COUNT(*) AS rules FROM dr_rules;" 2>/dev/null || \
   echo "WARN: no drouting tables — outbound will 503/404"
 
 echo "======== E) Portal diagnose ========"
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/diagnose-sip-portal.php" || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/diagnose-sip-portal.php" || true
 
 echo
 echo "################################################################"

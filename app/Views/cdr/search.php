@@ -252,9 +252,9 @@ if ($laterCdr && $periodLabel === '') {
             $disp = (string) ($c['disposition'] ?? '');
             $why = trim((string) ($c['failure_reason'] ?? ''));
             $sipCode = (int) ($c['sip_response'] ?? 0);
-            $blockCode = \Ownswitch\Support\CapBlockNote::code($why);
+            $blockCode = \Onswitchopensips\Support\CapBlockNote::code($why);
             if ($blockCode === null && $sipCode === 402) {
-                $blockCode = \Ownswitch\Support\CapBlockNote::isReserveRestricted($why) ? 'R-R' : 'N-B';
+                $blockCode = \Onswitchopensips\Support\CapBlockNote::isReserveRestricted($why) ? 'R-R' : 'N-B';
             }
             if ($disp === 'SUSPENDED' || $blockCode === 'SUSP' || stripos($why, 'Account Suspended') !== false) {
                 $resultText = 'Suspended';
@@ -321,7 +321,7 @@ if ($laterCdr && $periodLabel === '') {
                 <?php else: ?>
                 <td class="os-num os-mono"><?= e(fmt_duration($c['duration_billable_customer'] ?? 0)) ?></td>
                 <?php endif; ?>
-                <td class="small"><?= e(\Ownswitch\Support\HangupSide::label(isset($c['hangup_initiator']) ? (string) $c['hangup_initiator'] : null)) ?></td>
+                <td class="small"><?= e(\Onswitchopensips\Support\HangupSide::label(isset($c['hangup_initiator']) ? (string) $c['hangup_initiator'] : null)) ?></td>
                 <?php if ($staff): ?><td class="os-mono small"><?= e($c['source_ip'] ?? '—') ?></td><?php endif; ?>
                 <td class="os-mono"><?= e($c['customer_initial'] ?? '—') ?>/<?= e($c['customer_subsequent'] ?? '—') ?></td>
                 <td class="os-num os-mono"><?= e($c['customer_charge']) ?></td>

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Sip;
+namespace Onswitchopensips\Services\Sip;
 
 /**
  * VoIP signalling latency via SIP OPTIONS RTT (Magnus-style Live ms).
@@ -211,7 +211,7 @@ final class SipOptionsProbe
         stream_set_blocking($sock, false);
 
         $branch = 'z9hG4bK' . bin2hex(random_bytes(6));
-        $callId = bin2hex(random_bytes(8)) . '@ownswitch';
+        $callId = bin2hex(random_bytes(8)) . '@onswitchopensips';
         $tag = bin2hex(random_bytes(4));
         // Via/Contact must be OUR public IP (not the peer). Wrong Via breaks many Asterisk replies.
         $fromHost = self::localSipHost($ip);
@@ -226,7 +226,7 @@ final class SipOptionsProbe
             . "Call-ID: {$callId}\r\n"
             . "CSeq: 1 OPTIONS\r\n"
             . "Contact: <sip:options@{$fromHost}:5060>\r\n"
-            . "User-Agent: Ownswitch\r\n"
+            . "User-Agent: Onswitchopensips\r\n"
             . "Accept: application/sdp\r\n"
             . "Content-Length: 0\r\n"
             . "\r\n";
@@ -299,11 +299,11 @@ final class SipOptionsProbe
     private static function localSipHost(string $fallbackPeerIp): string
     {
         try {
-            $pub = trim((string) \Ownswitch\App::config('app.integrations.opensips.public_ip', ''));
+            $pub = trim((string) \Onswitchopensips\App::config('app.integrations.opensips.public_ip', ''));
             if ($pub !== '' && filter_var($pub, FILTER_VALIDATE_IP)) {
                 return $pub;
             }
-            $dom = trim((string) \Ownswitch\App::config('app.integrations.opensips.sip_domain', ''));
+            $dom = trim((string) \Onswitchopensips\App::config('app.integrations.opensips.sip_domain', ''));
             if ($dom !== '' && filter_var($dom, FILTER_VALIDATE_IP)) {
                 return $dom;
             }

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Dial;
+namespace Onswitchopensips\Services\Dial;
 
-use Ownswitch\Services\System\AsrCooldownFirewallService;
-use Ownswitch\Support\SipHosts;
+use Onswitchopensips\Services\System\AsrCooldownFirewallService;
+use Onswitchopensips\Support\SipHosts;
 use PDO;
 
 /**
@@ -164,7 +164,7 @@ final class AsrCooldownService
                 $cleared++;
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] asr_cooldown clearAllBlocks: ' . $e->getMessage());
+            error_log('[onswitchopensips] asr_cooldown clearAllBlocks: ' . $e->getMessage());
         }
         return ['cleared' => $cleared, 'unblocked_fw' => $unblockedFw];
     }
@@ -267,7 +267,7 @@ final class AsrCooldownService
             $st->execute([$window]);
             $rows = $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] asr_cooldown scan: ' . $e->getMessage());
+            error_log('[onswitchopensips] asr_cooldown scan: ' . $e->getMessage());
             return ['enabled' => true, 'scanned' => 0, 'tripped' => 0, 'window_min' => $window];
         }
 
@@ -368,7 +368,7 @@ final class AsrCooldownService
                 if ($res['ok']) {
                     $unblockedFw++;
                 } else {
-                    error_log('[ownswitch] asr fw unblock fail user=' . $user . ' ' . $res['detail']);
+                    error_log('[onswitchopensips] asr fw unblock fail user=' . $user . ' ' . $res['detail']);
                 }
                 // Only sweep by-IP when no other active cool-down still needs that IP.
                 foreach ($ips as $one) {
@@ -382,7 +382,7 @@ final class AsrCooldownService
                 $expired++;
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] asr_cooldown expireBlocks: ' . $e->getMessage());
+            error_log('[onswitchopensips] asr_cooldown expireBlocks: ' . $e->getMessage());
         }
         // Keep iptables DROPs present if ufw/netfilter was reloaded.
         try {
@@ -462,7 +462,7 @@ final class AsrCooldownService
                 ];
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] asr_cooldown listActiveBlocks: ' . $e->getMessage());
+            error_log('[onswitchopensips] asr_cooldown listActiveBlocks: ' . $e->getMessage());
         }
         return $out;
     }
@@ -564,16 +564,16 @@ final class AsrCooldownService
             $res = $fw->block($user, $ipCsv);
             $fwOk = $res['ok'];
             if (!$fwOk) {
-                error_log('[ownswitch] asr fw block fail user=' . $user . ' ip=' . $ipCsv . ' ' . $res['detail']);
+                error_log('[onswitchopensips] asr fw block fail user=' . $user . ' ip=' . $ipCsv . ' ' . $res['detail']);
             }
         } elseif ($ips !== []) {
-            error_log('[ownswitch] ASR cool-down skip fw protected ips user=' . $user . ' ips=' . implode(',', $ips));
+            error_log('[onswitchopensips] ASR cool-down skip fw protected ips user=' . $user . ' ips=' . implode(',', $ips));
         } else {
-            error_log('[ownswitch] ASR cool-down user=' . $user . ' no source IP for firewall block');
+            error_log('[onswitchopensips] ASR cool-down user=' . $user . ' no source IP for firewall block');
         }
         $this->persistBlock($user, $until, $asr, $attempts, $rplan, $ipCsv, $fwOk);
         error_log(sprintf(
-            '[ownswitch] ASR cool-down user=%s asr=%d%% attempts=%d rplan=%d block=%ds ip=%s fw=%s',
+            '[onswitchopensips] ASR cool-down user=%s asr=%d%% attempts=%d rplan=%d block=%ds ip=%s fw=%s',
             $user,
             $asr,
             $attempts,
@@ -772,7 +772,7 @@ final class AsrCooldownService
                  ON DUPLICATE KEY UPDATE reset_unix = VALUES(reset_unix)'
             )->execute([$user, $now]);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] asr_cooldown markObserveStart: ' . $e->getMessage());
+            error_log('[onswitchopensips] asr_cooldown markObserveStart: ' . $e->getMessage());
         }
     }
 
@@ -858,7 +858,7 @@ final class AsrCooldownService
                  ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
             );
         } catch (\Throwable $e) {
-            error_log('[ownswitch] asr_cooldown_observe ensure: ' . $e->getMessage());
+            error_log('[onswitchopensips] asr_cooldown_observe ensure: ' . $e->getMessage());
         }
     }
 
@@ -928,7 +928,7 @@ final class AsrCooldownService
                 $fwOk ? 1 : 0,
             ]);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] asr_cooldown persistBlock: ' . $e->getMessage());
+            error_log('[onswitchopensips] asr_cooldown persistBlock: ' . $e->getMessage());
         }
     }
 
@@ -988,7 +988,7 @@ final class AsrCooldownService
             self::$schemaReady = true;
             $this->ensureObserveTable();
         } catch (\Throwable $e) {
-            error_log('[ownswitch] asr_cooldown_blocks ensure: ' . $e->getMessage());
+            error_log('[onswitchopensips] asr_cooldown_blocks ensure: ' . $e->getMessage());
         }
     }
 

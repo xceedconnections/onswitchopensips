@@ -2,13 +2,13 @@
 # After From-user rewrite, Asterisk still 403s when From domain is the
 # customer FQDN (voip.xceed…). Use gateway host ($rd after do_routing) as From domain.
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/fix-from-domain-trunk.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
 cd "$SRC"
 git fetch origin main
@@ -62,7 +62,7 @@ route[apply_outbound_cid] {
 	# Always set From to user@trunk-host when dialing off-net (do_routing already set $rd)
 	remove_hf("From");
 	append_hf("From: <sip:$var(user)@$var(dom)>;tag=$ft\r\n");
-	xlog("L_WARN", "OWNSWITCH outbound From → sip:$var(user)@$var(dom) (dst=$rU gw=$rd)\n");
+	xlog("L_WARN", "ONSWITCHOPENSIPS outbound From → sip:$var(user)@$var(dom) (dst=$rU gw=$rd)\n");
 }
 '''
 
@@ -115,9 +115,9 @@ echo
 echo "################################################################"
 echo " Re-register Eyebeam, dial ONE test call."
 echo " Then run:"
-echo "   grep -E 'OWNSWITCH outbound|status:|403|486|183|200' /var/log/syslog | tail -n 40"
+echo "   grep -E 'ONSWITCHOPENSIPS outbound|status:|403|486|183|200' /var/log/syslog | tail -n 40"
 echo
-echo " Expect: OWNSWITCH outbound From → DID@<trunk-ip-or-host>"
+echo " Expect: ONSWITCHOPENSIPS outbound From → DID@<trunk-ip-or-host>"
 echo " NOT …@voip.xceedconnections.com"
 echo
 echo " CallerID note: owner rpid is 12138007447 — same as the number you dial."

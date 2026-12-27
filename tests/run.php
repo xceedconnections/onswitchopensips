@@ -15,16 +15,16 @@ if (PHP_SAPI !== 'cli') {
 }
 
 // Tests must never touch a real database or a developer's .env.
-putenv('OWNSWITCH_ENV_FILE=' . __DIR__ . '/.nonexistent.env');
+putenv('ONSWITCHOPENSIPS_ENV_FILE=' . __DIR__ . '/.nonexistent.env');
 putenv('APP_KEY=0123456789abcdef0123456789abcdef0123456789abcdef');
 putenv('APP_DEBUG=true');
 
 require __DIR__ . '/../app/bootstrap.php';
 require __DIR__ . '/TestCase.php';
 
-use Ownswitch\Tests\AssertionFailed;
-use Ownswitch\Tests\SkipTest;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Tests\AssertionFailed;
+use Onswitchopensips\Tests\SkipTest;
+use Onswitchopensips\Tests\TestCase;
 
 $verbose = in_array('--verbose', $argv, true);
 $filter = null;

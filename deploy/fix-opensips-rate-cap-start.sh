@@ -1,26 +1,26 @@
 #!/usr/bin/env bash
 # Emergency: OpenSIPS down because check_rate_cap called undefined apply_ruri_strip.
 #
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/fix-opensips-rate-cap-start.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/fix-opensips-rate-cap-start.sh | sudo bash
 # Or:
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/fix-opensips-rate-cap-start.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
 cd "$SRC"
 git fetch origin main
 git reset --hard origin/main
 
 chattr -i "$CFG" 2>/dev/null || true
-cp -a "$CFG" "/var/backups/ownswitch-config/opensips.cfg.pre-capfix.$(date -u +%Y%m%dT%H%M%SZ)" 2>/dev/null \
-  || { mkdir -p /var/backups/ownswitch-config; cp -a "$CFG" "/var/backups/ownswitch-config/opensips.cfg.pre-capfix.$(date -u +%Y%m%dT%H%M%SZ)"; }
+cp -a "$CFG" "/var/backups/onswitchopensips-config/opensips.cfg.pre-capfix.$(date -u +%Y%m%dT%H%M%SZ)" 2>/dev/null \
+  || { mkdir -p /var/backups/onswitchopensips-config; cp -a "$CFG" "/var/backups/onswitchopensips-config/opensips.cfg.pre-capfix.$(date -u +%Y%m%dT%H%M%SZ)"; }
 
 PHP_BIN="$(command -v php || echo /usr/bin/php)"
-CAP_SCRIPT=/opt/ownswitch/current/bin/dial-cap-check.php
+CAP_SCRIPT=/opt/onswitchopensips/current/bin/dial-cap-check.php
 MOD_DIR="$(dirname "$(find /usr/lib -type f -name tm.so -path '*opensips/modules*' 2>/dev/null | head -n1)")"
 HAS_EXEC=0
 [[ -f "${MOD_DIR}/exec.so" ]] && HAS_EXEC=1

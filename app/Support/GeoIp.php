@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /**
  * Country / city / ISP for an IP.
@@ -29,7 +29,7 @@ final class GeoIp
                 return $hit + $empty;
             }
         }
-        $file = sys_get_temp_dir() . '/ownswitch_geo_' . md5($ip) . '.json';
+        $file = sys_get_temp_dir() . '/onswitchopensips_geo_' . md5($ip) . '.json';
         if (is_file($file) && (time() - (int) filemtime($file)) < 86400) {
             $j = json_decode((string) file_get_contents($file), true);
             if (is_array($j) && ($j['country'] ?? '') !== '' && ($j['country'] ?? '') !== 'Unknown') {
@@ -113,7 +113,7 @@ final class GeoIp
             }
         }
         $ctx = stream_context_create([
-            'http' => ['timeout' => 3, 'ignore_errors' => true, 'header' => "User-Agent: Ownswitch/1.0\r\n"],
+            'http' => ['timeout' => 3, 'ignore_errors' => true, 'header' => "User-Agent: Onswitchopensips/1.0\r\n"],
             'ssl' => ['verify_peer' => true, 'verify_peer_name' => true],
         ]);
         $raw = @file_get_contents($url, false, $ctx);

@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Sip;
+namespace Onswitchopensips\Services\Sip;
 
-use Ownswitch\App;
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Support\SipHosts;
+use Onswitchopensips\App;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Support\SipHosts;
 
 /**
  * Live presence + SIP OPTIONS RTT for portal SIP Users.

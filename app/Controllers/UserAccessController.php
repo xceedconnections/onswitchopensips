@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Access\FeatureVisibilityService;
-use Ownswitch\Services\Access\UserAccessService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Access\FeatureVisibilityService;
+use Onswitchopensips\Services\Access\UserAccessService;
 
 /** Admin User Access: create sub-admin users and restrict their menus. */
 final class UserAccessController extends BaseController

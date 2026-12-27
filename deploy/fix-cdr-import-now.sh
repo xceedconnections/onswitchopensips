@@ -2,22 +2,22 @@
 # ACC has rows but src/dst NULL → importer skipped them and advanced last_id.
 # Fix $acc_extra timing, reset import cursor, re-import into portal.
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/fix-cdr-import-now.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
-ENV_FILE=/etc/ownswitch/ownswitch.env
+ENV_FILE=/etc/onswitchopensips/onswitchopensips.env
 cd "$SRC"
 git fetch origin main
 git reset --hard origin/main
 chattr -i "$CFG" 2>/dev/null || true
 
 PW=""
-[[ -f /etc/ownswitch/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/ownswitch/secrets/mysql_opensips_password)"
+[[ -f /etc/onswitchopensips/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/onswitchopensips/secrets/mysql_opensips_password)"
 [[ -n "$PW" ]] || PW="opensips"
 DB_URL="$(python3 -c "import urllib.parse,sys; print('mysql://opensips:%s@127.0.0.1/opensips'%urllib.parse.quote(sys.argv[1],safe=''))" "$PW")"
 
@@ -77,13 +77,13 @@ text2 = re.sub(
 text = text2
 
 # Also set extras right before t_relay (covers late RURI / safety)
-if "OWNSWITCH acc_extra before relay" not in text:
+if "ONSWITCHOPENSIPS acc_extra before relay" not in text:
     text = re.sub(
         r'([ \t]*)(t_on_reply\("handle_reply"\)\s*;)',
         r'\1$acc_extra(src) = $fU;\n'
         r'\1$acc_extra(dst) = $dlg_val(os_dst);\n'
         r'\1$acc_extra(ip) = $si;\n'
-        r'\1xlog("L_INFO", "OWNSWITCH acc_extra before relay src=$fU dst=$dlg_val(os_dst)\\n");\n'
+        r'\1xlog("L_INFO", "ONSWITCHOPENSIPS acc_extra before relay src=$fU dst=$dlg_val(os_dst)\\n");\n'
         r'\1\2',
         text,
         count=2,
@@ -102,9 +102,9 @@ systemctl is-active opensips
 
 echo "======== Deploy importer fix + reset cursor ========"
 bash "$SRC/deploy/refresh-ui.sh"
-CUR="$(readlink -f /opt/ownswitch/current)"
+CUR="$(readlink -f /opt/onswitchopensips/current)"
 PDB=$(grep -E '^DB_DATABASE=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || true)
-PDB="${PDB:-ownswitch}"
+PDB="${PDB:-onswitchopensips}"
 
 mysql --protocol=socket -uroot "$PDB" -e \
   "CREATE TABLE IF NOT EXISTS opensips_acc_import_state (
@@ -117,10 +117,10 @@ mysql --protocol=socket -uroot "$PDB" -e \
 
 # Backfill NULL src/dst on existing ACC rows from callid is impossible —
 # at least ensure worker can import with placeholders (new mapRow).
-systemctl restart ownswitch-worker 2>/dev/null || true
+systemctl restart onswitchopensips-worker 2>/dev/null || true
 
 echo "======== Import now ========"
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/worker_cdr.php" --limit=500
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/worker_cdr.php" --limit=500
 
 echo "======== Results ========"
 mysql --protocol=socket -uroot opensips -e \

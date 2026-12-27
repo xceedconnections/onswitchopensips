@@ -2,16 +2,16 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\System;
+namespace Onswitchopensips\Services\System;
 
 /**
  * Settings → Backup/Restore. Uses root helper for mysqldump / mysql restore.
- * Archives live in /var/lib/ownswitch/backups as ownswitch-backup-YYYYMMDD-HHMMSS.tar.gz
+ * Archives live in /var/lib/onswitchopensips/backups as onswitchopensips-backup-YYYYMMDD-HHMMSS.tar.gz
  */
 final class BackupRestoreService
 {
-    private const BIN = '/usr/local/sbin/ownswitch-backup';
-    private const DIR = '/var/lib/ownswitch/backups';
+    private const BIN = '/usr/local/sbin/onswitchopensips-backup';
+    private const DIR = '/var/lib/onswitchopensips/backups';
 
     /** @return array{ok:bool,detail:string,helper:bool,backup_dir:string,count:int} */
     public function status(): array
@@ -79,7 +79,7 @@ final class BackupRestoreService
         if (!is_file(self::BIN)) {
             return [
                 'ok' => false,
-                'detail' => 'Backup helper is not installed. As root run: sudo bash /opt/ownswitch-src/deploy/install-backup-helper.sh',
+                'detail' => 'Backup helper is not installed. As root run: sudo bash /opt/onswitchopensips-src/deploy/install-backup-helper.sh',
                 'file' => null,
             ];
         }
@@ -103,7 +103,7 @@ final class BackupRestoreService
         if (!is_file(self::BIN)) {
             return [
                 'ok' => false,
-                'detail' => 'Backup helper is not installed. As root run: sudo bash /opt/ownswitch-src/deploy/install-backup-helper.sh',
+                'detail' => 'Backup helper is not installed. As root run: sudo bash /opt/onswitchopensips-src/deploy/install-backup-helper.sh',
             ];
         }
         @set_time_limit(0);
@@ -121,7 +121,7 @@ final class BackupRestoreService
         if ($path === null || !is_file($path)) {
             return ['ok' => false, 'detail' => 'Backup not found: ' . $file];
         }
-        // Portal owns /var/lib/ownswitch/backups — unlink directly when possible.
+        // Portal owns /var/lib/onswitchopensips/backups — unlink directly when possible.
         if (@unlink($path)) {
             return ['ok' => true, 'detail' => 'Deleted ' . $file . '.'];
         }
@@ -182,7 +182,7 @@ final class BackupRestoreService
             if (!preg_match('/\.tar\.gz$/i', $base)) {
                 return ['ok' => false, 'detail' => 'Upload must be a .tar.gz backup archive.', 'file' => null];
             }
-            $base = 'ownswitch-backup-' . gmdate('Ymd-His') . '.tar.gz';
+            $base = 'onswitchopensips-backup-' . gmdate('Ymd-His') . '.tar.gz';
         }
         if (!is_dir(self::DIR) && !@mkdir(self::DIR, 0750, true)) {
             // Helper create ensures dir; try status to create via sudo.
@@ -222,12 +222,12 @@ final class BackupRestoreService
 
     public function isSafeName(string $name): bool
     {
-        return (bool) preg_match('/^ownswitch-backup-\d{8}-\d{6}\.tar\.gz$/', $name);
+        return (bool) preg_match('/^onswitchopensips-backup-\d{8}-\d{6}\.tar\.gz$/', $name);
     }
 
     private function labelFromName(string $name, int $mtime): string
     {
-        if (preg_match('/^ownswitch-backup-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})\.tar\.gz$/', $name, $m)) {
+        if (preg_match('/^onswitchopensips-backup-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})\.tar\.gz$/', $name, $m)) {
             return sprintf('%s-%s-%s %s:%s:%s UTC', $m[1], $m[2], $m[3], $m[4], $m[5], $m[6]);
         }
         return $mtime > 0 ? gmdate('Y-m-d H:i:s', $mtime) . ' UTC' : $name;

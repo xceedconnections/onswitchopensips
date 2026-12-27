@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Fix ghost "Connected" Live Calls + ensure MI hangup works.
-#   sudo bash /opt/ownswitch-src/deploy/fix-live-calls-dialogs.sh
+#   sudo bash /opt/onswitchopensips-src/deploy/fix-live-calls-dialogs.sh
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
 cd "$SRC"
 git fetch origin main && git reset --hard origin/main
 
@@ -15,7 +15,7 @@ if ! bash "$SRC/deploy/install.sh" --only 50 --yes --non-interactive; then
 fi
 bash "$SRC/deploy/refresh-ui.sh"
 
-ENV_FILE=/etc/ownswitch/ownswitch.env
+ENV_FILE=/etc/onswitchopensips/onswitchopensips.env
 # Ensure MI HTTP URL for portal hangup / dlg_list (ringing + connected)
 if [[ -f "$ENV_FILE" ]]; then
   if ss -H -ltn 'sport = :8888' 2>/dev/null | grep -q .; then

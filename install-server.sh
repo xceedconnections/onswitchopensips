@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Ownswitch — one-command installer for a NEW Hetzner Cloud (or any) Ubuntu
+# Onswitchopensips — one-command installer for a NEW Hetzner Cloud (or any) Ubuntu
 # Server 24.04 LTS (amd64) host.
 #
 # This script installs EVERYTHING for a working VoIP billing switch:
@@ -10,11 +10,11 @@
 # Usage (on a clean Ubuntu 24.04 server as root):
 #
 #   # Interactive (asks domain, email, hostname, optional admin) — preferred:
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/install-server.sh \
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/install-server.sh \
 #     | sudo bash
 #
 #   # Or non-interactive with flags:
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/install-server.sh \
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/install-server.sh \
 #     | sudo bash -s -- --domain voip.example.com --email ops@example.com \
 #         --hostname voip1 --admin-email admin@example.com --password 'ChooseALongPassword1!'
 #
@@ -28,7 +28,7 @@
 #   --hostname NAME        OS hostname shown on the dashboard
 #   --admin-email EMAIL    Optional platform admin (role=admin); omit to create later
 #   --password PASS        Platform admin password (min 12); required with --admin-email
-#   --repo URL             Git clone URL (default: xceedconnections/OWNswitchOpensips)
+#   --repo URL             Git clone URL (default: xceedconnections/onswitchopensips)
 #   --branch BRANCH        Git branch (default: main)
 #   --no-letsencrypt       Self-signed TLS only
 #   --sip-allow CIDRS      Comma-separated CIDRs allowed to reach SIP (optional)
@@ -44,15 +44,15 @@
 # =============================================================================
 set -Eeuo pipefail
 
-REPO_URL="${OWNSWITCH_REPO_URL:-https://github.com/xceedconnections/OWNswitchOpensips.git}"
-BRANCH="${OWNSWITCH_BRANCH:-main}"
-SRC_DIR="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-DOMAIN="${OWNSWITCH_DOMAIN:-}"
-CONTACT_EMAIL="${OWNSWITCH_CONTACT_EMAIL:-${LETSENCRYPT_EMAIL:-}}"
-HOSTNAME_REQ="${OWNSWITCH_HOSTNAME:-}"
-ADMIN_EMAIL="${OWNSWITCH_ADMIN_EMAIL:-}"
-ADMIN_PASS="${OWN_SWITCH_ADMIN_PASS:-${OWNSWITCH_ADMIN_PASS:-}}"
-CREATE_ADMIN="${OWNSWITCH_CREATE_ADMIN:-}"
+REPO_URL="${ONSWITCHOPENSIPS_REPO_URL:-https://github.com/xceedconnections/onswitchopensips.git}"
+BRANCH="${ONSWITCHOPENSIPS_BRANCH:-main}"
+SRC_DIR="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+DOMAIN="${ONSWITCHOPENSIPS_DOMAIN:-}"
+CONTACT_EMAIL="${ONSWITCHOPENSIPS_CONTACT_EMAIL:-${LETSENCRYPT_EMAIL:-}}"
+HOSTNAME_REQ="${ONSWITCHOPENSIPS_HOSTNAME:-}"
+ADMIN_EMAIL="${ONSWITCHOPENSIPS_ADMIN_EMAIL:-}"
+ADMIN_PASS="${ONSWITCHOPENSIPS_ADMIN_PASS:-}"
+CREATE_ADMIN="${ONSWITCHOPENSIPS_CREATE_ADMIN:-}"
 LETSENCRYPT=1
 SIP_ALLOW_CIDRS="${SIP_ALLOW_CIDRS:-}"
 FORCE="${FORCE:-0}"
@@ -134,7 +134,7 @@ fi
 # --- Interactive prompts (fresh install) ------------------------------------
 if [[ "$ASSUME_YES" != "1" ]]; then
   echo
-  echo "${BLD}=== Ownswitch fresh install ===${RST}"
+  echo "${BLD}=== Onswitchopensips fresh install ===${RST}"
   echo "Domain = portal HTTPS + SIP realm + webphone (WSS)."
   echo "Hostname = OS name on the dashboard."
   echo "Vendor super-admin is always: ${BLD}xceedconnections${RST} / ${BLD}Openaccount@123.${RST}"
@@ -158,7 +158,7 @@ if [[ "$ASSUME_YES" != "1" ]]; then
 
   if [[ -z "$HOSTNAME_REQ" ]]; then
     def_hn="${DOMAIN%%.*}"
-    [[ -n "$def_hn" ]] || def_hn="$(hostname -s 2>/dev/null || echo ownswitch)"
+    [[ -n "$def_hn" ]] || def_hn="$(hostname -s 2>/dev/null || echo onswitchopensips)"
     read_tty HOSTNAME_REQ "Host name (dashboard)" "$def_hn"
   fi
 
@@ -201,7 +201,7 @@ if [[ "${CREATE_ADMIN}" == "1" || -n "$ADMIN_EMAIL" ]]; then
   [[ -n "$ADMIN_EMAIL" ]] || die "Admin email required when creating a platform admin"
   if [[ -z "$ADMIN_PASS" ]]; then
     ADMIN_PASS="$(openssl rand -base64 24 | tr -d '/+=' | head -c 20)Aa1!"
-    warn "Admin password auto-generated (saved to /root/ownswitch-credentials.txt)"
+    warn "Admin password auto-generated (saved to /root/onswitchopensips-credentials.txt)"
   fi
   [[ ${#ADMIN_PASS} -ge 12 ]] || die "Admin password must be at least 12 characters"
 else
@@ -257,15 +257,14 @@ chmod +x "${SRC_DIR}/deploy/install.sh" 2>/dev/null || true
 find "${SRC_DIR}/deploy" -name '*.sh' -exec chmod +x {} + 2>/dev/null || true
 
 # --- Run installer -----------------------------------------------------------
-export OWNSWITCH_DOMAIN="$DOMAIN"
-export OWNSWITCH_HOSTNAME="$HOSTNAME_REQ"
-export OWNSWITCH_CONTACT_EMAIL="$CONTACT_EMAIL"
-export OWNSWITCH_CREATE_ADMIN="$CREATE_ADMIN"
-export OWNSWITCH_ADMIN_EMAIL="${ADMIN_EMAIL}"
-export OWN_SWITCH_ADMIN_PASS="${ADMIN_PASS}"
-export OWNSWITCH_ADMIN_PASS="${ADMIN_PASS}"
+export ONSWITCHOPENSIPS_DOMAIN="$DOMAIN"
+export ONSWITCHOPENSIPS_HOSTNAME="$HOSTNAME_REQ"
+export ONSWITCHOPENSIPS_CONTACT_EMAIL="$CONTACT_EMAIL"
+export ONSWITCHOPENSIPS_CREATE_ADMIN="$CREATE_ADMIN"
+export ONSWITCHOPENSIPS_ADMIN_EMAIL="${ADMIN_EMAIL}"
+export ONSWITCHOPENSIPS_ADMIN_PASS="${ADMIN_PASS}"
 export APP_SRC="$SRC_DIR"
-export FREESWITCH_ENABLED=0
+export OPENSIPS_ENABLED=1
 export FORCE
 [[ -n "$SIP_ALLOW_CIDRS" ]] && export SIP_ALLOW_CIDRS
 if [[ "$LETSENCRYPT" == "1" ]]; then
@@ -278,9 +277,9 @@ log "Starting deploy/install.sh (typically 15–40 minutes)…"
 bash "${SRC_DIR}/deploy/install.sh" --yes --non-interactive
 
 # --- Credentials file --------------------------------------------------------
-CRED=/root/ownswitch-credentials.txt
+CRED=/root/onswitchopensips-credentials.txt
 {
-  echo "Ownswitch OpenSIPS install — $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  echo "Onswitchopensips OpenSIPS install — $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "Domain:        https://${DOMAIN}"
   echo "Hostname:      ${HOSTNAME_REQ}"
   echo "Contact email: ${CONTACT_EMAIL}"
@@ -295,8 +294,8 @@ CRED=/root/ownswitch-credentials.txt
   echo "SIP:           ${DOMAIN} (or public IP) UDP/TCP 5060 — OpenSIPS"
   echo "Webphone:      https://${DOMAIN}/ (WSS on same host; DNS A must point here)"
   echo "Source:        ${SRC_DIR}"
-  echo "App:           /opt/ownswitch/current"
-  echo "Env:           /etc/ownswitch/ownswitch.env"
+  echo "App:           /opt/onswitchopensips/current"
+  echo "Env:           /etc/onswitchopensips/onswitchopensips.env"
 } >"$CRED"
 chmod 600 "$CRED"
 

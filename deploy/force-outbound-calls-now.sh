@@ -2,15 +2,15 @@
 # Eyebeam registered + portal REGISTERED but INVITE → 404 "User not registered"
 # = live opensips.cfg still REGISTER-only OR broken drouting modparams.
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/force-outbound-calls-now.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
-ENV_FILE=/etc/ownswitch/ownswitch.env
+ENV_FILE=/etc/onswitchopensips/onswitchopensips.env
 cd "$SRC"
 git fetch origin main
 git reset --hard origin/main
@@ -22,7 +22,7 @@ grep -nE 'do_routing|User not registered|gw_attrs_avp|loadmodule "dialog|loadmod
 
 echo "======== Sanitize / repair opensips.cfg ========"
 PW=""
-[[ -f /etc/ownswitch/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/ownswitch/secrets/mysql_opensips_password)"
+[[ -f /etc/onswitchopensips/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/onswitchopensips/secrets/mysql_opensips_password)"
 [[ -n "$PW" ]] || PW="opensips"
 DB_URL="$(python3 -c "import urllib.parse,sys; print('mysql://opensips:%s@127.0.0.1/opensips'%urllib.parse.quote(sys.argv[1],safe=''))" "$PW")"
 MOD_DIR="$(dirname "$(find /usr/lib -type f -name tm.so -path '*opensips/modules*' 2>/dev/null | head -1)")"
@@ -341,7 +341,7 @@ echo "======== opensips -c ========"
 opensips -c -f "$CFG"
 
 install -d /etc/systemd/system/opensips.service.d
-cat >/etc/systemd/system/opensips.service.d/ownswitch.conf <<EOF
+cat >/etc/systemd/system/opensips.service.d/onswitchopensips.conf <<EOF
 [Service]
 Type=simple
 ExecStart=
@@ -364,10 +364,10 @@ mysql --protocol=socket -uroot opensips -e \
   2>/dev/null || true
 
 echo "======== Sync trunks / SIP users ========"
-CUR="$(readlink -f /opt/ownswitch/current)"
+CUR="$(readlink -f /opt/onswitchopensips/current)"
 bash "$SRC/deploy/refresh-ui.sh" || true
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-trunks.php" || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-trunks.php" || true
 
 echo "======== drouting rows ========"
 mysql --protocol=socket -uroot opensips -e \
@@ -384,6 +384,6 @@ echo " Softphone: Unregister → Register again in Eyebeam, then dial."
 echo " PSTN needs gateways>0 (currently: ${GW})."
 if [[ "${GW}" == "0" ]]; then
   echo " ADD portal Trunks + Routes, then:"
-  echo "   sudo -u ownswitch env OWNSWITCH_ENV_FILE=$ENV_FILE php $CUR/bin/sync-opensips-trunks.php"
+  echo "   sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=$ENV_FILE php $CUR/bin/sync-opensips-trunks.php"
 fi
 echo "################################################################"

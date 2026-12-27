@@ -6,13 +6,13 @@
 # - Shows opensips.location so you can prove REGISTER hit THIS OpenSIPS
 #
 # Usage:
-#   sudo bash /opt/ownswitch-src/deploy/fix-vicidial-register-portal.sh [username]
+#   sudo bash /opt/onswitchopensips-src/deploy/fix-vicidial-register-portal.sh [username]
 set -Eeuo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
 USER="${1:-}"
-OWN_OPT="${OWN_OPT:-/opt/ownswitch}"
+OWN_OPT="${OWN_OPT:-/opt/onswitchopensips}"
 
 echo "======== Fix ViciDial / Dynamic REGISTER → portal Live ========"
 
@@ -25,7 +25,7 @@ fi
 
 CUR="$(readlink -f "$OWN_OPT/current" 2>/dev/null || true)"
 if [[ -z "$CUR" || ! -f "$CUR/app/Controllers/SipUserController.php" ]]; then
-  echo "FATAL: /opt/ownswitch/current missing SipUserController" >&2
+  echo "FATAL: /opt/onswitchopensips/current missing SipUserController" >&2
   exit 1
 fi
 
@@ -75,7 +75,7 @@ fi
 
 # 4) Re-push SIP users (passwords → subscriber)
 if [[ -f "$CUR/bin/sync-opensips-sip-users.php" ]]; then
-  sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env \
+  sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env \
     php "$CUR/bin/sync-opensips-sip-users.php" || true
   echo "OK: sync-opensips-sip-users"
 fi
@@ -115,5 +115,5 @@ echo "If location has no LIVE row for the user, Asterisk is NOT registered here"
 echo "(wrong host, still banned elsewhere, or auth failing) — portal cannot invent it."
 echo
 echo "Prove portal view:"
-echo "  sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env \\"
+echo "  sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env \\"
 echo "    php $CUR/bin/diagnose-sip-portal.php"

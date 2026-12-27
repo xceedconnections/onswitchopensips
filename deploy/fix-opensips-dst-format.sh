@@ -111,7 +111,7 @@ PY
 
 # Ensure OpenSIPS subscriber.dst_format
 PW=""
-[[ -s /etc/ownswitch/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/ownswitch/secrets/mysql_opensips_password)"
+[[ -s /etc/onswitchopensips/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/onswitchopensips/secrets/mysql_opensips_password)"
 if [[ -n "$PW" ]]; then
   mysql -uopensips -p"$PW" opensips -e \
     "ALTER TABLE subscriber ADD COLUMN dst_format VARCHAR(16) NOT NULL DEFAULT 'as_is'" 2>/dev/null || true

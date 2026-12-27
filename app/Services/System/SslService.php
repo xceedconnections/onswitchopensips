@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\System;
+namespace Onswitchopensips\Services\System;
 
 final class SslService
 {
-    private const BIN = '/usr/local/sbin/ownswitch-ssl';
+    private const BIN = '/usr/local/sbin/onswitchopensips-ssl';
 
     /** @return array{ok:bool,detail:string,installed:bool,domain:string,email:string,not_after:string,issuer:string,subject:string,helper:bool} */
     public function status(): array

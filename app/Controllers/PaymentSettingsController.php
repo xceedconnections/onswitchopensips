@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Payments\BankAccountService;
-use Ownswitch\Services\Payments\PaymentGatewayConfig;
-use Ownswitch\Services\Payments\PaymentSecret;
-use Ownswitch\Services\Settings\SettingsService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Payments\BankAccountService;
+use Onswitchopensips\Services\Payments\PaymentGatewayConfig;
+use Onswitchopensips\Services\Payments\PaymentSecret;
+use Onswitchopensips\Services\Settings\SettingsService;
 
 /** Settings → Payments: PayPal, Stripe, and Bank tabs for customer top-ups. */
 final class PaymentSettingsController extends BaseController

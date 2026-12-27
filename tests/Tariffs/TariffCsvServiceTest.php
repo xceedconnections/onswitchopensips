@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Tariffs;
+namespace Onswitchopensips\Tests\Tariffs;
 
-use Ownswitch\Services\Tariffs\TariffCsvService;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Services\Tariffs\TariffCsvService;
+use Onswitchopensips\Tests\TestCase;
 use PDO;
 
 final class TariffCsvServiceTest extends TestCase

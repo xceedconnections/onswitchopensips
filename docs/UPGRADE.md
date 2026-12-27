@@ -1,34 +1,34 @@
-# Ownswitch — Upgrade Guide
+# Onswitchopensips — Upgrade Guide
 
 Principles: **back up first**, upgrade one layer at a time, re-run the installer (idempotent) so configs and units
 converge, then read the health report. Never upgrade MySQL/OpenSIPS/CGRateS and the portal in the same maintenance window.
 
 ```bash
-sudo /usr/local/sbin/ownswitch-backup create   # always first (see BACKUP.md)
-sudo cat /var/lib/ownswitch-install/reports/latest.txt | head -n 30    # known-good baseline
+sudo /usr/local/sbin/onswitchopensips-backup create   # always first (see BACKUP.md)
+sudo cat /var/lib/onswitchopensips-install/reports/latest.txt | head -n 30    # known-good baseline
 ```
 
 ## 1. Application (portal) releases
 
 ```bash
-cd /opt/ownswitch-src && git pull --ff-only
+cd /opt/onswitchopensips-src && git pull --ff-only
 sudo -E ./deploy/install.sh --only 90,95,99
 ```
 
-Stage 90 builds `/opt/ownswitch/releases/<timestamp>-<contenthash>/`, runs migrations (`bin/migrate.php` or
-`database/migrations/*.sql`) **before** switching, atomically flips `/opt/ownswitch/current`, reloads PHP-FPM
+Stage 90 builds `/opt/onswitchopensips/releases/<timestamp>-<contenthash>/`, runs migrations (`bin/migrate.php` or
+`database/migrations/*.sql`) **before** switching, atomically flips `/opt/onswitchopensips/current`, reloads PHP-FPM
 (opcache has `validate_timestamps=0`) and keeps the last `APP_RELEASES_KEEP` (5) releases.
 Identical source ⇒ the existing release is reused (no-op).
 
 **Rollback** (code only):
 
 ```bash
-ls -1 /opt/ownswitch/releases
-sudo ln -sfn /opt/ownswitch/releases/<previous> /opt/ownswitch/current.new && sudo mv -Tf /opt/ownswitch/current.new /opt/ownswitch/current
-sudo systemctl reload php8.3-fpm && sudo systemctl restart ownswitch-worker
+ls -1 /opt/onswitchopensips/releases
+sudo ln -sfn /opt/onswitchopensips/releases/<previous> /opt/onswitchopensips/current.new && sudo mv -Tf /opt/onswitchopensips/current.new /opt/onswitchopensips/current
+sudo systemctl reload php8.3-fpm && sudo systemctl restart onswitchopensips-worker
 ```
 
-Migrations are forward-only: for a destructive migration restore the pre-upgrade `ownswitch` dump (BACKUP.md §Restore) instead.
+Migrations are forward-only: for a destructive migration restore the pre-upgrade `onswitchopensips` dump (BACKUP.md §Restore) instead.
 Write migrations expand/contract so the previous release keeps working against the new schema.
 
 ## 2. OS packages (security updates)
@@ -47,7 +47,7 @@ sudo apt-get update && sudo apt-get upgrade
 
 * **Minor/patch (8.4.x → 8.4.y)**: `sudo apt-get install --only-upgrade mysql-server mysql-client`. Back up; the server runs
   its own data-dictionary upgrade at start. Check `journalctl -u mysql`.
-* **Do not** jump to another series (e.g. 9.x innovation) — Ownswitch is validated on the 8.4 LTS series only. Stage 00/30/99 fail on non-8.4.
+* **Do not** jump to another series (e.g. 9.x innovation) — Onswitchopensips is validated on the 8.4 LTS series only. Stage 00/30/99 fail on non-8.4.
 * Re-run `sudo ./deploy/install.sh --only 30,99` afterwards to re-assert config/users.
 
 ## 4. OpenSIPS 3.6.x
@@ -67,8 +67,8 @@ Within 3.6.x, schema changes (rare) are described in the release notes; apply wi
 CGRateS is built from a git tag and tracked in `/usr/share/cgrates/.installed-version`.
 
 ```bash
-sudo mysqldump --databases cgrates > /root/cgrates-pre-upgrade.sql      # plus a Redis snapshot: ownswitch-backup
-sudo sed -i 's/^CGRATES_VERSION=.*/CGRATES_VERSION=v0.10.5/' /etc/ownswitch/install.conf   # or export CGRATES_VERSION=...
+sudo mysqldump --databases cgrates > /root/cgrates-pre-upgrade.sql      # plus a Redis snapshot: onswitchopensips-backup
+sudo sed -i 's/^CGRATES_VERSION=.*/CGRATES_VERSION=v0.10.5/' /etc/onswitchopensips/install.conf   # or export CGRATES_VERSION=...
 sudo ./deploy/install.sh --only 60,99
 ```
 
@@ -90,7 +90,7 @@ Redis: re-run `--only 40,99`; Redis holds CGRateS balances — snapshot first.
 
 ## 7. Changing installer settings
 
-Edit `/etc/ownswitch/install.conf` (or pass env vars), then re-run the affected stages:
+Edit `/etc/onswitchopensips/install.conf` (or pass env vars), then re-run the affected stages:
 
 | Change | Command |
 |---|---|
@@ -102,4 +102,4 @@ Edit `/etc/ownswitch/install.conf` (or pass env vars), then re-run the affected 
 ## 8. Upgrading the installer itself
 
 `git pull`, then `sudo -E ./deploy/install.sh` (all stages). Config files that change are backed up to
-`/var/backups/ownswitch-config/` (filename + run id) before being overwritten, and services only restart when their config changed.
+`/var/backups/onswitchopensips-config/` (filename + run id) before being overwritten, and services only restart when their config changed.

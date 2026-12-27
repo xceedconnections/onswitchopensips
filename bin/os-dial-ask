@@ -1,11 +1,11 @@
 #!/bin/bash
-# Thin OpenSIPS dial helper client -> ownswitch diald (warm PHP), with PHP CLI fallback.
+# Thin OpenSIPS dial helper client -> onswitchopensips diald (warm PHP), with PHP CLI fallback.
 # Prefer the native /usr/local/sbin/os-dial-ask (C) when installed — this bash copy is fallback.
 set -u
-SOCK="${OWNSWITCH_DIALD_SOCK:-/run/ownswitch/diald.sock}"
-ENV_FILE="${OWNSWITCH_ENV_FILE:-/etc/ownswitch/ownswitch.env}"
-ROOT="${OWNSWITCH_ROOT:-/opt/ownswitch/current}"
-PHP_BIN="${OWNSWITCH_PHP_BIN:-/usr/bin/php}"
+SOCK="${ONSWITCHOPENSIPS_DIALD_SOCK:-/run/onswitchopensips/diald.sock}"
+ENV_FILE="${ONSWITCHOPENSIPS_ENV_FILE:-/etc/onswitchopensips/onswitchopensips.env}"
+ROOT="${ONSWITCHOPENSIPS_ROOT:-/opt/onswitchopensips/current}"
+PHP_BIN="${ONSWITCHOPENSIPS_PHP_BIN:-/usr/bin/php}"
 PHP_OPTS="-d opcache.enable_cli=1 -d opcache.validate_timestamps=1 -d memory_limit=128M"
 
 if [[ $# -lt 1 ]]; then
@@ -53,9 +53,9 @@ case "$CMD" in
   *) echo "ERR unknown"; exit 1 ;;
 esac
 path="$ROOT/$script"
-[[ -f "$path" ]] || path="/opt/ownswitch-src/$script"
+[[ -f "$path" ]] || path="/opt/onswitchopensips-src/$script"
 RC=0
-OUT="$(OWNSWITCH_ENV_FILE="$ENV_FILE" $PHP_BIN $PHP_OPTS "$path" "$@" 2>/dev/null)" || RC=$?
+OUT="$(ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" $PHP_BIN $PHP_OPTS "$path" "$@" 2>/dev/null)" || RC=$?
 LINE="$(printf '%s\n' "$OUT" | awk 'NF{p=$0} END{print p}')"
 [[ -n "$LINE" ]] && printf '%s\n' "$LINE"
 case "$CMD" in

@@ -1,4 +1,4 @@
-# Managed by Ownswitch installer (deploy/stages/70_rtpengine.sh)
+# Managed by Onswitchopensips installer (deploy/stages/70_rtpengine.sh)
 # Rendered from deploy/templates/rtpengine.conf.tpl  -  RTPengine 11.5.x
 
 [rtpengine]

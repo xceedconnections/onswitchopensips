@@ -5,15 +5,15 @@ declare(strict_types=1);
 /**
  * Show why the portal thinks softphones are offline.
  *
- *   sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env \
- *     php /opt/ownswitch/current/bin/diagnose-sip-portal.php
+ *   sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env \
+ *     php /opt/onswitchopensips/current/bin/diagnose-sip-portal.php
  */
 
 $root = dirname(__DIR__);
 require $root . '/app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\App;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
 
 $cfg = (array) App::config('app.integrations.opensips', []);
 echo "OPENSIPS_ENABLED cfg : " . (!empty($cfg['enabled']) ? 'yes' : 'no') . "\n";
@@ -29,7 +29,7 @@ echo "init error           : " . ($prov->initError() !== '' ? $prov->initError()
 echo "MI configured        : " . ($prov->hasMi() ? 'yes' : 'no') . "\n\n";
 
 if (!$prov->enabled()) {
-    fwrite(STDERR, "Cannot read opensips.location — fix OPENSIPS_DB_* in /etc/ownswitch/ownswitch.env\n");
+    fwrite(STDERR, "Cannot read opensips.location — fix OPENSIPS_DB_* in /etc/onswitchopensips/onswitchopensips.env\n");
     exit(1);
 }
 
@@ -46,7 +46,7 @@ if ($pdo) {
         $tables = array_map('strval', $tables);
         if (!in_array('location', $tables, true)) {
             fwrite(STDERR, "\nMISSING table opensips.location (usrloc schema).\n");
-            fwrite(STDERR, "Fix: sudo bash /opt/ownswitch-src/deploy/fix-opensips-provision.sh\n");
+            fwrite(STDERR, "Fix: sudo bash /opt/onswitchopensips-src/deploy/fix-opensips-provision.sh\n");
             fwrite(STDERR, "  or: sudo deploy/install.sh --only 50\n");
             exit(1);
         }

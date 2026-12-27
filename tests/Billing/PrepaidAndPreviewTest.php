@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Billing;
+namespace Onswitchopensips\Tests\Billing;
 
-use Ownswitch\Services\Billing\BillingPreviewService;
-use Ownswitch\Services\Billing\LedgerService;
-use Ownswitch\Services\Billing\PrepaidService;
-use Ownswitch\Services\Billing\RatingService;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Services\Billing\BillingPreviewService;
+use Onswitchopensips\Services\Billing\LedgerService;
+use Onswitchopensips\Services\Billing\PrepaidService;
+use Onswitchopensips\Services\Billing\RatingService;
+use Onswitchopensips\Tests\TestCase;
 
 final class PrepaidAndPreviewTest extends TestCase
 {

@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Sip;
+namespace Onswitchopensips\Services\Sip;
 
-use Ownswitch\App;
-use Ownswitch\Controllers\SipUserController;
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Support\Crypto;
-use Ownswitch\Support\MediaPolicy;
+use Onswitchopensips\App;
+use Onswitchopensips\Controllers\SipUserController;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Support\Crypto;
+use Onswitchopensips\Support\MediaPolicy;
 use PDO;
 
 /**
@@ -38,7 +38,7 @@ final class AdminSipService
                 );
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] admin sip is_admin_sip: ' . $e->getMessage());
+            error_log('[onswitchopensips] admin sip is_admin_sip: ' . $e->getMessage());
         }
         try {
             $st = $this->db->query(
@@ -51,7 +51,7 @@ final class AdminSipService
                 $this->db->exec('ALTER TABLE sip_accounts MODIFY customer_id BIGINT UNSIGNED NULL');
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] admin sip customer_id null: ' . $e->getMessage());
+            error_log('[onswitchopensips] admin sip customer_id null: ' . $e->getMessage());
         }
         try {
             $st = $this->db->query(
@@ -65,7 +65,7 @@ final class AdminSipService
                 );
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] admin sip admin_phone_type: ' . $e->getMessage());
+            error_log('[onswitchopensips] admin sip admin_phone_type: ' . $e->getMessage());
         }
         self::$schemaReady = true;
     }
@@ -268,10 +268,10 @@ final class AdminSipService
                 $prov->removeSipPeerProfile((string) $row['username']);
                 $prov->reloadAddresses();
             } catch (\Throwable $e) {
-                error_log('[ownswitch] admin sip deprovision: ' . $e->getMessage());
+                error_log('[onswitchopensips] admin sip deprovision: ' . $e->getMessage());
             }
         }
-        (new \Ownswitch\Services\Cdr\CdrIdentityService($this->db))->rememberSipAccount(
+        (new \Onswitchopensips\Services\Cdr\CdrIdentityService($this->db))->rememberSipAccount(
             $id,
             (string) ($row['username'] ?? ''),
             isset($row['customer_id']) ? (int) $row['customer_id'] : null,
@@ -312,7 +312,7 @@ final class AdminSipService
             $prov->reloadAddresses();
             return null;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] admin sip provision: ' . $e->getMessage());
+            error_log('[onswitchopensips] admin sip provision: ' . $e->getMessage());
             return 'Saved, but OpenSIPS provisioning failed: ' . mb_substr($e->getMessage(), 0, 200);
         }
     }

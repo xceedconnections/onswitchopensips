@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Middleware;
+namespace Onswitchopensips\Middleware;
 
-use Ownswitch\App;
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Access\FeatureVisibilityService;
+use Onswitchopensips\App;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Access\FeatureVisibilityService;
 
 /** Allows only listed roles. Must run after AuthMiddleware. Fails closed. */
 final class RoleMiddleware implements MiddlewareInterface

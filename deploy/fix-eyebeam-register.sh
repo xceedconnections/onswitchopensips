@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Repair Eyebeam / softphone REGISTER against Ownswitch OpenSIPS.
+# Repair Eyebeam / softphone REGISTER against Onswitchopensips OpenSIPS.
 # Run ON the VoIP server:
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/fix-eyebeam-register.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/fix-eyebeam-register.sh | sudo bash
 # Optional live test:
-#   sudo bash /opt/ownswitch-src/deploy/fix-eyebeam-register.sh USER 'PasswordHere'
+#   sudo bash /opt/onswitchopensips-src/deploy/fix-eyebeam-register.sh USER 'PasswordHere'
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
 TEST_USER="${1:-}"
 TEST_PASS="${2:-}"
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-OWN_ETC=/etc/ownswitch
-ENV_FILE="${OWN_ETC}/ownswitch.env"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+OWN_ETC=/etc/onswitchopensips
+ENV_FILE="${OWN_ETC}/onswitchopensips.env"
 cd "$SRC"
 git fetch origin main
 git reset --hard origin/main
 
-DOMAIN="$(grep -E '^OWNSWITCH_DOMAIN=' "${OWN_ETC}/install.conf" 2>/dev/null | cut -d= -f2- || true)"
+DOMAIN="$(grep -E '^ONSWITCHOPENSIPS_DOMAIN=' "${OWN_ETC}/install.conf" 2>/dev/null | cut -d= -f2- || true)"
 DOMAIN="${DOMAIN:-voip.xceedconnections.com}"
 PUB="$(curl -4 -s --max-time 5 ifconfig.me 2>/dev/null || true)"
 DNS_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk '{print $1; exit}' || true)"
@@ -43,16 +43,16 @@ systemctl restart opensips
 sleep 2
 
 # Align portal domains + push subscribers (HA1) into OpenSIPS
-mysql --protocol=socket -uroot ownswitch -e "UPDATE sip_accounts SET domain='${DOMAIN}' WHERE domain IS NULL OR domain='';" 2>/dev/null || true
+mysql --protocol=socket -uroot onswitchopensips -e "UPDATE sip_accounts SET domain='${DOMAIN}' WHERE domain IS NULL OR domain='';" 2>/dev/null || true
 
-CUR="$(readlink -f /opt/ownswitch/current)"
+CUR="$(readlink -f /opt/onswitchopensips/current)"
 bash "$SRC/deploy/refresh-ui.sh" || true
-CUR="$(readlink -f /opt/ownswitch/current)"
+CUR="$(readlink -f /opt/onswitchopensips/current)"
 
 # Sync all SIP users → opensips.subscriber (HA1)
 if [[ -f "$CUR/bin/sync-opensips-sip-users.php" ]]; then
-  runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || \
-    env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
+  runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || \
+    env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
 fi
 
 # Firewall
@@ -83,9 +83,9 @@ journalctl -u opensips --no-pager -n 40 2>/dev/null | grep -iE 'REGISTER|auth fa
 if [[ -n "$TEST_USER" && -n "$TEST_PASS" ]]; then
   echo
   echo "== Live REGISTER test user=$TEST_USER =="
-  runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" \
+  runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" \
     php "$CUR/bin/test-sip-register.php" "$TEST_USER" "$TEST_PASS" || \
-    env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/test-sip-register.php" "$TEST_USER" "$TEST_PASS" || true
+    env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/test-sip-register.php" "$TEST_USER" "$TEST_PASS" || true
   mysql --protocol=socket -uroot opensips -e "SELECT username,domain,contact,expires FROM location;" 2>/dev/null || true
 fi
 

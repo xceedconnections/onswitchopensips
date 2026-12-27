@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\System\HealthService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\System\HealthService;
 
 final class SystemController extends BaseController
 {
@@ -18,11 +18,11 @@ final class SystemController extends BaseController
         foreach (['users', 'customers', 'cdrs', 'ledger_entries', 'audit_logs'] as $t) {
             $counts[$t] = (int) $this->db()->query("SELECT COUNT(*) FROM `{$t}`")->fetchColumn();   // fixed table names
         }
-        $sipDomain = (string) \Ownswitch\App::config('app.integrations.opensips.sip_domain', '');
+        $sipDomain = (string) \Onswitchopensips\App::config('app.integrations.opensips.sip_domain', '');
         $sipTip = 'Softphone: Domain=' . ($sipDomain !== '' ? $sipDomain : 'portal SIP domain')
             . ' · Port=5060 · Transport=UDP. If phones cannot register, on the server run: '
-            . 'sudo bash /opt/ownswitch-src/deploy/fix-udp-5060.sh '
-            . '(opens host FW + OpenSIPS SIP/RTP; with /etc/ownswitch/hcloud.token also opens Hetzner Cloud Firewall). '
+            . 'sudo bash /opt/onswitchopensips-src/deploy/fix-udp-5060.sh '
+            . '(opens host FW + OpenSIPS SIP/RTP; with /etc/onswitchopensips/hcloud.token also opens Hetzner Cloud Firewall). '
             . 'Magnus IP-peer trunks never show Registered — only Register-mode user/pass do.';
         return $this->view('system/status', [
             'title' => 'System Status',

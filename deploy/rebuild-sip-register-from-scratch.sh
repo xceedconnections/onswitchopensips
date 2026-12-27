@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
 # =============================================================================
 # Rebuild SIP user REGISTER from scratch (portal untouched).
-# MagnusBilling/default OpenSIPS open-registrar → Ownswitch digest REGISTER.
+# MagnusBilling/default OpenSIPS open-registrar → Onswitchopensips digest REGISTER.
 #
-# MUST run as root (prompt root@...). Do NOT use sudo -u ownswitch.
+# MUST run as root (prompt root@...). Do NOT use sudo -u onswitchopensips.
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/rebuild-sip-register-from-scratch.sh
 # =============================================================================
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "FATAL: run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
-BKDIR=/var/backups/ownswitch-config
-OWN_ETC=/etc/ownswitch
+BKDIR=/var/backups/onswitchopensips-config
+OWN_ETC=/etc/onswitchopensips
 IC="${OWN_ETC}/install.conf"
-ENV_FILE="${OWN_ETC}/ownswitch.env"
+ENV_FILE="${OWN_ETC}/onswitchopensips.env"
 PORT=5060
 
 cd "$SRC"
@@ -110,7 +110,7 @@ fi
 export USE_NATHELPER
 
 echo "======== C) Identity / DB ========"
-DOMAIN="$(grep -E '^OWNSWITCH_DOMAIN=' "$IC" 2>/dev/null | cut -d= -f2- || true)"
+DOMAIN="$(grep -E '^ONSWITCHOPENSIPS_DOMAIN=' "$IC" 2>/dev/null | cut -d= -f2- || true)"
 DOMAIN="${DOMAIN:-voip.xceedconnections.com}"
 PUBLIC_IP="$(curl -4 -s --max-time 5 ifconfig.me || true)"
 DNS_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk '{print $1; exit}' || true)"
@@ -121,8 +121,8 @@ if [[ -n "$DNS_IP" && " $LOCAL " == *" $DNS_IP "* ]]; then PUBLIC_IP="$DNS_IP"; 
 PRIV="$(echo "$LOCAL" | awk '{print $1}')"
 echo "DOMAIN=$DOMAIN PUBLIC_IP=$PUBLIC_IP LOCAL=$LOCAL"
 
-grep -vE '^(PRIVATE_IP|PUBLIC_IP|OWNSWITCH_DOMAIN)=' "$IC" > /tmp/ic.$$ 2>/dev/null || true
-{ echo "OWNSWITCH_DOMAIN=${DOMAIN}"; echo "PUBLIC_IP=${PUBLIC_IP}"; echo "PRIVATE_IP=${PRIV}"; cat /tmp/ic.$$; } > "$IC"
+grep -vE '^(PRIVATE_IP|PUBLIC_IP|ONSWITCHOPENSIPS_DOMAIN)=' "$IC" > /tmp/ic.$$ 2>/dev/null || true
+{ echo "ONSWITCHOPENSIPS_DOMAIN=${DOMAIN}"; echo "PUBLIC_IP=${PUBLIC_IP}"; echo "PRIVATE_IP=${PRIV}"; cat /tmp/ic.$$; } > "$IC"
 rm -f /tmp/ic.$$
 touch "$ENV_FILE"
 grep -q '^OPENSIPS_SIP_DOMAIN=' "$ENV_FILE" && sed -i "s/^OPENSIPS_SIP_DOMAIN=.*/OPENSIPS_SIP_DOMAIN=${DOMAIN}/" "$ENV_FILE" || echo "OPENSIPS_SIP_DOMAIN=${DOMAIN}" >>"$ENV_FILE"
@@ -245,7 +245,7 @@ PW_SQL="$PW"
 mysql --protocol=socket -uroot -e \
   "GRANT ALL PRIVILEGES ON opensips.* TO 'opensips'@'localhost'; GRANT ALL PRIVILEGES ON opensips.* TO 'opensips'@'127.0.0.1'; FLUSH PRIVILEGES;" || true
 
-echo "======== D) Write Ownswitch digest REGISTER cfg (atomic) ========"
+echo "======== D) Write Onswitchopensips digest REGISTER cfg (atomic) ========"
 # Unlock if previously immutable
 chattr -i "$CFG" 2>/dev/null || true
 
@@ -270,7 +270,7 @@ python3 - "$CFG" "$MPATH" "$DOMAIN" "$PUBLIC_IP" "$PORT" "$DB_URL" "$EXTRA" "$NA
 import sys
 path, mpath, domain, public_ip, port, db_url, extra, nat_block, nat_reg = sys.argv[1:10]
 open(path, "w", encoding="utf-8").write(f'''#
-# Ownswitch SIP REGISTER + local delivery (rebuilt from scratch)
+# Onswitchopensips SIP REGISTER + local delivery (rebuilt from scratch)
 # Domain = public IP OR any FQDN pointed here. Outbound Proxy = blank.
 #
 log_level=3
@@ -409,7 +409,7 @@ if [[ -f /etc/default/opensips ]]; then
 fi
 install -d /etc/systemd/system/opensips.service.d
 # Package unit is Type=forking; -F (foreground) requires Type=simple or start fails
-cat >/etc/systemd/system/opensips.service.d/ownswitch.conf <<EOF
+cat >/etc/systemd/system/opensips.service.d/onswitchopensips.conf <<EOF
 [Service]
 Type=simple
 ExecStart=
@@ -441,8 +441,8 @@ ss -tlnp | grep -E ":${PORT}\\b" || echo "WARN: no TCP ${PORT}"
 
 echo "======== F) Sync portal SIP users → subscriber.password ========"
 bash "$SRC/deploy/refresh-ui.sh" || true
-CUR="$(readlink -f /opt/ownswitch/current)"
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
+CUR="$(readlink -f /opt/onswitchopensips/current)"
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
 # Ensure owner has a working plaintext password for tests
 mysql --protocol=socket -uroot opensips -e \
   "UPDATE subscriber SET password='Openaccount@12345.' WHERE username='owner'; SELECT username, domain, IF(password='','EMPTY','set') pwd FROM subscriber;" \

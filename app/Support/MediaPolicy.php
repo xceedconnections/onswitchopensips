@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
-use Ownswitch\Services\Settings\SettingsService;
+use Onswitchopensips\Services\Settings\SettingsService;
 use PDO;
 
 /**
@@ -41,24 +41,24 @@ final class MediaPolicy
         // Always prefer Settings → Default media policy (SIP "Default" inherits this).
         if ($pdo === null) {
             try {
-                $pdo = \Ownswitch\App::db();
+                $pdo = \Onswitchopensips\App::db();
             } catch (\Throwable) {
                 $pdo = null;
             }
         }
         if ($pdo !== null) {
             $cacheKey = 'set:default_media_policy';
-            $cached = \Ownswitch\Services\Dial\DialHotCache::get($cacheKey);
+            $cached = \Onswitchopensips\Services\Dial\DialHotCache::get($cacheKey);
             if (is_string($cached) && in_array($cached, self::CHOICES, true)) {
                 return $cached;
             }
             $fromSettings = (new SettingsService($pdo))->get('default_media_policy', 'direct');
             if (in_array((string) $fromSettings, self::CHOICES, true)) {
-                \Ownswitch\Services\Dial\DialHotCache::set($cacheKey, (string) $fromSettings, 60);
+                \Onswitchopensips\Services\Dial\DialHotCache::set($cacheKey, (string) $fromSettings, 60);
                 return (string) $fromSettings;
             }
         }
-        $cfg = \Ownswitch\App::config('app.defaults.media_policy', 'direct');
+        $cfg = \Onswitchopensips\App::config('app.defaults.media_policy', 'direct');
         $cfg = is_string($cfg) ? $cfg : 'direct';
         return in_array($cfg, self::CHOICES, true) ? $cfg : 'direct';
     }

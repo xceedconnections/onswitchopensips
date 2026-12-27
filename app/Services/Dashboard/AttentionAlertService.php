@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Dashboard;
+namespace Onswitchopensips\Services\Dashboard;
 
 use PDO;
 

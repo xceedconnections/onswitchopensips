@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /** SQL identifier helpers — never interpolate untrusted input into SQL. */
 final class Sql

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Integrations\OpenSIPS;
+namespace Onswitchopensips\Integrations\OpenSIPS;
 
-use Ownswitch\Support\Crypto;
-use Ownswitch\Support\SipHosts;
+use Onswitchopensips\Support\Crypto;
+use Onswitchopensips\Support\SipHosts;
 use PDO;
 
 /**
- * Projects Ownswitch SIP accounts, IP peers and carrier trunks into the OpenSIPS DB
+ * Projects Onswitchopensips SIP accounts, IP peers and carrier trunks into the OpenSIPS DB
  * (subscriber, address, dr_gateways, dr_rules, uac_registrant) and reloads via MI.
  *
  * Address groups (must match opensips.cfg.tpl):
@@ -40,18 +40,18 @@ final class OpensipsProvisioner
 
     public static function fromConfig(): self
     {
-        $cfg = (array) \Ownswitch\App::config('app.integrations.opensips', []);
+        $cfg = (array) \Onswitchopensips\App::config('app.integrations.opensips', []);
         if (empty($cfg['enabled'])) {
             return new self(null, '', '', 'OPENSIPS_ENABLED is off');
         }
         $db = (array) ($cfg['db'] ?? []);
         if (trim((string) ($db['username'] ?? '')) === '' || (string) ($db['password'] ?? '') === '') {
-            return new self(null, '', '', 'OpenSIPS DB username/password missing in /etc/ownswitch/ownswitch.env');
+            return new self(null, '', '', 'OpenSIPS DB username/password missing in /etc/onswitchopensips/onswitchopensips.env');
         }
         try {
-            $pdo = \Ownswitch\Database\Connection::make($db + ['charset' => 'utf8mb4']);
+            $pdo = \Onswitchopensips\Database\Connection::make($db + ['charset' => 'utf8mb4']);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] OpenSIPS DB connect failed: ' . $e->getMessage());
+            error_log('[onswitchopensips] OpenSIPS DB connect failed: ' . $e->getMessage());
             return new self(null, '', '', 'Cannot connect to OpenSIPS DB: ' . $e->getMessage());
         }
         $mi = trim((string) ($cfg['mi_url'] ?? ''));
@@ -98,7 +98,7 @@ final class OpensipsProvisioner
     }
 
     /**
-     * @param array<string,mixed>|null $account Ownswitch sip_accounts row.
+     * @param array<string,mixed>|null $account Onswitchopensips sip_accounts row.
      *        Pass `_plain_password` so OpenSIPS calculate_ha1=1 can auth any Domain (FQDN/IP).
      */
     public function upsertSubscriber(string $username, string $domain, string $ha1, string $ha1b, ?array $account = null): void
@@ -171,7 +171,7 @@ final class OpensipsProvisioner
                 // (Settings → Default media policy) applies live. Never stamp the
                 // resolved relay/direct/record onto inheriting subscribers.
                 $stored = isset($account['media_policy']) ? (string) $account['media_policy'] : null;
-                if (\Ownswitch\Support\MediaPolicy::isDefault($stored)) {
+                if (\Onswitchopensips\Support\MediaPolicy::isDefault($stored)) {
                     $set['media_policy'] = '';
                 } else {
                     $mp = strtolower(trim((string) $stored));
@@ -200,7 +200,7 @@ final class OpensipsProvisioner
                 $set['allow_calls'] = $this->customerAllowsCalls($account) ? 1 : 0;
             }
             if (in_array('dst_format', $cols, true)) {
-                $set['dst_format'] = \Ownswitch\Support\DstFormat::wireCode(
+                $set['dst_format'] = \Onswitchopensips\Support\DstFormat::wireCode(
                     (string) ($account['dst_format'] ?? 'as_is')
                 );
             }
@@ -289,21 +289,21 @@ final class OpensipsProvisioner
             return true;
         }
         try {
-            $portal = \Ownswitch\App::db();
+            $portal = \Onswitchopensips\App::db();
             $st = $portal->prepare('SELECT billing_mode, credit_limit, reserve_balance, status FROM customers WHERE id = ? LIMIT 1');
             $st->execute([$cid]);
             $c = $st->fetch(\PDO::FETCH_ASSOC);
             if (!$c) {
                 return true;
             }
-            if (!\Ownswitch\Support\CustomerAccountStatus::allowsDialing((string) ($c['status'] ?? ''))) {
+            if (!\Onswitchopensips\Support\CustomerAccountStatus::allowsDialing((string) ($c['status'] ?? ''))) {
                 return false;
             }
             $mode = strtolower(trim((string) ($c['billing_mode'] ?? 'prepaid')));
             if ($mode === '') {
                 $mode = 'prepaid';
             }
-            $avail = (new \Ownswitch\Services\Billing\LedgerService($portal))
+            $avail = (new \Onswitchopensips\Services\Billing\LedgerService($portal))
                 ->availableCredit(
                     $cid,
                     $mode,
@@ -323,15 +323,15 @@ final class OpensipsProvisioner
             return;
         }
         try {
-            $portal = \Ownswitch\App::db();
+            $portal = \Onswitchopensips\App::db();
             $st = $portal->prepare("SELECT * FROM sip_accounts WHERE customer_id = ? AND status = 'active'");
             $st->execute([$customerId]);
             foreach ($st->fetchAll(\PDO::FETCH_ASSOC) ?: [] as $row) {
                 $user = strtolower(trim((string) ($row['username'] ?? '')));
                 if ($user !== '') {
                     // Drop diald hot cache so Suspended/Closed take effect immediately.
-                    \Ownswitch\Services\Dial\DialHotCache::forget('acct:' . $user);
-                    \Ownswitch\Services\Dial\DialHotCache::forget('prof:' . $user);
+                    \Onswitchopensips\Services\Dial\DialHotCache::forget('acct:' . $user);
+                    \Onswitchopensips\Services\Dial\DialHotCache::forget('prof:' . $user);
                 }
                 if (!$this->enabled()) {
                     continue;
@@ -346,7 +346,7 @@ final class OpensipsProvisioner
                 );
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] refreshAllowCallsForCustomer: ' . $e->getMessage());
+            error_log('[onswitchopensips] refreshAllowCallsForCustomer: ' . $e->getMessage());
         }
     }
 
@@ -440,7 +440,7 @@ final class OpensipsProvisioner
         }
 
         if (!$this->tableExists('dr_gateways')) {
-            throw new \RuntimeException('opensips.dr_gateways missing — run: sudo bash /opt/ownswitch-src/deploy/fix-drouting-schema.sh');
+            throw new \RuntimeException('opensips.dr_gateways missing — run: sudo bash /opt/onswitchopensips-src/deploy/fix-drouting-schema.sh');
         }
 
         // Multi remove-prefix is applied in OpenSIPS script via attrs rstrip=; keep gateway.strip=0.
@@ -454,7 +454,7 @@ final class OpensipsProvisioner
             try {
                 $this->upsertAddress(self::GRP_CARRIER, $host, str_contains($host, ':') ? 128 : 32, 0, 'any', 'trunk:' . $id);
             } catch (\Throwable $e) {
-                error_log('[ownswitch] address upsert trunk ' . $id . ': ' . $e->getMessage());
+                error_log('[onswitchopensips] address upsert trunk ' . $id . ': ' . $e->getMessage());
             }
         }
 
@@ -610,12 +610,12 @@ final class OpensipsProvisioner
         if ($dncid > 0) {
             $parts[] = 'dncid=' . $dncid;
         }
-        $dstfmt = \Ownswitch\Support\DstFormat::wireCode((string) ($trunk['dst_format'] ?? 'as_is'));
+        $dstfmt = \Onswitchopensips\Support\DstFormat::wireCode((string) ($trunk['dst_format'] ?? 'as_is'));
         if ($dstfmt !== 'as_is') {
             $parts[] = 'dstfmt=' . $dstfmt;
         }
-        $dbye = \Ownswitch\Support\DelayedBye::clampSeconds($trunk['delayed_bye'] ?? 0);
-        $dmcd = \Ownswitch\Support\DelayedBye::clampSeconds($trunk['delayed_bye_mcd'] ?? 0);
+        $dbye = \Onswitchopensips\Support\DelayedBye::clampSeconds($trunk['delayed_bye'] ?? 0);
+        $dmcd = \Onswitchopensips\Support\DelayedBye::clampSeconds($trunk['delayed_bye_mcd'] ?? 0);
         if ($dbye > 0) {
             $parts[] = 'dbye=' . $dbye;
         }
@@ -714,9 +714,9 @@ final class OpensipsProvisioner
         }
         unset($byPrefix);
 
-        // Drop previous Ownswitch-managed rules (per-plan groups + legacy flat group 1)
+        // Drop previous Onswitchopensips-managed rules (per-plan groups + legacy flat group 1)
         try {
-            $db->exec("DELETE FROM dr_rules WHERE description LIKE 'ownswitch:%' OR groupid = " . (int) self::DR_GROUP);
+            $db->exec("DELETE FROM dr_rules WHERE description LIKE 'onswitchopensips:%' OR groupid = " . (int) self::DR_GROUP);
         } catch (\Throwable) {
             $db->prepare('DELETE FROM dr_rules WHERE groupid = ?')->execute([self::DR_GROUP]);
         }
@@ -740,7 +740,7 @@ final class OpensipsProvisioner
                 }
                 // Trunk-group catch-all (*) → empty OpenSIPS prefix (default / longest-match fallback)
                 $drPrefix = $prefix === '*' ? '' : $prefix;
-                $desc = 'ownswitch:tg' . $planId . ':' . ($prefix === '*' ? 'default' : $prefix);
+                $desc = 'onswitchopensips:tg' . $planId . ':' . ($prefix === '*' ? 'default' : $prefix);
                 if ($hasSort) {
                     $db->prepare('INSERT INTO dr_rules (groupid, prefix, timerec, priority, routeid, gwlist, sort_alg, description) VALUES (?,?,?,?,NULL,?,?,?)')
                         ->execute([$groupid, $drPrefix, '', $prio++, $gwlist, $sortAlg, $desc]);
@@ -1286,7 +1286,7 @@ final class OpensipsProvisioner
             $rows = $db->query($sql)->fetchAll(PDO::FETCH_ASSOC) ?: [];
             return is_array($rows) ? $rows : [];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] listDialogsDb: ' . $e->getMessage());
+            error_log('[onswitchopensips] listDialogsDb: ' . $e->getMessage());
             return [];
         }
     }
@@ -1316,7 +1316,7 @@ final class OpensipsProvisioner
             $st->execute(array_values($liveCallIds));
             return $st->rowCount();
         } catch (\Throwable $e) {
-            error_log('[ownswitch] purgeStaleDialogDbRows: ' . $e->getMessage());
+            error_log('[onswitchopensips] purgeStaleDialogDbRows: ' . $e->getMessage());
             return 0;
         }
     }
@@ -1347,7 +1347,7 @@ final class OpensipsProvisioner
         $db = $this->db();
         // MySQL 8 reserves QUALIFY — always backtick that identifier.
         $db->exec(
-            'CREATE TABLE IF NOT EXISTS ownswitch_sip (
+            'CREATE TABLE IF NOT EXISTS onswitchopensips_sip (
                 username VARCHAR(64) NOT NULL PRIMARY KEY,
                 media_policy VARCHAR(16) NOT NULL DEFAULT \'relay\',
                 max_channels INT NOT NULL DEFAULT 2,
@@ -1377,13 +1377,13 @@ final class OpensipsProvisioner
             ['max_call_duration', 'INT UNSIGNED NOT NULL DEFAULT 0'],
         ] as [$col, $def]) {
             try {
-                $db->exec("ALTER TABLE ownswitch_sip ADD COLUMN `{$col}` {$def}");
+                $db->exec("ALTER TABLE onswitchopensips_sip ADD COLUMN `{$col}` {$def}");
             } catch (\Throwable) {
                 // column already exists
             }
         }
         try {
-            $db->exec('ALTER TABLE ownswitch_sip MODIFY max_channels INT NOT NULL DEFAULT 2');
+            $db->exec('ALTER TABLE onswitchopensips_sip MODIFY max_channels INT NOT NULL DEFAULT 2');
         } catch (\Throwable) {
         }
 
@@ -1406,7 +1406,7 @@ final class OpensipsProvisioner
             $maxDur = 604800;
         }
         $st = $db->prepare(
-            'INSERT INTO ownswitch_sip
+            'INSERT INTO onswitchopensips_sip
                 (username, media_policy, max_channels, max_cps, max_call_duration, sip_port, codecs, dtmfmode, dtmf_pass, nat, insecure, peer_type, `qualify`, allowtransfer)
              VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)
              ON DUPLICATE KEY UPDATE
@@ -1444,8 +1444,8 @@ final class OpensipsProvisioner
 
     public function removeSipPeerProfile(string $username): void
     {
-        if ($this->tableExists('ownswitch_sip')) {
-            $this->db()->prepare('DELETE FROM ownswitch_sip WHERE username = ?')->execute([$username]);
+        if ($this->tableExists('onswitchopensips_sip')) {
+            $this->db()->prepare('DELETE FROM onswitchopensips_sip WHERE username = ?')->execute([$username]);
         }
     }
 
@@ -1576,7 +1576,7 @@ final class OpensipsProvisioner
             'ok' => false,
             'detail' => 'Could not terminate call via OpenSIPS MI: ' . $last
                 . ' — ensure opensips is active and mi_http listens on 127.0.0.1:8888'
-                . ' (sudo bash /opt/ownswitch-src/deploy/fix-opensips-activating.sh)',
+                . ' (sudo bash /opt/onswitchopensips-src/deploy/fix-opensips-activating.sh)',
         ];
     }
 
@@ -1837,7 +1837,7 @@ final class OpensipsProvisioner
 
     private function udpSpyCallIdPath(string $extUser): string
     {
-        $dir = '/var/lib/ownswitch/storage/spy-udp';
+        $dir = '/var/lib/onswitchopensips/storage/spy-udp';
         if (!is_dir($dir)) {
             @mkdir($dir, 0775, true);
         }
@@ -1911,7 +1911,7 @@ final class OpensipsProvisioner
                 usleep(250000);
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] hangupPriorUdpSpyLegs: ' . $e->getMessage());
+            error_log('[onswitchopensips] hangupPriorUdpSpyLegs: ' . $e->getMessage());
         }
     }
 
@@ -2105,21 +2105,21 @@ final class OpensipsProvisioner
         return ['ok' => true, 'detail' => 'Spy listening', 'phone_type' => $webrtc ? 'webphone' : 'udp'];
     }
 
-    private function rtpengineClient(): ?\Ownswitch\Integrations\RTPengine\RtpengineClient
+    private function rtpengineClient(): ?\Onswitchopensips\Integrations\RTPengine\RtpengineClient
     {
-        $rtCfg = (array) \Ownswitch\App::config('app.integrations.rtpengine', []);
+        $rtCfg = (array) \Onswitchopensips\App::config('app.integrations.rtpengine', []);
         $rtHost = trim((string) ($rtCfg['host'] ?? ''));
         if ($rtHost === '') {
             $rtHost = '127.0.0.1';
         }
         $rtPort = (int) ($rtCfg['port'] ?? 22222);
-        return new \Ownswitch\Integrations\RTPengine\RtpengineClient($rtHost, $rtPort, 3.0);
+        return new \Onswitchopensips\Integrations\RTPengine\RtpengineClient($rtHost, $rtPort, 3.0);
     }
 
     /**
      * Map a portal/dialog Call-ID onto one RTPengine knows about.
      */
-    private function resolveRtpengineCallId(\Ownswitch\Integrations\RTPengine\RtpengineClient $rt, string $callId): ?string
+    private function resolveRtpengineCallId(\Onswitchopensips\Integrations\RTPengine\RtpengineClient $rt, string $callId): ?string
     {
         $callId = trim($callId);
         if ($callId === '') {
@@ -2229,7 +2229,7 @@ final class OpensipsProvisioner
             }
             return $out;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] dialogHashIdsFromDb: ' . $e->getMessage());
+            error_log('[onswitchopensips] dialogHashIdsFromDb: ' . $e->getMessage());
             return [];
         }
     }

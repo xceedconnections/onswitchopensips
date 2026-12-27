@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Repositories\CustomerRepository;
-use Ownswitch\Services\Billing\LedgerService;
-use Ownswitch\Services\Payments\BankAccountService;
-use Ownswitch\Services\Payments\OnlinePaymentService;
-use Ownswitch\Services\Payments\PaymentGatewayConfig;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Repositories\CustomerRepository;
+use Onswitchopensips\Services\Billing\LedgerService;
+use Onswitchopensips\Services\Payments\BankAccountService;
+use Onswitchopensips\Services\Payments\OnlinePaymentService;
+use Onswitchopensips\Services\Payments\PaymentGatewayConfig;
 
 /** Customer self-service Add funds via PayPal / Stripe. */
 final class OnlinePaymentController extends BaseController
@@ -56,7 +56,7 @@ final class OnlinePaymentController extends BaseController
         } catch (\DomainException $e) {
             return $this->renderForm($r, $values, [$e->getMessage()], 422);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] online payment start: ' . $e->getMessage());
+            error_log('[onswitchopensips] online payment start: ' . $e->getMessage());
             return $this->renderForm($r, $values, ['Could not start payment. Please try again or contact support.'], 500);
         }
 
@@ -85,7 +85,7 @@ final class OnlinePaymentController extends BaseController
         } catch (\DomainException $e) {
             return $this->redirect($r, '/payments/add-funds', $e->getMessage(), 'danger');
         } catch (\Throwable $e) {
-            error_log('[ownswitch] paypal return: ' . $e->getMessage());
+            error_log('[onswitchopensips] paypal return: ' . $e->getMessage());
             return $this->redirect($r, '/payments/add-funds', 'Could not confirm PayPal payment. If you were charged, contact support.', 'danger');
         }
         $this->audit($r, 'online_payment_complete', 'online_payment_intents', (int) $done['id'], null, [
@@ -122,7 +122,7 @@ final class OnlinePaymentController extends BaseController
         } catch (\DomainException $e) {
             return $this->redirect($r, '/payments/add-funds', $e->getMessage(), 'danger');
         } catch (\Throwable $e) {
-            error_log('[ownswitch] stripe return: ' . $e->getMessage());
+            error_log('[onswitchopensips] stripe return: ' . $e->getMessage());
             return $this->redirect($r, '/payments/add-funds', 'Could not confirm Stripe payment. If you were charged, contact support.', 'danger');
         }
         if ($scope->customerId !== null && (int) $done['customer_id'] !== (int) $scope->customerId) {
@@ -158,7 +158,7 @@ final class OnlinePaymentController extends BaseController
                 $cust = (new CustomerRepository($this->db()))->find($cid, $scope);
                 $currency = $cust['currency'] ?? null;
             } catch (\Throwable $e) {
-                error_log('[ownswitch] add funds page: ' . $e->getMessage());
+                error_log('[onswitchopensips] add funds page: ' . $e->getMessage());
             }
         }
         if (!empty($r->query('cancelled'))) {

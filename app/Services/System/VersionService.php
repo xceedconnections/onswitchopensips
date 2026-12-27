@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\System;
+namespace Onswitchopensips\Services\System;
 
-use Ownswitch\App;
+use Onswitchopensips\App;
 
 /**
- * Current install vs GitHub main (xceedconnections/OWNswitchOpensips).
+ * Current install vs GitHub main (xceedconnections/onswitchopensips).
  */
 final class VersionService
 {
-    private const HELPER = '/usr/local/sbin/ownswitch-update';
-    private const REPO = 'xceedconnections/OWNswitchOpensips';
-    private const SRC = '/opt/ownswitch-src';
-    private const CURRENT = '/opt/ownswitch/current';
-    private const REFRESH = '/opt/ownswitch-src/deploy/refresh-ui.sh';
+    private const HELPER = '/usr/local/sbin/onswitchopensips-update';
+    private const REPO = 'xceedconnections/onswitchopensips';
+    private const SRC = '/opt/onswitchopensips-src';
+    private const CURRENT = '/opt/onswitchopensips/current';
+    private const REFRESH = '/opt/onswitchopensips-src/deploy/refresh-ui.sh';
 
     /**
      * Short installed SHA for chrome (sidebar footer). Prefer release symlink — no GitHub call.
@@ -74,13 +74,13 @@ final class VersionService
             return [
                 'ok' => false,
                 'detail' => 'Update helper not installed. As root run once: '
-                    . 'sudo bash /opt/ownswitch-src/deploy/install-update-helper.sh '
+                    . 'sudo bash /opt/onswitchopensips-src/deploy/install-update-helper.sh '
                     . 'then click Update now again.',
             ];
         }
         // Run detached: refresh-ui reloads PHP-FPM, which kills a synchronous portal request.
-        $log = '/var/lib/ownswitch/storage/update.log';
-        $lock = '/var/lib/ownswitch/storage/update.lock';
+        $log = '/var/lib/onswitchopensips/storage/update.log';
+        $lock = '/var/lib/onswitchopensips/storage/update.lock';
         @mkdir(dirname($log), 0770, true);
         if (is_file($lock)) {
             $age = time() - (int) @filemtime($lock);
@@ -108,7 +108,7 @@ final class VersionService
             $text = trim(implode("\n", $out));
             if (str_contains(strtolower($text), 'password is required')) {
                 $text = 'The portal user is not allowed to update without a password. '
-                    . 'On the server, as root, run: sudo bash /opt/ownswitch-src/deploy/install-update-helper.sh';
+                    . 'On the server, as root, run: sudo bash /opt/onswitchopensips-src/deploy/install-update-helper.sh';
             }
             return ['ok' => false, 'detail' => $text !== '' ? $text : 'Could not start update'];
         }
@@ -126,8 +126,8 @@ final class VersionService
     /** @return array{running:bool,ok:?bool,detail:string} */
     private function lastUpdateResult(): array
     {
-        $log = '/var/lib/ownswitch/storage/update.log';
-        $lock = '/var/lib/ownswitch/storage/update.lock';
+        $log = '/var/lib/onswitchopensips/storage/update.log';
+        $lock = '/var/lib/onswitchopensips/storage/update.lock';
         if (is_file($lock)) {
             $age = time() - (int) @filemtime($lock);
             if ($age >= 0 && $age < 300) {
@@ -266,7 +266,7 @@ final class VersionService
             return $api;
         }
         // Private repos return GitHub API 404 without a token. Fall back to the
-        // last-fetched origin/main ref in /opt/ownswitch-src (updated by refresh-ui).
+        // last-fetched origin/main ref in /opt/onswitchopensips-src (updated by refresh-ui).
         $local = $this->originMainHead();
         if ($local['sha'] !== '') {
             // Do not surface API 404 as a blocking warning when origin/main is available.
@@ -282,7 +282,7 @@ final class VersionService
     private function githubApiHead(): array
     {
         $url = 'https://api.github.com/repos/' . self::REPO . '/commits/main';
-        $headers = "Accept: application/vnd.github+json\r\nUser-Agent: Ownswitch-Portal\r\n";
+        $headers = "Accept: application/vnd.github+json\r\nUser-Agent: Onswitchopensips-Portal\r\n";
         $token = trim((string) App::config('app.github_token', ''));
         if ($token !== '') {
             $headers .= 'Authorization: Bearer ' . $token . "\r\n";
@@ -308,7 +308,7 @@ final class VersionService
                     'short' => '',
                     'date' => '',
                     'message' => '',
-                    'error' => 'GitHub API 404 (private repo needs GITHUB_TOKEN in ownswitch.env)',
+                    'error' => 'GitHub API 404 (private repo needs GITHUB_TOKEN in onswitchopensips.env)',
                 ];
             }
             return ['sha' => '', 'short' => '', 'date' => '', 'message' => '', 'error' => 'Unexpected GitHub response'];

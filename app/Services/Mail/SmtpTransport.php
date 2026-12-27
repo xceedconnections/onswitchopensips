@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Mail;
+namespace Onswitchopensips\Services\Mail;
 
 /** Minimal SMTP client (AUTH LOGIN, STARTTLS / SSL). No Composer deps. */
 final class SmtpTransport
@@ -53,13 +53,13 @@ final class SmtpTransport
 
         try {
             $this->expect($fp, [220]);
-            $this->cmd($fp, 'EHLO ownswitch.local', [250]);
+            $this->cmd($fp, 'EHLO onswitchopensips.local', [250]);
             if ($enc === 'tls') {
                 $this->cmd($fp, 'STARTTLS', [220]);
                 if (!stream_socket_enable_crypto($fp, true, STREAM_CRYPTO_METHOD_TLS_CLIENT)) {
                     throw new \RuntimeException('STARTTLS failed.');
                 }
-                $this->cmd($fp, 'EHLO ownswitch.local', [250]);
+                $this->cmd($fp, 'EHLO onswitchopensips.local', [250]);
             }
             if ($user !== '') {
                 $this->cmd($fp, 'AUTH LOGIN', [334]);
@@ -81,7 +81,7 @@ final class SmtpTransport
                 'MIME-Version: 1.0',
                 'Content-Type: text/plain; charset=UTF-8',
                 'Content-Transfer-Encoding: 8bit',
-                'X-Mailer: Ownswitch',
+                'X-Mailer: Onswitchopensips',
             ];
             $body = preg_replace("/\r\n|\r|\n/", "\r\n", $textBody) ?? $textBody;
             $body = preg_replace('/^\./m', '..', $body) ?? $body;

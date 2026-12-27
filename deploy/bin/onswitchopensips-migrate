@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# Apply Onswitchopensips schema migrations from any working directory.
+# Installed to /usr/local/bin/onswitchopensips-migrate by stage 90.
+#
+#   sudo onswitchopensips-migrate
+#   sudo onswitchopensips-migrate --status
+#   sudo onswitchopensips-migrate --create-db
+#
+# Do not run "php bin/migrate.php" from /root — that path does not exist there.
+set -euo pipefail
+
+ENV_FILE="${ONSWITCHOPENSIPS_ENV_FILE:-/etc/onswitchopensips/onswitchopensips.env}"
+APP="$(readlink -f /opt/onswitchopensips/current 2>/dev/null || true)"
+MIG=""
+if [[ -n "$APP" && -f "${APP}/bin/migrate.php" ]]; then
+  MIG="${APP}/bin/migrate.php"
+elif [[ -f /opt/onswitchopensips-src/bin/migrate.php ]]; then
+  MIG="/opt/onswitchopensips-src/bin/migrate.php"
+fi
+
+if [[ -z "$MIG" ]]; then
+  echo "migrate.php not found under /opt/onswitchopensips/current or /opt/onswitchopensips-src." >&2
+  echo "Re-run: sudo bash /opt/onswitchopensips-src/deploy/install.sh --only 90 --yes" >&2
+  exit 1
+fi
+if [[ ! -f "$ENV_FILE" ]]; then
+  echo "Missing ${ENV_FILE}. Re-run stage 90 before migrating." >&2
+  exit 1
+fi
+
+echo "Running: ${MIG}"
+if [[ "$(id -u)" -eq 0 ]] && id onswitchopensips >/dev/null 2>&1; then
+  exec runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$MIG" "$@"
+fi
+exec env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$MIG" "$@"

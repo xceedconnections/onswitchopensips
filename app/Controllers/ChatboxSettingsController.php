@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Settings\SettingsService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Settings\SettingsService;
 
 /** Settings → Chatbox: Tawk.to embed IDs + ON/OFF for the portal chat widget. */
 final class ChatboxSettingsController extends BaseController

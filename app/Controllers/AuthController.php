@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\App;
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Support\LoginCaptcha;
-use Ownswitch\Support\Timezone;
+use Onswitchopensips\App;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Support\LoginCaptcha;
+use Onswitchopensips\Support\Timezone;
 
 final class AuthController extends BaseController
 {
@@ -77,12 +77,12 @@ final class AuthController extends BaseController
     {
         $switchName = '';
         try {
-            $sn = (new \Ownswitch\Services\Settings\SettingsService($this->db()))->get('switch_name', '');
+            $sn = (new \Onswitchopensips\Services\Settings\SettingsService($this->db()))->get('switch_name', '');
             if (is_string($sn)) {
                 $switchName = trim($sn);
             }
-            if (preg_match('/^own[\s_-]*switch$/i', $switchName)) {
-                $switchName = 'ON Switch';
+            if (preg_match('/^(own[\s_-]*switch|on[\s_-]*switch|ownswitch|onswitch)$/i', $switchName)) {
+                $switchName = 'Onswitch OpenSIPS';
             }
         } catch (\Throwable) {
             $switchName = '';
@@ -226,7 +226,7 @@ final class AuthController extends BaseController
         }
 
         if ($new !== '') {
-            $problems = \Ownswitch\Services\Auth\AuthService::passwordProblems($new);
+            $problems = \Onswitchopensips\Services\Auth\AuthService::passwordProblems($new);
             if ($problems !== []) {
                 return $fail($problems);
             }

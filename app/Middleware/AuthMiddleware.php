@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Middleware;
+namespace Onswitchopensips\Middleware;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Repositories\UserRepository;
-use Ownswitch\Services\Auth\SessionService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Repositories\UserRepository;
+use Onswitchopensips\Services\Auth\SessionService;
 
 /** Requires a logged-in, still-active user (re-checked against DB each request). */
 final class AuthMiddleware implements MiddlewareInterface

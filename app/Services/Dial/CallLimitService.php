@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Dial;
+namespace Onswitchopensips\Services\Dial;
 
 use PDO;
 
@@ -255,7 +255,7 @@ final class CallLimitService
         }
         try {
             $st = $os->prepare(
-                'SELECT max_channels, max_cps FROM ownswitch_sip WHERE LOWER(username) = ? LIMIT 1'
+                'SELECT max_channels, max_cps FROM onswitchopensips_sip WHERE LOWER(username) = ? LIMIT 1'
             );
             $st->execute([$username]);
             $row = $st->fetch(PDO::FETCH_ASSOC);
@@ -342,7 +342,7 @@ final class CallLimitService
             }
             return $n;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] sip dialog MI count: ' . $e->getMessage());
+            error_log('[onswitchopensips] sip dialog MI count: ' . $e->getMessage());
             return null;
         }
     }
@@ -350,7 +350,7 @@ final class CallLimitService
     /** @return array<string,mixed>|null */
     private function miDlgListCtx(): ?array
     {
-        $cfg = (array) \Ownswitch\App::config('app.integrations.opensips', []);
+        $cfg = (array) \Onswitchopensips\App::config('app.integrations.opensips', []);
         $urls = [];
         $mi = trim((string) ($cfg['mi_url'] ?? ''));
         if ($mi !== '') {
@@ -556,7 +556,7 @@ final class CallLimitService
         $redis = $this->redis();
         if ($redis !== null) {
             try {
-                $n = $redis->get('ownswitch:cps:' . $bucket);
+                $n = $redis->get('onswitchopensips:cps:' . $bucket);
                 // false = key missing — fall through to file (diald may meter on disk
                 // when its Redis connect failed once and cached null for the worker life).
                 if ($n !== false && $n !== null) {
@@ -584,16 +584,16 @@ final class CallLimitService
         $redis = $this->redis();
         if ($redis !== null) {
             try {
-                $n = (int) $redis->incr('ownswitch:cps:' . $bucket);
+                $n = (int) $redis->incr('onswitchopensips:cps:' . $bucket);
                 if ($n === 1) {
-                    $redis->expire('ownswitch:cps:' . $bucket, 3);
+                    $redis->expire('onswitchopensips:cps:' . $bucket, 3);
                 }
                 return $n;
             } catch (\Throwable) {
             }
         }
 
-        // File fallback — prefer /run/ownswitch (writable by diald + php-fpm ownswitch).
+        // File fallback — prefer /run/onswitchopensips (writable by diald + php-fpm onswitchopensips).
         $file = $this->cpsFile($bucket, true);
         if ($file === null) {
             return 1;
@@ -654,12 +654,12 @@ final class CallLimitService
         closedir($dh);
     }
 
-    /** Shared CPS counter directory for diald + portal (same user ownswitch). */
+    /** Shared CPS counter directory for diald + portal (same user onswitchopensips). */
     private function cpsDir(bool $create = false): ?string
     {
-        foreach (['/run/ownswitch/cps', '/var/lib/ownswitch/cps', '/dev/shm/ownswitch-cps', sys_get_temp_dir() . '/ownswitch-cps'] as $dir) {
+        foreach (['/run/onswitchopensips/cps', '/var/lib/onswitchopensips/cps', '/dev/shm/onswitchopensips-cps', sys_get_temp_dir() . '/onswitchopensips-cps'] as $dir) {
             if (is_dir($dir)) {
-                // Skip opensips-owned 750 dirs — portal (ownswitch) cannot peek those meters.
+                // Skip opensips-owned 750 dirs — portal (onswitchopensips) cannot peek those meters.
                 if ($this->cpsDirUsable($dir)) {
                     return $dir;
                 }
@@ -701,7 +701,7 @@ final class CallLimitService
             return $this->opensipsDb;
         }
         try {
-            $prov = \Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig();
+            $prov = \Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig();
             $this->opensipsDb = $prov->pdo();
             return $this->opensipsDb;
         } catch (\Throwable) {
@@ -743,9 +743,9 @@ final class CallLimitService
             return null;
         }
         try {
-            $host = (string) \Ownswitch\App::config('app.redis.host', '127.0.0.1');
-            $port = (int) \Ownswitch\App::config('app.redis.port', 6379);
-            $pass = (string) \Ownswitch\App::config('app.redis.password', '');
+            $host = (string) \Onswitchopensips\App::config('app.redis.host', '127.0.0.1');
+            $port = (int) \Onswitchopensips\App::config('app.redis.port', 6379);
+            $pass = (string) \Onswitchopensips\App::config('app.redis.password', '');
             $r = new \Redis();
             if (!$r->connect($host, $port, 0.2)) {
                 return null;

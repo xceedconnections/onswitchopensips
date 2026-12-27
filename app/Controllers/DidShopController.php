@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Billing\LedgerService;
-use Ownswitch\Services\Did\DidCatalogService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Billing\LedgerService;
+use Onswitchopensips\Services\Did\DidCatalogService;
 
 /** Customer DID shop and DID connection settings for users and admins. */
 final class DidShopController extends BaseController

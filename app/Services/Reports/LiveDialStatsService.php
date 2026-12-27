@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Reports;
+namespace Onswitchopensips\Services\Reports;
 
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Services\Dial\CallLimitService;
-use Ownswitch\Services\Dial\LabDialogService;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Services\Dial\CallLimitService;
+use Onswitchopensips\Services\Dial\LabDialogService;
 use PDO;
 
 /** System-wide live concurrent + CPS for dashboard / Calls Online meters. */

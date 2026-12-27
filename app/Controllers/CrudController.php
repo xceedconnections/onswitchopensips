@@ -2,15 +2,15 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Repositories\BaseRepository;
-use Ownswitch\Repositories\CustomerRepository;
-use Ownswitch\Support\EntityCode;
-use Ownswitch\Services\Dial\DialSnapshotCache;
-use Ownswitch\Support\Validator;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Repositories\BaseRepository;
+use Onswitchopensips\Repositories\CustomerRepository;
+use Onswitchopensips\Support\EntityCode;
+use Onswitchopensips\Services\Dial\DialSnapshotCache;
+use Onswitchopensips\Support\Validator;
 
 /**
  * Generic, spec-driven list/create/edit/delete. Subclasses declare fields; tenancy is enforced by the
@@ -74,12 +74,12 @@ abstract class CrudController extends BaseController
     protected function canAction(Request $r, string $action): bool
     {
         $user = $this->user($r);
-        if (\Ownswitch\Services\Access\FeatureVisibilityService::isVendorUser($user)) {
+        if (\Onswitchopensips\Services\Access\FeatureVisibilityService::isVendorUser($user)) {
             return true;
         }
-        $action = \Ownswitch\Services\Access\FeatureVisibilityService::normalizeAction($action);
+        $action = \Onswitchopensips\Services\Access\FeatureVisibilityService::normalizeAction($action);
         try {
-            $features = new \Ownswitch\Services\Access\FeatureVisibilityService($this->db());
+            $features = new \Onswitchopensips\Services\Access\FeatureVisibilityService($this->db());
             $key = $features->pageKeyForPath($this->base !== '' ? $this->base : (string) ($r->path ?? '/'));
             if ($key !== null && $key !== '' && !$features->can($user, $key, $action)) {
                 return false;
@@ -145,7 +145,7 @@ abstract class CrudController extends BaseController
             $res['rows'] = $this->enrichRows($r, $res['rows']);
         } catch (\PDOException $e) {
             $hint = (stripos($e->getMessage(), "doesn't exist") !== false || stripos($e->getMessage(), 'Base table') !== false)
-                ? 'Database tables missing. On the server run: sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env php /opt/ownswitch/current/bin/migrate.php'
+                ? 'Database tables missing. On the server run: sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env php /opt/onswitchopensips/current/bin/migrate.php'
                 : 'Database error. Check logs / run migrate.php.';
             return $this->view('error', ['title' => 'Database', 'message' => $hint, 'code' => 500], 500);
         }
@@ -266,14 +266,14 @@ abstract class CrudController extends BaseController
             if (!$dup && $sqlMsg !== '') {
                 if (stripos($sqlMsg, 'Unknown column') !== false) {
                     $msg = 'Database schema is outdated (missing column). On the server run: '
-                        . 'sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env php /opt/ownswitch/current/bin/migrate.php';
+                        . 'sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env php /opt/onswitchopensips/current/bin/migrate.php';
                 } else {
                     // Surface a short SQL hint (no credentials); helps ops without enabling full debug.
                     $hint = preg_replace('/\s+/', ' ', $sqlMsg) ?? $sqlMsg;
                     $msg .= ' (' . mb_substr($hint, 0, 180) . ')';
                 }
             }
-            error_log('[ownswitch] CRUD PDO ' . $this->base . ': ' . $sqlMsg);
+            error_log('[onswitchopensips] CRUD PDO ' . $this->base . ': ' . $sqlMsg);
             return $this->form($r, $existing, $r->post, ['_form' => $msg], 422);
         }
         $this->audit($r, $existing ? 'update' : 'create', $this->repo()->table(), $id, $existing, $data);

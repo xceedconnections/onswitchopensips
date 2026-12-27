@@ -1,0 +1,14 @@
+# Managed by Onswitchopensips installer - rendered from deploy/templates/systemd/onswitchopensips-scheduler.timer
+[Unit]
+Description=Run the Onswitchopensips scheduler every minute
+
+[Timer]
+# OnCalendar (not OnBootSec/OnUnitActiveSec): the old pair went inactive after the first
+# tick when the oneshot was skipped (e.g. ConditionPathExists) or when enabled long after boot.
+OnCalendar=*-*-* *:*:00
+AccuracySec=5s
+Persistent=true
+Unit=onswitchopensips-scheduler.service
+
+[Install]
+WantedBy=timers.target

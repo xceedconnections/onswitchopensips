@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Dial;
+namespace Onswitchopensips\Services\Dial;
 
 use PDO;
 
@@ -140,7 +140,7 @@ final class CallerIdPickerService
         if (count($matches) === 1) {
             return $matches[0];
         }
-        $key = 'ownswitch:cidrot:' . $groupId . ':' . $bucket;
+        $key = 'onswitchopensips:cidrot:' . $groupId . ':' . $bucket;
         $idx = 0;
         $redis = $this->redis();
         if ($redis !== null) {
@@ -152,7 +152,7 @@ final class CallerIdPickerService
             } catch (\Throwable) {
             }
         }
-        $dir = is_dir('/dev/shm') ? '/dev/shm/ownswitch-cidrot' : sys_get_temp_dir() . '/ownswitch-cidrot';
+        $dir = is_dir('/dev/shm') ? '/dev/shm/onswitchopensips-cidrot' : sys_get_temp_dir() . '/onswitchopensips-cidrot';
         if (!is_dir($dir)) {
             @mkdir($dir, 0770, true);
         }
@@ -182,9 +182,9 @@ final class CallerIdPickerService
             return null;
         }
         try {
-            $host = (string) \Ownswitch\App::config('app.redis.host', '127.0.0.1');
-            $port = (int) \Ownswitch\App::config('app.redis.port', 6379);
-            $pass = (string) \Ownswitch\App::config('app.redis.password', '');
+            $host = (string) \Onswitchopensips\App::config('app.redis.host', '127.0.0.1');
+            $port = (int) \Onswitchopensips\App::config('app.redis.port', 6379);
+            $pass = (string) \Onswitchopensips\App::config('app.redis.password', '');
             $r = new \Redis();
             if (!$r->connect($host, $port, 0.2)) {
                 return null;

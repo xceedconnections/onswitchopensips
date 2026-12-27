@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Diagnose + recover OpenSIPS "failed to initialize modules".
-#   sudo bash /opt/ownswitch-src/deploy/fix-opensips-module-init.sh
+#   sudo bash /opt/onswitchopensips-src/deploy/fix-opensips-module-init.sh
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
@@ -88,7 +88,7 @@ fi
 
 # Fix Type=forking + -F mismatch that leaves unit stuck in "activating"
 install -d /etc/systemd/system/opensips.service.d
-cat >/etc/systemd/system/opensips.service.d/ownswitch.conf <<'EOF'
+cat >/etc/systemd/system/opensips.service.d/onswitchopensips.conf <<'EOF'
 [Service]
 Type=simple
 ExecStart=

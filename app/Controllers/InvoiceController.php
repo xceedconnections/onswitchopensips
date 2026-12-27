@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Repositories\BaseRepository;
-use Ownswitch\Repositories\CustomerRepository;
-use Ownswitch\Services\Billing\InvoiceService;
-use Ownswitch\Services\Billing\LedgerService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Repositories\BaseRepository;
+use Onswitchopensips\Repositories\CustomerRepository;
+use Onswitchopensips\Services\Billing\InvoiceService;
+use Onswitchopensips\Services\Billing\LedgerService;
 
 final class InvoiceController extends BaseController
 {

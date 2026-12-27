@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\System\Fail2banService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\System\Fail2banService;
 
 /** Settings → System Tools → Firewall: SIP + portal fail2ban bans + permanent allowlist. */
 final class FirewallController extends BaseController
@@ -75,7 +75,7 @@ final class FirewallController extends BaseController
 
         $asrBlocks = [];
         try {
-            $asrBlocks = (new \Ownswitch\Services\Dial\AsrCooldownService($this->db()))->listActiveBlocks();
+            $asrBlocks = (new \Onswitchopensips\Services\Dial\AsrCooldownService($this->db()))->listActiveBlocks();
         } catch (\Throwable) {
             $asrBlocks = [];
         }
@@ -84,7 +84,7 @@ final class FirewallController extends BaseController
             'title' => 'System Tools',
             'status' => $status,
             'available' => $svc->available(),
-            'helperPath' => '/usr/local/sbin/ownswitch-fail2ban',
+            'helperPath' => '/usr/local/sbin/onswitchopensips-fail2ban',
             'q' => $q,
             'query' => $query,
             'allowList' => $svc->allowList(),
@@ -139,7 +139,7 @@ final class FirewallController extends BaseController
     public function export(Request $r, array $p = []): Response
     {
         $body = (new Fail2banService())->exportList();
-        $name = 'ownswitch-firewall-bans-' . gmdate('Ymd-His') . '.txt';
+        $name = 'onswitchopensips-firewall-bans-' . gmdate('Ymd-His') . '.txt';
         return new Response($body, 200, [
             'Content-Type' => 'text/plain; charset=UTF-8',
             'Content-Disposition' => 'attachment; filename="' . $name . '"',

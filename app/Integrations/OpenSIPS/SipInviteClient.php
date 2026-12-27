@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Integrations\OpenSIPS;
+namespace Onswitchopensips\Integrations\OpenSIPS;
 
 /**
  * Minimal UDP SIP UAC used to INVITE a monitor extension with an SDP offer
@@ -70,7 +70,7 @@ final class SipInviteClient
             . "Call-ID: {$callId}\r\n"
             . "CSeq: {$cseq} INVITE\r\n"
             . "Contact: <{$contact}>\r\n"
-            . "User-Agent: Ownswitch-Spy/1.0\r\n"
+            . "User-Agent: Onswitchopensips-Spy/1.0\r\n"
             . "Allow: INVITE, ACK, CANCEL, BYE, OPTIONS\r\n"
             . "Content-Type: application/sdp\r\n"
             . "Content-Length: {$bodyLen}\r\n"

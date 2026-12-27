@@ -12,8 +12,8 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 require $root . '/app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Services\Dnc\DncService;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\Dnc\DncService;
 
 $gid = isset($argv[1]) ? (int) preg_replace('/\D+/', '', (string) $argv[1]) : 0;
 $dst = isset($argv[2]) ? preg_replace('/\D+/', '', (string) $argv[2]) : '';

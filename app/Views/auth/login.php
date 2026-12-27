@@ -4,7 +4,7 @@ $loginVal = $login ?? $email ?? '';
 $captcha = $captcha ?? ['a' => 0, 'b' => 0, 'token' => ''];
 $logoUrl = is_string($logoUrl ?? null) ? $logoUrl : null;
 $switchName = trim((string) ($switchName ?? ''));
-$brand = $switchName !== '' ? $switchName : 'ON Switch';
+$brand = $switchName !== '' ? $switchName : 'Onswitch OpenSIPS';
 $hasLogo = $logoUrl !== null && $logoUrl !== '';
 ?>
 <?php if ($hasLogo): ?>

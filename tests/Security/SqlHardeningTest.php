@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Security;
+namespace Onswitchopensips\Tests\Security;
 
-use Ownswitch\Support\Sql;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Support\Sql;
+use Onswitchopensips\Tests\TestCase;
 
 final class SqlHardeningTest extends TestCase
 {

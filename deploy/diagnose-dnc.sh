@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Diagnose why a DNC number still connects. Run on the SIP server as root.
 # Usage:
-#   sudo bash /opt/ownswitch-src/deploy/diagnose-dnc.sh [number] [group_name_or_id]
+#   sudo bash /opt/onswitchopensips-src/deploy/diagnose-dnc.sh [number] [group_name_or_id]
 # Example:
-#   sudo bash /opt/ownswitch-src/deploy/diagnose-dnc.sh 13234462244 test
+#   sudo bash /opt/onswitchopensips-src/deploy/diagnose-dnc.sh 13234462244 test
 set -Eeuo pipefail
 
 NUM_RAW="${1:-13234462244}"
 GROUP_Q="${2:-}"
 NUM="$(echo "$NUM_RAW" | tr -cd '0-9')"
-CFG="${OWNSWITCH_OPENSIPS_CFG:-/etc/opensips/opensips.cfg}"
-ENVF="${OWNSWITCH_ENV_FILE:-/etc/ownswitch/ownswitch.env}"
+CFG="${ONSWITCHOPENSIPS_OPENSIPS_CFG:-/etc/opensips/opensips.cfg}"
+ENVF="${ONSWITCHOPENSIPS_ENV_FILE:-/etc/onswitchopensips/onswitchopensips.env}"
 
 echo "======== DNC diagnose ========"
 echo "number=$NUM  group_query=${GROUP_Q:-'(all)'}  cfg=$CFG"
@@ -55,14 +55,14 @@ if [[ -f "$ENVF" ]]; then
   # shellcheck disable=SC1090
   set -a; source "$ENVF"; set +a
 fi
-DB_NAME="${DB_DATABASE:-ownswitch}"
-DB_USER="${DB_USERNAME:-ownswitch}"
+DB_NAME="${DB_DATABASE:-onswitchopensips}"
+DB_USER="${DB_USERNAME:-onswitchopensips}"
 DB_PASS="${DB_PASSWORD:-}"
 MYSQL_OWN=(mysql -N)
 if [[ -n "$DB_PASS" ]]; then
   MYSQL_OWN=(mysql -N -u"$DB_USER" -p"$DB_PASS" "$DB_NAME")
-elif [[ -f /etc/ownswitch/secrets/mysql_ownswitch_password ]]; then
-  DB_PASS="$(tr -d '\n' </etc/ownswitch/secrets/mysql_ownswitch_password)"
+elif [[ -f /etc/onswitchopensips/secrets/mysql_onswitchopensips_password ]]; then
+  DB_PASS="$(tr -d '\n' </etc/onswitchopensips/secrets/mysql_onswitchopensips_password)"
   MYSQL_OWN=(mysql -N -u"$DB_USER" -p"$DB_PASS" "$DB_NAME")
 else
   MYSQL_OWN=(mysql -Nuroot "$DB_NAME")
@@ -116,9 +116,9 @@ echo
 echo "---- 6) Hot cache (Redis + dnc_cache) ----"
 REDIS_DB="${REDIS_PORTAL_DB:-1}"
 REDIS_PASS=""
-[[ -s /etc/ownswitch/secrets/redis_password ]] && REDIS_PASS="$(tr -d '\n' </etc/ownswitch/secrets/redis_password)"
+[[ -s /etc/onswitchopensips/secrets/redis_password ]] && REDIS_PASS="$(tr -d '\n' </etc/onswitchopensips/secrets/redis_password)"
 if [[ -n "$GID" ]]; then
-  KEY="ownswitch:dnc:$GID"
+  KEY="onswitchopensips:dnc:$GID"
   if command -v redis-cli >/dev/null 2>&1; then
     if [[ -n "$REDIS_PASS" ]]; then
       HIT="$(redis-cli -a "$REDIS_PASS" -n "$REDIS_DB" SISMEMBER "$KEY" "$NUM" 2>/dev/null || echo err)"
@@ -157,7 +157,7 @@ echo "  C) Redis or dnc_cache must contain the dialled digits (and/or NANP alt)"
 echo "  D) Prefer also set DNC group on the SIP user (blocks before do_routing)"
 echo
 echo "Fix sequence:"
-echo "  sudo bash /opt/ownswitch-src/deploy/fix-opensips-dnc.sh"
-echo "  sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env php /opt/ownswitch/current/bin/sync-dnc-cache.php"
-echo "  sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env php /opt/ownswitch/current/bin/sync-opensips-trunks.php"
+echo "  sudo bash /opt/onswitchopensips-src/deploy/fix-opensips-dnc.sh"
+echo "  sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env php /opt/onswitchopensips/current/bin/sync-dnc-cache.php"
+echo "  sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env php /opt/onswitchopensips/current/bin/sync-opensips-trunks.php"
 echo "  # then re-save trunk + SIP user in portal (DNC group set)"

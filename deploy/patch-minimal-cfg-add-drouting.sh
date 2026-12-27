@@ -10,7 +10,7 @@ CFG=/etc/opensips/opensips.cfg
 chattr -i "$CFG" 2>/dev/null || true
 
 PW=""
-[[ -f /etc/ownswitch/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/ownswitch/secrets/mysql_opensips_password)"
+[[ -f /etc/onswitchopensips/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/onswitchopensips/secrets/mysql_opensips_password)"
 [[ -n "$PW" ]] || PW="opensips"
 DB_URL="$(python3 -c "import urllib.parse,sys; print('mysql://opensips:%s@127.0.0.1/opensips'%urllib.parse.quote(sys.argv[1],safe=''))" "$PW")"
 
@@ -70,7 +70,7 @@ elif 'loadmodule "cgrates.so"' in text and 'loadmodule "dialog.so"' not in text:
     text = re.sub(r'^[ \t]*modparam\(\s*"cgrates"[^\n]*\n?', "", text, flags=re.M)
 
 # Billing off until CGRateS accounts/rates exist (Eyebeam "Forbidden"/403 otherwise)
-cgrates_block = '		xlog("L_INFO", "OWNSWITCH: cgrates bypassed for $fU -> $rU\\n");\n'
+cgrates_block = '		xlog("L_INFO", "ONSWITCHOPENSIPS: cgrates bypassed for $fU -> $rU\\n");\n'
 
 # Replacement stays INSIDE if (is_method("INVITE")) { ... }
 replacement = (
@@ -137,7 +137,7 @@ route[apply_outbound_cid] {
 	if ($var(forced) == 1) {
 		remove_hf("From");
 		append_hf("From: <sip:$var(user)@$var(dom)>;tag=$ft\\r\\n");
-		xlog("L_WARN", "OWNSWITCH outbound From $fU → sip:$var(user)@$var(dom)\\n");
+		xlog("L_WARN", "ONSWITCHOPENSIPS outbound From $fU → sip:$var(user)@$var(dom)\\n");
 	}
 }
 

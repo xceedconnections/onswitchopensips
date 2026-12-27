@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /**
  * Text stored on a CDR when a trunk/SIP-user rate CAP or wallet limit blocks a call.

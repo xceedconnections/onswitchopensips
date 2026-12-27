@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Dial;
+namespace Onswitchopensips\Services\Dial;
 
 /**
  * Short-TTL hot cache for dial helpers (process-local + optional Redis).
@@ -129,9 +129,9 @@ final class DialHotCache
             return null;
         }
         try {
-            $cfg = (array) \Ownswitch\App::config('app.integrations.redis', []);
+            $cfg = (array) \Onswitchopensips\App::config('app.integrations.redis', []);
             if ($cfg === []) {
-                $cfg = (array) \Ownswitch\App::config('app.redis', []);
+                $cfg = (array) \Onswitchopensips\App::config('app.redis', []);
             }
             $host = (string) ($cfg['host'] ?? '127.0.0.1');
             $port = (int) ($cfg['port'] ?? 6379);

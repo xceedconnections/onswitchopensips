@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Repositories\CustomerRepository;
-use Ownswitch\Services\Billing\BillingPreviewService;
-use Ownswitch\Services\Billing\CarrierBalanceService;
-use Ownswitch\Services\Billing\LedgerService;
-use Ownswitch\Services\Billing\RatingService;
-use Ownswitch\Services\Mail\MailService;
-use Ownswitch\Services\Payments\BankAccountService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Repositories\CustomerRepository;
+use Onswitchopensips\Services\Billing\BillingPreviewService;
+use Onswitchopensips\Services\Billing\CarrierBalanceService;
+use Onswitchopensips\Services\Billing\LedgerService;
+use Onswitchopensips\Services\Billing\RatingService;
+use Onswitchopensips\Services\Mail\MailService;
+use Onswitchopensips\Services\Payments\BankAccountService;
 
 final class BillingController extends BaseController
 {
@@ -204,7 +204,7 @@ final class BillingController extends BaseController
                     (int) $this->user($r)['id'],
                 ]);
             } catch (\Throwable $e) {
-                error_log('[ownswitch] refill payment row: ' . $e->getMessage());
+                error_log('[onswitchopensips] refill payment row: ' . $e->getMessage());
             }
         }
         $this->audit($r, 'ledger_' . $v['type'], 'ledger_entries', $res['id'], null, [

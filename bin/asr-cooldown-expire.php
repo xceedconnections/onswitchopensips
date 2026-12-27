@@ -8,7 +8,7 @@ declare(strict_types=1);
  * When disabled, skip the CDR scan.
  *
  * Cron (every minute):
- *   * * * * * root php /opt/ownswitch/current/bin/asr-cooldown-expire.php
+ *   * * * * * root php /opt/onswitchopensips/current/bin/asr-cooldown-expire.php
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -17,8 +17,8 @@ if (PHP_SAPI !== 'cli') {
 
 require __DIR__ . '/../app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Services\Dial\AsrCooldownService;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\Dial\AsrCooldownService;
 
 $svc = new AsrCooldownService(App::db());
 $r = $svc->expireBlocks();

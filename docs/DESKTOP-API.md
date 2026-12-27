@@ -1,6 +1,6 @@
-# Ownswitch Desktop Softphone API
+# Onswitchopensips Desktop Softphone API
 
-JSON API used by the **Ownswitch Softphone** (Windows). Base URL is your portal host over HTTPS.
+JSON API used by the **Onswitchopensips Softphone** (Windows). Base URL is your portal host over HTTPS.
 
 Example: `https://opensips.vcdialler.com`
 

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /**
  * Minimal Redis RESP client (no extension). Used for O(1) DNC set membership.
@@ -23,7 +23,7 @@ final class RedisClient
 
     public static function fromConfig(): ?self
     {
-        $cfg = (array) \Ownswitch\App::config('app.integrations.redis', []);
+        $cfg = (array) \Onswitchopensips\App::config('app.integrations.redis', []);
         if (empty($cfg['enabled'])) {
             return null;
         }

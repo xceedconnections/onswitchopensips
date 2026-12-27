@@ -1,10 +1,10 @@
-# Ownswitch Softphone (Windows)
+# Onswitchopensips Softphone (Windows)
 
-Installable Windows softphone for Ownswitch — **not a browser wrapper**.
+Installable Windows softphone for Onswitchopensips — **not a browser wrapper**.
 
 ## What users get
 
-1. Install on their PC (`OwnswitchSetup.exe` or PowerShell installer)
+1. Install on their PC (`OnswitchopensipsSetup.exe` or PowerShell installer)
 2. **Sign-in screen**: Domain + Username/Email + Password
 3. Native menus after login: **Dialer**, **CDR**, **Reports**, **Billing**, **Settings**
 4. Softphone dial pad with WebRTC calling (same OpenSIPS/WSS stack as the webphone)
@@ -15,7 +15,7 @@ Installable Windows softphone for Ownswitch — **not a browser wrapper**.
 - Windows 10/11 x64
 - [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (developers)
 - [WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (usually preinstalled)
-- Optional: [Inno Setup 6](https://jrsoftware.org/isinfo.php) to build `OwnswitchSetup.exe`
+- Optional: [Inno Setup 6](https://jrsoftware.org/isinfo.php) to build `OnswitchopensipsSetup.exe`
 
 ## Portal APIs (server)
 
@@ -43,15 +43,15 @@ cd desktop
 
 Outputs under `desktop/dist/`:
 
-- `OwnswitchSoftphone\` — runnable app folder (`OwnswitchSoftphone.exe`)
-- `OwnswitchSoftphone-win-x64.zip` — portable zip
-- `OwnswitchSetup.exe` — if Inno Setup is installed
-- otherwise `Install-OwnswitchSoftphone.ps1` — run as Administrator next to the extracted folder
+- `OnswitchopensipsSoftphone\` — runnable app folder (`OnswitchopensipsSoftphone.exe`)
+- `OnswitchopensipsSoftphone-win-x64.zip` — portable zip
+- `OnswitchopensipsSetup.exe` — if Inno Setup is installed
+- otherwise `Install-OnswitchopensipsSoftphone.ps1` — run as Administrator next to the extracted folder
 
 ## Dev run
 
 ```powershell
-cd desktop\OwnswitchDesktop
+cd desktop\OnswitchopensipsDesktop
 dotnet run -c Release
 ```
 

@@ -1,0 +1,2 @@
+# Onswitchopensips portal Settings → Restart
+onswitchopensips ALL=(root) NOPASSWD: /usr/local/sbin/onswitchopensips-restart

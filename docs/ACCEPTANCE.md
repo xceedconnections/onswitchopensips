@@ -1,18 +1,18 @@
-# Ownswitch — Production Acceptance (Phase 10)
+# Onswitchopensips — Production Acceptance (Phase 10)
 
 Install on a **clean Ubuntu 24.04 LTS** host with `deploy/install.sh`, then verify each item. Do **not** place real chargeable calls in unattended CI.
 
 ## A. Install
 
 - [ ] OS validation passes (Ubuntu 24.04)
-- [ ] MySQL 8.4 LTS; DBs `ownswitch`, `opensips`, `cgrates` exist with least-privilege users
+- [ ] MySQL 8.4 LTS; DBs `onswitchopensips`, `opensips`, `cgrates` exist with least-privilege users
 - [ ] Redis bound to localhost with requirepass
 - [ ] OpenSIPS 3.6 + cgrates/mysql modules; `opensips -c` OK
 - [ ] CGRateS v0.10.4; DataDB Redis; StorDB `cgrates`
 - [ ] RTPengine (+ recording daemon when enabled)
 - [ ] OpenSIPS active on SIP 5060; MI on 127.0.0.1:8888 only
 - [ ] Nginx HTTPS + PHP 8.3-FPM
-- [ ] Secrets under `/etc/ownswitch/` (mode 0600); not in git
+- [ ] Secrets under `/etc/onswitchopensips/` (mode 0600); not in git
 - [ ] Health report green; management ports not public
 - [ ] First admin created; can log in
 

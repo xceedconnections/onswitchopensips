@@ -2,16 +2,16 @@
 # Login username|email, firewall ban logs+country, CDR media IP,
 # trunk/SIP CallerID min/max (484), prepaid empty → 402, disabled SIP no ACC/CDR.
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/fix-login-firewall-cid-balance.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
-ENV_FILE=/etc/ownswitch/ownswitch.env
-APP=/opt/ownswitch/current
+ENV_FILE=/etc/onswitchopensips/onswitchopensips.env
+APP=/opt/onswitchopensips/current
 cd "$SRC"
 git fetch origin main
 git reset --hard origin/main
@@ -19,43 +19,43 @@ git reset --hard origin/main
 # Portal code + assets (must land before OpenSIPS patch)
 bash "$SRC/deploy/refresh-ui.sh"
 # Prove new release is live
-LOGIN_VIEW="$(readlink -f /opt/ownswitch/current)/app/Views/auth/login.php"
+LOGIN_VIEW="$(readlink -f /opt/onswitchopensips/current)/app/Views/auth/login.php"
 grep -q 'Username or email' "$LOGIN_VIEW" \
   || { echo "FATAL: UI refresh did not deploy login.php with Username or email"; exit 1; }
-grep -q 'cid_min_len' "$(readlink -f /opt/ownswitch/current)/app/Controllers/SipUserController.php" \
+grep -q 'cid_min_len' "$(readlink -f /opt/onswitchopensips/current)/app/Controllers/SipUserController.php" \
   || { echo "FATAL: SipUserController missing cid_min_len after refresh"; exit 1; }
-grep -q 'GeoIp' "$(readlink -f /opt/ownswitch/current)/app/Support/GeoIp.php" \
+grep -q 'GeoIp' "$(readlink -f /opt/onswitchopensips/current)/app/Support/GeoIp.php" \
   || { echo "FATAL: GeoIp.php missing after refresh"; exit 1; }
 echo "OK portal release has login/CID/GeoIp"
 
 # Fail2ban helper (ip-log for ban reason lines)
-if [[ -f "$SRC/deploy/templates/fail2ban/ownswitch-fail2ban.sh" ]]; then
-  install -m 0755 "$SRC/deploy/templates/fail2ban/ownswitch-fail2ban.sh" /usr/local/sbin/ownswitch-fail2ban
+if [[ -f "$SRC/deploy/templates/fail2ban/onswitchopensips-fail2ban.sh" ]]; then
+  install -m 0755 "$SRC/deploy/templates/fail2ban/onswitchopensips-fail2ban.sh" /usr/local/sbin/onswitchopensips-fail2ban
 fi
-if [[ -f "$SRC/deploy/templates/fail2ban/ownswitch-fail2ban.sudoers" ]]; then
-  install -m 0440 "$SRC/deploy/templates/fail2ban/ownswitch-fail2ban.sudoers" /etc/sudoers.d/ownswitch-fail2ban
-  visudo -cf /etc/sudoers.d/ownswitch-fail2ban >/dev/null
+if [[ -f "$SRC/deploy/templates/fail2ban/onswitchopensips-fail2ban.sudoers" ]]; then
+  install -m 0440 "$SRC/deploy/templates/fail2ban/onswitchopensips-fail2ban.sudoers" /etc/sudoers.d/onswitchopensips-fail2ban
+  visudo -cf /etc/sudoers.d/onswitchopensips-fail2ban >/dev/null
 fi
 
 # DB migration 027 (cid len + media_ip)
 if [[ -f "$SRC/database/migrations/027_cid_len_media_ip.sql" ]]; then
   # shellcheck disable=SC1090
   set -a; [[ -f "$ENV_FILE" ]] && . "$ENV_FILE"; set +a
-  DB_NAME="${DB_DATABASE:-ownswitch}"
-  DB_USER="${DB_USERNAME:-ownswitch}"
+  DB_NAME="${DB_DATABASE:-onswitchopensips}"
+  DB_USER="${DB_USERNAME:-onswitchopensips}"
   DB_PASS="${DB_PASSWORD:-}"
   if [[ -n "$DB_PASS" ]]; then
     mysql -u"$DB_USER" -p"$DB_PASS" "$DB_NAME" < "$SRC/database/migrations/027_cid_len_media_ip.sql" \
       && echo "OK migration 027" || echo "WARN migration 027"
   elif [[ -x "$SRC/bin/migrate.php" ]]; then
-    sudo -u ownswitch env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$APP/bin/migrate.php" || true
+    sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$APP/bin/migrate.php" || true
   fi
 fi
 
 # Patch live opensips.cfg for 402 / CID length / load_credentials
 chattr -i "$CFG" 2>/dev/null || true
-cp -a "$CFG" "/var/backups/ownswitch-config/opensips.cfg.pre-cid-balance.$(date -u +%Y%m%dT%H%M%SZ)" 2>/dev/null \
-  || { mkdir -p /var/backups/ownswitch-config; cp -a "$CFG" "/var/backups/ownswitch-config/opensips.cfg.pre-cid-balance.$(date -u +%Y%m%dT%H%M%SZ)"; }
+cp -a "$CFG" "/var/backups/onswitchopensips-config/opensips.cfg.pre-cid-balance.$(date -u +%Y%m%dT%H%M%SZ)" 2>/dev/null \
+  || { mkdir -p /var/backups/onswitchopensips-config; cp -a "$CFG" "/var/backups/onswitchopensips-config/opensips.cfg.pre-cid-balance.$(date -u +%Y%m%dT%H%M%SZ)"; }
 
 python3 - "$CFG" <<'PY'
 import re, sys
@@ -197,7 +197,7 @@ PY
 
 # Ensure OpenSIPS subscriber columns
 PW=""
-[[ -f /etc/ownswitch/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/ownswitch/secrets/mysql_opensips_password)"
+[[ -f /etc/onswitchopensips/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/onswitchopensips/secrets/mysql_opensips_password)"
 [[ -n "$PW" ]] || PW="opensips"
 mysql -uopensips -p"$PW" opensips <<'SQL' || true
 SET @db := DATABASE();
@@ -219,10 +219,10 @@ systemctl is-active --quiet opensips || { echo "FATAL: opensips not active"; jou
 
 # Re-provision SIP users (allow_calls + cid) and trunks (cidmin/cidmax attrs)
 if [[ -f "$APP/bin/sync-opensips-sip-users.php" ]]; then
-  sudo -u ownswitch env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$APP/bin/sync-opensips-sip-users.php" || true
+  sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$APP/bin/sync-opensips-sip-users.php" || true
 fi
 if [[ -f "$APP/bin/sync-opensips-trunks.php" ]]; then
-  sudo -u ownswitch env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$APP/bin/sync-opensips-trunks.php" || true
+  sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$APP/bin/sync-opensips-trunks.php" || true
 fi
 
 echo

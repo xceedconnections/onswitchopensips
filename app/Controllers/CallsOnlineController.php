@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Repositories\CustomerRepository;
-use Ownswitch\Services\Dial\CallLimitService;
-use Ownswitch\Services\Dial\LabDialogService;
-use Ownswitch\Services\Sip\AdminSipService;
-use Ownswitch\Services\Sip\SpyOfferStore;
-use Ownswitch\Services\System\SslService;
-use Ownswitch\Services\System\WebrtcService;
-use Ownswitch\Support\CallerIp;
-use Ownswitch\Support\Crypto;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Repositories\CustomerRepository;
+use Onswitchopensips\Services\Dial\CallLimitService;
+use Onswitchopensips\Services\Dial\LabDialogService;
+use Onswitchopensips\Services\Sip\AdminSipService;
+use Onswitchopensips\Services\Sip\SpyOfferStore;
+use Onswitchopensips\Services\System\SslService;
+use Onswitchopensips\Services\System\WebrtcService;
+use Onswitchopensips\Support\CallerIp;
+use Onswitchopensips\Support\Crypto;
 
 /** Live calls from OpenSIPS dialogs — stats, user filter, VICIdial-style colors. */
 final class CallsOnlineController extends BaseController
@@ -615,7 +615,7 @@ final class CallsOnlineController extends BaseController
         $mine = $this->mySipUsernames($r);
         $filterTokens = $this->filterTokens($filterUser);
         if (!$prov->enabled()) {
-            $hint = $prov->initError() !== '' ? $prov->initError() : 'OPENSIPS_DB_* missing in /etc/ownswitch/ownswitch.env';
+            $hint = $prov->initError() !== '' ? $prov->initError() : 'OPENSIPS_DB_* missing in /etc/onswitchopensips/onswitchopensips.env';
             $error = 'OpenSIPS is not configured: ' . $hint . ' — lab calls still listed below if any.';
         } else {
             try {
@@ -873,7 +873,7 @@ final class CallsOnlineController extends BaseController
         if ($sipUser === '') {
             $sipUser = $fromUser;
         }
-        // Presented CallerID from OpenSIPS $dlg_val(os_cli) (webphone X-Ownswitch-Cli / display_name)
+        // Presented CallerID from OpenSIPS $dlg_val(os_cli) (webphone X-Onswitchopensips-Cli / display_name)
         $callerId = self::dlgVal($d, 'os_cli');
         if ($callerId === '') {
             $callerId = trim((string) ($d['caller_id'] ?? $d['cli'] ?? ''));

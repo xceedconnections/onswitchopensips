@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Reports;
+namespace Onswitchopensips\Services\Reports;
 
 use PDO;
 

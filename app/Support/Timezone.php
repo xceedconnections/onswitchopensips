@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /** User timezone helpers — storage stays UTC; display/filters convert. */
 final class Timezone
@@ -135,7 +135,7 @@ final class Timezone
     public static function systemDefault(): string
     {
         try {
-            $v = (new \Ownswitch\Services\Settings\SettingsService(\Ownswitch\App::db()))->get('system_timezone', 'UTC');
+            $v = (new \Onswitchopensips\Services\Settings\SettingsService(\Onswitchopensips\App::db()))->get('system_timezone', 'UTC');
             return self::normalize(is_string($v) ? $v : 'UTC');
         } catch (\Throwable) {
             return 'UTC';

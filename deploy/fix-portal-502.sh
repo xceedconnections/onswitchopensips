@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Recover Ownswitch portal from nginx 502 / PHP-FPM down after Update now.
-# Usage: sudo bash /opt/ownswitch-src/deploy/fix-portal-502.sh
+# Recover Onswitchopensips portal from nginx 502 / PHP-FPM down after Update now.
+# Usage: sudo bash /opt/onswitchopensips-src/deploy/fix-portal-502.sh
 set -euo pipefail
 [[ $EUID -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-OWN_OPT="${OWN_OPT:-/opt/ownswitch}"
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
+OWN_OPT="${OWN_OPT:-/opt/onswitchopensips}"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
 CUR="$(readlink -f "$OWN_OPT/current" 2>/dev/null || true)"
 
 echo "== Fix portal 502 =="
@@ -13,7 +13,7 @@ echo "current=$CUR"
 
 # Ensure current points somewhere valid
 if [[ -z "$CUR" || ! -f "$CUR/public/index.php" ]]; then
-  echo "WARN: /opt/ownswitch/current broken — pointing at latest release"
+  echo "WARN: /opt/onswitchopensips/current broken — pointing at latest release"
   LATEST="$(ls -1dt "$OWN_OPT"/releases/ui-* 2>/dev/null | head -1 || true)"
   if [[ -n "$LATEST" && -f "$LATEST/public/index.php" ]]; then
     ln -sfn "$LATEST" "$OWN_OPT/current"
@@ -26,17 +26,17 @@ if [[ -z "$CUR" || ! -f "$CUR/public/index.php" ]]; then
 fi
 
 # Permissions nginx needs to traverse into public
-chmod 0755 /opt/ownswitch /opt/ownswitch/releases 2>/dev/null || true
+chmod 0755 /opt/onswitchopensips /opt/onswitchopensips/releases 2>/dev/null || true
 chmod 0751 "$CUR" 2>/dev/null || true
 chmod -R go+rX "$CUR/public" 2>/dev/null || true
 if id www-data >/dev/null 2>&1; then
-  usermod -aG ownswitch www-data 2>/dev/null || true
+  usermod -aG onswitchopensips www-data 2>/dev/null || true
 fi
 
 # Nginx root
-NGINX_CONF="/etc/nginx/sites-available/ownswitch.conf"
+NGINX_CONF="/etc/nginx/sites-available/onswitchopensips.conf"
 if [[ -f "$NGINX_CONF" ]]; then
-  sed -i -E 's#root[[:space:]]+[^;]+/public;#root /opt/ownswitch/current/public;#g' "$NGINX_CONF" || true
+  sed -i -E 's#root[[:space:]]+[^;]+/public;#root /opt/onswitchopensips/current/public;#g' "$NGINX_CONF" || true
 fi
 
 php_svc() {
@@ -75,5 +75,5 @@ curl -k -sI -o /dev/null -w "HTTPS /login HTTP %{http_code}\n" "https://127.0.0.
 echo
 echo "If still 502, check:"
 echo "  journalctl -u $PHP_SVC -n 40 --no-pager"
-echo "  tail -n 40 /var/log/nginx/ownswitch.error.log"
+echo "  tail -n 40 /var/log/nginx/onswitchopensips.error.log"
 echo "Done."

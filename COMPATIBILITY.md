@@ -1,4 +1,4 @@
-# Ownswitch — Component Compatibility
+# Onswitchopensips — Component Compatibility
 
 Target OS: **Ubuntu Server 24.04 LTS (noble)**  
 Verified against official documentation and package indexes (Phase 1). Runtime install verification is deferred to Phase 2 / Phase 10.
@@ -24,12 +24,12 @@ Verified against official documentation and package indexes (Phase 1). Runtime i
 
 | Store | Engine | Owner | Notes |
 |---|---|---|---|
-| `ownswitch` | MySQL 8.4 | Portal | Authoritative business data, ledger, reporting CDRs |
+| `onswitchopensips` | MySQL 8.4 | Portal | Authoritative business data, ledger, reporting CDRs |
 | `opensips` | MySQL 8.4 | OpenSIPS | OpenSIPS schemas only (`opensips-cli` / `opensipsdbctl`) |
 | `cgrates` | MySQL 8.4 | CGRateS StorDB | Created via CGRateS `setup_cgr_db.sh` / migrator — **not** portal tables |
 | Redis DB index (e.g. `10`) | Redis | CGRateS DataDB | Accounts, balances, rating cache — **not** shared with portal sessions |
 
-**Hard rule:** Do not point CGRateS DataDB or StorDB at Ownswitch portal tables. Provision tariff/account data through CGRateS JSON-RPC APIs and keep Ownswitch as the management source of truth.
+**Hard rule:** Do not point CGRateS DataDB or StorDB at Onswitchopensips portal tables. Provision tariff/account data through CGRateS JSON-RPC APIs and keep Onswitchopensips as the management source of truth.
 
 ## OpenSIPS
 
@@ -73,19 +73,19 @@ Verified against official documentation and package indexes (Phase 1). Runtime i
 
 ### Mapping strategy
 
-| Ownswitch concept | CGRateS mechanism |
+| Onswitchopensips concept | CGRateS mechanism |
 |---|---|
 | Customer prepaid balance | Account monetary balance + SessionS max usage |
 | Postpaid credit limit | Account / threshold controls + portal ledger enforcement |
 | Customer selling rate + increment | RatingPlan / Rates with RateUnit=`60s`, RateIncrement / GroupIntervalStart |
 | Carrier purchase rate + increment | Separate category/subject via ChargerS derived run (`*rated`) |
-| Rate-plan version | TP load IDs + Ownswitch `rate_plan_versions` snapshot on CDR |
-| Portal calculator | Ownswitch `RatingService` (same formula); optional CGRateS get-cost cross-check |
+| Rate-plan version | TP load IDs + Onswitchopensips `rate_plan_versions` snapshot on CDR |
+| Portal calculator | Onswitchopensips `RatingService` (same formula); optional CGRateS get-cost cross-check |
 
 ### Risks / adapters
 
-- When `initial_duration ≠ subsequent_increment`, use **two rate slots** (`GroupIntervalStart=0` and `GroupIntervalStart=I`). Validate with fixtures; if any edge case diverges, Ownswitch settlement reconciles using `RatingService` and records `rating_source`.
-- CGRateS monetary math uses configurable rounding; Ownswitch stores `DECIMAL` and reconciles to portal ledger as source of customer invoices.
+- When `initial_duration ≠ subsequent_increment`, use **two rate slots** (`GroupIntervalStart=0` and `GroupIntervalStart=I`). Validate with fixtures; if any edge case diverges, Onswitchopensips settlement reconciles using `RatingService` and records `rating_source`.
+- CGRateS monetary math uses configurable rounding; Onswitchopensips stores `DECIMAL` and reconciles to portal ledger as source of customer invoices.
 - Do not invent unsupported RPCs — only documented SessionS / APIer / CDRS methods.
 
 ## RTPengine

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Payments;
+namespace Onswitchopensips\Services\Payments;
 
 /** Minimal JSON HTTP helper (no Composer deps). Never logs Authorization / secret headers. */
 final class HttpJsonClient

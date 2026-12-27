@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Show which Ownswitch health checks failed.
-#   sudo bash /opt/ownswitch-src/deploy/show-health-fails.sh
+# Show which Onswitchopensips health checks failed.
+#   sudo bash /opt/onswitchopensips-src/deploy/show-health-fails.sh
 set -euo pipefail
-RDIR=/var/lib/ownswitch-install/reports
+RDIR=/var/lib/onswitchopensips-install/reports
 R="${1:-}"
 if [[ -z "$R" ]]; then
   if [[ -L "${RDIR}/latest.txt" || -f "${RDIR}/latest.txt" ]]; then
@@ -12,7 +12,7 @@ if [[ -z "$R" ]]; then
   fi
 fi
 [[ -n "${R:-}" && -f "$R" ]] || {
-  echo "No report found. Run: sudo bash /opt/ownswitch-src/deploy/install.sh --only 99"
+  echo "No report found. Run: sudo bash /opt/onswitchopensips-src/deploy/install.sh --only 99"
   exit 1
 }
 echo "Report: $R"
@@ -36,4 +36,4 @@ else:
 PY
 fi
 echo
-echo "Re-run: sudo bash /opt/ownswitch-src/deploy/install.sh --only 99"
+echo "Re-run: sudo bash /opt/onswitchopensips-src/deploy/install.sh --only 99"

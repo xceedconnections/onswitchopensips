@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Repositories\BaseRepository;
-use Ownswitch\Repositories\PlanPrefixRepository;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Repositories\BaseRepository;
+use Onswitchopensips\Repositories\PlanPrefixRepository;
 
 /** Dial prefix on a plan (digits + name). Each one has its own tariff codes. */
 final class PlanPrefixController extends CrudController

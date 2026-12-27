@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Local REGISTER probe against OpenSIPS (run ON the server).
  *
- *   sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env \
- *     php /opt/ownswitch/current/bin/test-sip-register.php USER PASS
+ *   sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env \
+ *     php /opt/onswitchopensips/current/bin/test-sip-register.php USER PASS
  *
  * Unauthenticated 200 OK is a FAILURE (OpenSIPS must challenge with 401).
  */
@@ -25,7 +25,7 @@ if ($user === '' || $pass === '') {
 $root = dirname(__DIR__);
 require $root . '/app/bootstrap.php';
 
-use Ownswitch\App;
+use Onswitchopensips\App;
 
 $domain = (string) App::config('app.integrations.opensips.sip_domain', 'localhost');
 $publicIp = trim((string) App::config('app.integrations.opensips.public_ip', ''));
@@ -68,8 +68,8 @@ $tryRegister = static function (string $toHost) use ($user, $pass, $domain, $dst
     $code = (int) $m[1];
     if ($code === 200) {
         fwrite(STDERR, "\n**** FAIL: OpenSIPS accepts REGISTER with NO password (200). ****\n");
-        fwrite(STDERR, "**** Run AS ROOT (you are often already root — drop sudo -u ownswitch): ****\n\n");
-        fwrite(STDERR, "  cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \\\n");
+        fwrite(STDERR, "**** Run AS ROOT (you are often already root — drop sudo -u onswitchopensips): ****\n\n");
+        fwrite(STDERR, "  cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \\\n");
         fwrite(STDERR, "    && bash deploy/rebuild-sip-register-from-scratch.sh\n\n");
         fclose($sock);
         return false;

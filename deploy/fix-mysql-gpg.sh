@@ -3,7 +3,7 @@
 # Prefer the full automatic path:
 #   curl -fsSL .../deploy/repair-and-continue.sh | sudo bash
 #
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/fix-mysql-gpg.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/fix-mysql-gpg.sh | sudo bash
 set -Eeuo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
@@ -48,15 +48,15 @@ fi
 PROTO=https
 curl -fsS --connect-timeout 10 --max-time 20 -o /dev/null https://repo.mysql.com/ || PROTO=http
 cat >/etc/apt/sources.list.d/mysql.list <<EOF
-# Fixed by Ownswitch deploy/fix-mysql-gpg.sh
+# Fixed by Onswitchopensips deploy/fix-mysql-gpg.sh
 deb [signed-by=${KEYRING}] ${PROTO}://repo.mysql.com/apt/ubuntu ${CODENAME} mysql-8.4-lts
 deb [signed-by=${KEYRING}] ${PROTO}://repo.mysql.com/apt/ubuntu ${CODENAME} mysql-tools
 EOF
 
-mkdir -p /etc/ownswitch
-grep -q '^MYSQL_INSTALL_METHOD=' /etc/ownswitch/install.conf 2>/dev/null \
-  && sed -i 's/^MYSQL_INSTALL_METHOD=.*/MYSQL_INSTALL_METHOD=direct/' /etc/ownswitch/install.conf \
-  || { touch /etc/ownswitch/install.conf; echo 'MYSQL_INSTALL_METHOD=direct' >>/etc/ownswitch/install.conf; }
+mkdir -p /etc/onswitchopensips
+grep -q '^MYSQL_INSTALL_METHOD=' /etc/onswitchopensips/install.conf 2>/dev/null \
+  && sed -i 's/^MYSQL_INSTALL_METHOD=.*/MYSQL_INSTALL_METHOD=direct/' /etc/onswitchopensips/install.conf \
+  || { touch /etc/onswitchopensips/install.conf; echo 'MYSQL_INSTALL_METHOD=direct' >>/etc/onswitchopensips/install.conf; }
 
 echo "==> apt-get update…"
 apt-get update -o DPkg::Lock::Timeout=600
@@ -66,4 +66,4 @@ echo "==> mysql-server candidate: ${CAND:-none}"
 [[ "${CAND}" == 8.4.* ]] || { echo "ERROR: expected 8.4.x candidate"; exit 1; }
 
 echo "==> OK. Prefer the automatic resume:"
-echo "    curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/repair-and-continue.sh | sudo bash"
+echo "    curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/repair-and-continue.sh | sudo bash"

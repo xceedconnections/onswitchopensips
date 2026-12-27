@@ -18,10 +18,10 @@ $action = $base . '/' . (int) $existing['id'];
 $canWrite = $canWrite ?? true;
 $viewOnly = !$canWrite;
 $userName = (string) ($existing['name'] ?? $values['name'] ?? 'User');
-$status = \Ownswitch\Support\CustomerAccountStatus::normalize(
+$status = \Onswitchopensips\Support\CustomerAccountStatus::normalize(
     (string) ($values['status'] ?? $existing['status'] ?? 'active')
 );
-$statusLabel = \Ownswitch\Support\CustomerAccountStatus::label($status);
+$statusLabel = \Onswitchopensips\Support\CustomerAccountStatus::label($status);
 $statusClass = $status === 'active' ? 'ok' : ($status === 'suspended' ? 'danger' : 'muted');
 $currency = (string) ($customerCurrency ?? $existing['currency'] ?? 'USD');
 $balance = (string) ($customerBalance ?? '0');
@@ -67,14 +67,14 @@ $capCell = static function (array $su): string {
     return '<span class="badge text-bg-warning text-dark" title="SIP CAP active">CAP ' . e($fmt) . e($typeLbl) . '</span>';
 };
 $rndCell = static function (array $su): string {
-    $lbl = \Ownswitch\Support\RoundingMethod::label($su['rounding_method'] ?? null);
-    $up = \Ownswitch\Support\RoundingMethod::normalize($su['rounding_method'] ?? null) === \Ownswitch\Support\RoundingMethod::ROUNDUP;
+    $lbl = \Onswitchopensips\Support\RoundingMethod::label($su['rounding_method'] ?? null);
+    $up = \Onswitchopensips\Support\RoundingMethod::normalize($su['rounding_method'] ?? null) === \Onswitchopensips\Support\RoundingMethod::ROUNDUP;
     $cls = $up ? 'text-bg-warning text-dark' : 'text-bg-secondary';
     return '<span class="badge ' . e($cls) . '" title="Sell charge rounding">' . e($lbl) . '</span>';
 };
 $mediaLabel = static function (array $su): string {
     $raw = isset($su['media_policy']) ? (string) $su['media_policy'] : '';
-    $eff = \Ownswitch\Support\MediaPolicy::resolve($raw !== '' ? $raw : null);
+    $eff = \Onswitchopensips\Support\MediaPolicy::resolve($raw !== '' ? $raw : null);
     if ($raw === '' || strtolower($raw) === 'default' || strtolower($raw) === 'inherit') {
         return 'Default (' . match ($eff) {
             'direct' => 'Direct',
@@ -102,7 +102,7 @@ foreach ($sipUsers as $su) {
     $mode = strtolower(trim((string) ($su['connection_mode'] ?? '')));
     if ($mode !== 'ip' && $mode !== 'dynamic') {
         // Legacy rows: infer from Allowed IP(s) when connection_mode is empty/unknown.
-        $mode = \Ownswitch\Support\SipHosts::parse((string) ($su['sip_host'] ?? '')) !== [] ? 'ip' : 'dynamic';
+        $mode = \Onswitchopensips\Support\SipHosts::parse((string) ($su['sip_host'] ?? '')) !== [] ? 'ip' : 'dynamic';
     }
     if ($mode === 'ip') {
         $sipIpUsers[] = $su;
@@ -201,7 +201,7 @@ if ($tabQ !== '' && in_array($tabQ, $tabIds, true)) {
                     $uname = (string) ($su['username'] ?? '');
                     $mode = strtolower(trim((string) ($su['connection_mode'] ?? '')));
                     if ($mode !== 'ip' && $mode !== 'dynamic') {
-                        $mode = \Ownswitch\Support\SipHosts::parse((string) ($su['sip_host'] ?? '')) !== [] ? 'ip' : 'dynamic';
+                        $mode = \Onswitchopensips\Support\SipHosts::parse((string) ($su['sip_host'] ?? '')) !== [] ? 'ip' : 'dynamic';
                     }
                     $modeLbl = $mode === 'ip' ? 'IP' : 'User/pass';
                     $ccLbl = $fmtLimit((int) ($su['_live_cc'] ?? 0), (int) ($su['max_channels'] ?? 0), !empty($su['_unlimited_cc']));
@@ -241,10 +241,10 @@ if ($tabQ !== '' && in_array($tabQ, $tabIds, true)) {
                                 <span class="os-cx-entity-m os-cx-entity-m--off" title="No CAP on this SIP"><em>CAP</em> off</span>
                             <?php endif; ?>
                             <?php
-                                $rndLbl = \Ownswitch\Support\RoundingMethod::short($su['rounding_method'] ?? null);
-                                $rndFull = \Ownswitch\Support\RoundingMethod::label($su['rounding_method'] ?? null);
+                                $rndLbl = \Onswitchopensips\Support\RoundingMethod::short($su['rounding_method'] ?? null);
+                                $rndFull = \Onswitchopensips\Support\RoundingMethod::label($su['rounding_method'] ?? null);
                             ?>
-                            <span class="os-cx-entity-m<?= \Ownswitch\Support\RoundingMethod::normalize($su['rounding_method'] ?? null) === \Ownswitch\Support\RoundingMethod::ROUNDUP ? ' os-cx-entity-m--cap' : ' os-cx-entity-m--off' ?>" title="Sell charge rounding: <?= e($rndFull) ?>"><em>Rnd</em> <?= e($rndLbl) ?></span>
+                            <span class="os-cx-entity-m<?= \Onswitchopensips\Support\RoundingMethod::normalize($su['rounding_method'] ?? null) === \Onswitchopensips\Support\RoundingMethod::ROUNDUP ? ' os-cx-entity-m--cap' : ' os-cx-entity-m--off' ?>" title="Sell charge rounding: <?= e($rndFull) ?>"><em>Rnd</em> <?= e($rndLbl) ?></span>
                             <span class="os-cx-entity-m os-cx-entity-m--media" title="Media policy"><?= e($mediaLbl) ?></span>
                             <?php if ($asrActive): ?>
                                 <span class="os-cx-entity-m os-cx-entity-m--asr" title="<?= e($asrTitle) ?>">

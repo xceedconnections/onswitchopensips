@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\System;
+namespace Onswitchopensips\Services\System;
 
-use Ownswitch\App;
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Support\Timezone;
+use Onswitchopensips\App;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Support\Timezone;
 use PDO;
 
 /**
@@ -57,7 +57,7 @@ final class DbRetentionPurgeService
             }
         }
         // Optional host conf (written by system-tools helper).
-        $host = '/etc/ownswitch/db-retention.conf';
+        $host = '/etc/onswitchopensips/db-retention.conf';
         if (is_file($host)) {
             $txt = (string) @file_get_contents($host);
             if (preg_match('/^ENABLED=([01])/m', $txt, $m)) {

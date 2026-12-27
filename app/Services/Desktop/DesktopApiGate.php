@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Desktop;
+namespace Onswitchopensips\Services\Desktop;
 
-use Ownswitch\Services\Settings\SettingsService;
+use Onswitchopensips\Services\Settings\SettingsService;
 use PDO;
 
 /** Master switch for Windows Softphone / Desktop API connectivity. */

@@ -2,22 +2,22 @@
 # 1) OpenSIPS down: acc has no db_extra on 3.6 → use extra_fields + $acc_extra
 # 2) No ringback: missing onreply SDP / media=direct → relay + handle 183
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/fix-cdr-and-ringback.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
-ENV_FILE=/etc/ownswitch/ownswitch.env
+ENV_FILE=/etc/onswitchopensips/onswitchopensips.env
 cd "$SRC"
 git fetch origin main
 git reset --hard origin/main
 chattr -i "$CFG" 2>/dev/null || true
 
 PW=""
-[[ -f /etc/ownswitch/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/ownswitch/secrets/mysql_opensips_password)"
+[[ -f /etc/onswitchopensips/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/onswitchopensips/secrets/mysql_opensips_password)"
 [[ -n "$PW" ]] || PW="opensips"
 DB_URL="$(python3 -c "import urllib.parse,sys; print('mysql://opensips:%s@127.0.0.1/opensips'%urllib.parse.quote(sys.argv[1],safe=''))" "$PW")"
 
@@ -191,13 +191,13 @@ if "t_on_reply(\"handle_reply\")" not in text and "t_on_reply('handle_reply')" n
 
 # Force media relay for owner-style direct (no ringback / one-way risk)
 # Override AVP after auth credentials load
-if 'OWNSWITCH force media relay' not in text:
+if 'ONSWITCHOPENSIPS force media relay' not in text:
     text = re.sub(
         r'(consume_credentials\s*\(\s*\)\s*;)',
         r'\1\n'
-        r'\t\t# Ownswitch: relay media so 183 ringback + NAT work (override subscriber direct)\n'
+        r'\t\t# Onswitchopensips: relay media so 183 ringback + NAT work (override subscriber direct)\n'
         r'\t\t$avp(os_media) = "relay";\n'
-        r'\t\txlog("L_INFO", "OWNSWITCH force media relay\\n");',
+        r'\t\txlog("L_INFO", "ONSWITCHOPENSIPS force media relay\\n");',
         text,
         count=1,
     )
@@ -240,10 +240,10 @@ sleep 2
 systemctl is-active opensips || { journalctl -u opensips -n 60 --no-pager; exit 1; }
 
 echo "======== worker ========"
-CUR="$(readlink -f /opt/ownswitch/current)"
+CUR="$(readlink -f /opt/onswitchopensips/current)"
 bash "$SRC/deploy/refresh-ui.sh" || true
-systemctl restart ownswitch-worker 2>/dev/null || true
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/worker_cdr.php" --limit=200 || true
+systemctl restart onswitchopensips-worker 2>/dev/null || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/worker_cdr.php" --limit=200 || true
 
 echo
 echo "################################################################"
@@ -252,5 +252,5 @@ echo " 1) Re-register Eyebeam"
 echo " 2) Place a call — you should hear ringback before answer"
 echo " 3) Hang up, then:"
 echo "    mysql opensips -e \"SELECT id,src_user,dst_user,sip_code,duration,time FROM acc ORDER BY id DESC LIMIT 5;\""
-echo "    sudo -u ownswitch env OWNSWITCH_ENV_FILE=$ENV_FILE php $CUR/bin/worker_cdr.php"
+echo "    sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=$ENV_FILE php $CUR/bin/worker_cdr.php"
 echo "################################################################"

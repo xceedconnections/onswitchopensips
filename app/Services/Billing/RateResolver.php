@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Billing;
+namespace Onswitchopensips\Services\Billing;
 
-use Ownswitch\Services\Dial\DialHotCache;
-use Ownswitch\Services\Dial\DialSnapshotCache;
-use Ownswitch\Services\Settings\SettingsService;
-use Ownswitch\Support\Destination;
+use Onswitchopensips\Services\Dial\DialHotCache;
+use Onswitchopensips\Services\Dial\DialSnapshotCache;
+use Onswitchopensips\Services\Settings\SettingsService;
+use Onswitchopensips\Support\Destination;
 use PDO;
 
 /**

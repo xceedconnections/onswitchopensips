@@ -21,10 +21,10 @@ if (PHP_SAPI !== 'cli') {
 
 require __DIR__ . '/../app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Repositories\UserRepository;
-use Ownswitch\Services\Auth\AuthService;
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\App;
+use Onswitchopensips\Repositories\UserRepository;
+use Onswitchopensips\Services\Auth\AuthService;
+use Onswitchopensips\Support\TenantScope;
 
 $flags = [];
 $opts = [];

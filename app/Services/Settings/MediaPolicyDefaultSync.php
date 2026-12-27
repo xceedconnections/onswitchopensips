@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Settings;
+namespace Onswitchopensips\Services\Settings;
 
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Support\MediaPolicy;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Support\MediaPolicy;
 use PDO;
 
 /**
@@ -109,7 +109,7 @@ final class MediaPolicyDefaultSync
                 );
                 $n++;
             } catch (\Throwable $e) {
-                error_log('[ownswitch] media default sync ' . ($row['username'] ?? '') . ': ' . $e->getMessage());
+                error_log('[onswitchopensips] media default sync ' . ($row['username'] ?? '') . ': ' . $e->getMessage());
             }
         }
         return $n;

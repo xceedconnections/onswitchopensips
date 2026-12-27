@@ -1,14 +1,14 @@
 #
-# Ownswitch - OpenSIPS 3.6 baseline configuration
+# Onswitchopensips - OpenSIPS 3.6 baseline configuration
 # Rendered by deploy/stages/50_opensips.sh from deploy/templates/opensips.cfg.tpl
 # Placeholders use the at-at-NAME-at-at form (so OpenSIPS $variables are untouched).
 #
 # This is a BASELINE signalling + billing script:
 #   customer auth (IP allow-list via `address` table group 1, else SIP digest)
 #   -> dialog -> CGRateS authorisation/accounting -> RTPengine -> carrier selection (drouting)
-# The Ownswitch provisioner may later replace/extend this file; always validate with
+# The Onswitchopensips provisioner may later replace/extend this file; always validate with
 #   opensips -c -f /etc/opensips/opensips.cfg
-# and keep the previous copy (the installer stores backups in /var/backups/ownswitch-config).
+# and keep the previous copy (the installer stores backups in /var/backups/onswitchopensips-config).
 #
 # address table groups:  1 = customer trunks (IP auth)   2 = carriers / upstream (inbound)
 #
@@ -34,7 +34,7 @@ socket=@@SIP_SOCKET_TCP@@
 # WebRTC dialer (nginx proxies wss://host/sip-ws → this socket)
 @@OPENSIPS_WS_SOCKET_BLOCK@@
 # Primary portal domain + public IP (extra aliases injected by stage 50)
-alias="@@OWNSWITCH_DOMAIN@@"
+alias="@@ONSWITCHOPENSIPS_DOMAIN@@"
 alias="@@PUBLIC_IP@@"
 @@OPENSIPS_EXTRA_ALIASES@@
 
@@ -147,7 +147,7 @@ modparam("drouting", "gw_id_avp", "$avp(dr_gw_id)")
 # OPTIONS probing for gateways with probe_mode=1 (portal “Probe gateway”)
 modparam("drouting", "probing_interval", 30)
 modparam("drouting", "probing_method", "OPTIONS")
-modparam("drouting", "probing_from", "sip:probe@@@OWNSWITCH_DOMAIN@@")
+modparam("drouting", "probing_from", "sip:probe@@@ONSWITCHOPENSIPS_DOMAIN@@")
 
 # Rate CAP check via portal PHP (opensips-module-exec). Optional — stage/deploy installs when available.
 @@OPENSIPS_EXEC_BLOCK@@
@@ -155,7 +155,7 @@ modparam("drouting", "probing_from", "sip:probe@@@OWNSWITCH_DOMAIN@@")
 # DNC hot-path (cachedb_redis and/or sqlops) — stage injects when modules exist
 @@OPENSIPS_DNC_MODULES@@
 
-# DID → SIP user aliases (Ownswitch DID assignments)
+# DID → SIP user aliases (Onswitchopensips DID assignments)
 @@OPENSIPS_ALIAS_DB_BLOCK@@
 
 # Outbound REGISTER towards providers that require digest registration (Magnus user/pass trunks).
@@ -783,16 +783,16 @@ route[apply_sip_cid] {
 		}
 	}
 
-	# Web dialer optional CallerID (display / passthrough) — X-Ownswitch-Cli
-	if (is_present_hf("X-Ownswitch-Cli")) {
-		$var(web_cli) = $(hdr(X-Ownswitch-Cli){re.subst,#[^0-9+]##g});
+	# Web dialer optional CallerID (display / passthrough) — X-Onswitchopensips-Cli
+	if (is_present_hf("X-Onswitchopensips-Cli")) {
+		$var(web_cli) = $(hdr(X-Onswitchopensips-Cli){re.subst,#[^0-9+]##g});
 		if ($(var(web_cli){s.len}) >= 3 && $(var(web_cli){s.len}) <= 30
 			&& ($var(web_cli) =~ "^[+0-9]{3,30}$")) {
 			$dlg_val(os_cli) = $var(web_cli);
 			$acc_extra(cli) = $var(web_cli);
 			$var(user) = $var(web_cli);
 			if ($var(cid_write) != "1") {
-				xlog("L_INFO", "SIP CID from webphone X-Ownswitch-Cli=$var(web_cli) (defer From write)\n");
+				xlog("L_INFO", "SIP CID from webphone X-Onswitchopensips-Cli=$var(web_cli) (defer From write)\n");
 				return;
 			}
 			if ($dlg_val(os_cid_applied) == "1") {
@@ -805,7 +805,7 @@ route[apply_sip_cid] {
 			remove_hf("Remote-Party-ID");
 			append_hf("Remote-Party-ID: <sip:$var(user)@$var(dom)>;party=calling;privacy=off;screen=yes\r\n");
 			$dlg_val(os_cid_applied) = "1";
-			xlog("L_INFO", "SIP CID from webphone X-Ownswitch-Cli=$var(web_cli)\n");
+			xlog("L_INFO", "SIP CID from webphone X-Onswitchopensips-Cli=$var(web_cli)\n");
 			return;
 		}
 	}
@@ -927,14 +927,14 @@ route[apply_sip_cid] {
 	xlog("L_INFO", "SIP CID mode=$var(mode) to sip:$var(user)@$var(dom) os_cli=$dlg_val(os_cli)\n");
 }
 
-# Prefer web dialer X-Ownswitch-Client-IP over $si (nginx loopback on ws/wss).
+# Prefer web dialer X-Onswitchopensips-Client-IP over $si (nginx loopback on ws/wss).
 route[set_acc_client_ip] {
 	if ($dlg_val(os_cip) != NULL && $(dlg_val(os_cip){s.len}) >= 7) {
 		$acc_extra(ip) = $dlg_val(os_cip);
 		return;
 	}
-	if (is_present_hf("X-Ownswitch-Client-IP")) {
-		$var(cip) = $(hdr(X-Ownswitch-Client-IP){s.select,0, });
+	if (is_present_hf("X-Onswitchopensips-Client-IP")) {
+		$var(cip) = $(hdr(X-Onswitchopensips-Client-IP){s.select,0, });
 		$var(cip) = $(var(cip){s.select,0,;});
 		if ($var(cip) =~ "^[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}$"
 			&& !($var(cip) =~ "^127\.")

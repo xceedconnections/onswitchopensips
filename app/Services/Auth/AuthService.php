@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Auth;
+namespace Onswitchopensips\Services\Auth;
 
-use Ownswitch\App;
-use Ownswitch\Repositories\UserRepository;
+use Onswitchopensips\App;
+use Onswitchopensips\Repositories\UserRepository;
 use PDO;
 
 final class AuthService
@@ -91,7 +91,7 @@ final class AuthService
         if ($password === '') {
             return ['Password is required.'];
         }
-        $min = (int) (\Ownswitch\App::config('security.auth.min_password_length', 10) ?: 10);
+        $min = (int) (\Onswitchopensips\App::config('security.auth.min_password_length', 10) ?: 10);
         $min = max(8, $min);
         $errors = [];
         if (strlen($password) < $min) {
@@ -141,15 +141,15 @@ final class AuthService
             $this->pdo->prepare('INSERT INTO login_attempts (ip, email_hash, success, attempted_at) VALUES (?,?,?,UTC_TIMESTAMP())')
                 ->execute([$ip, hash('sha256', $email), $ok ? 1 : 0]);
         }
-        // fail2ban jail ownswitch-portal watches syslog for this line
+        // fail2ban jail onswitchopensips-portal watches syslog for this line
         if (!$ok) {
             $safeIp = preg_replace('/[^0-9a-fA-F:.]/', '', $ip) ?: 'unknown';
             if (function_exists('openlog') && function_exists('syslog')) {
-                openlog('ownswitch-portal', LOG_PID | LOG_ODELAY, LOG_AUTH);
+                openlog('onswitchopensips-portal', LOG_PID | LOG_ODELAY, LOG_AUTH);
                 syslog(LOG_WARNING, "Portal auth failed from {$safeIp}");
                 closelog();
             }
-            error_log("ownswitch-portal: Portal auth failed from {$safeIp}");
+            error_log("onswitchopensips-portal: Portal auth failed from {$safeIp}");
         }
     }
 

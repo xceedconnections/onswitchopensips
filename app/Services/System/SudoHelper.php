@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\System;
+namespace Onswitchopensips\Services\System;
 
 /** Run a fixed root helper. Arguments are shell-escaped. */
 final class SudoHelper

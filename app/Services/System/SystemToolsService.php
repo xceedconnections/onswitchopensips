@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\System;
+namespace Onswitchopensips\Services\System;
 
-use Ownswitch\App;
-use Ownswitch\Services\Reports\CallSummaryRollupService;
-use Ownswitch\Support\Timezone;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\Reports\CallSummaryRollupService;
+use Onswitchopensips\Support\Timezone;
 
 /**
  * Settings → System Tools (Disk Clean + Cron schedule + binlog info).
  */
 final class SystemToolsService
 {
-    private const BIN = '/usr/local/sbin/ownswitch-system-tools';
+    private const BIN = '/usr/local/sbin/onswitchopensips-system-tools';
 
     /** Allowed report rollup intervals (minutes). */
     public const REPORT_INTERVALS = [
@@ -135,7 +135,7 @@ final class SystemToolsService
             'timezone' => $viewerTz,
             'time_hm' => '',
             'interval_min' => (string) $reportMin,
-            'active' => (string) ($f['report_cron_active'] ?? (is_file('/etc/cron.d/ownswitch-report-rollup') ? 'active' : 'unknown')),
+            'active' => (string) ($f['report_cron_active'] ?? (is_file('/etc/cron.d/onswitchopensips-report-rollup') ? 'active' : 'unknown')),
             'enabled' => '',
             'next' => $reportNext,
             'last' => $reportLast,
@@ -174,7 +174,7 @@ final class SystemToolsService
         if ($cronFiles !== '') {
             foreach (explode(',', $cronFiles) as $cf) {
                 $cf = trim($cf);
-                if ($cf === '' || $cf === 'ownswitch-report-rollup' || $cf === 'ownswitch-db-retention' || $cf === 'ownswitch-dial-cache') {
+                if ($cf === '' || $cf === 'onswitchopensips-report-rollup' || $cf === 'onswitchopensips-db-retention' || $cf === 'onswitchopensips-dial-cache') {
                     continue; // already shown as dedicated jobs
                 }
                 $jobs[] = [
@@ -388,7 +388,7 @@ final class SystemToolsService
         );
         $active = (string) ($helperFields['db_retention_cron_active'] ?? '');
         if ($active === '') {
-            $active = is_file('/etc/cron.d/ownswitch-db-retention') ? 'active' : ($enabled ? 'pending' : 'disabled');
+            $active = is_file('/etc/cron.d/onswitchopensips-db-retention') ? 'active' : ($enabled ? 'pending' : 'disabled');
         }
         if (!$enabled) {
             $active = 'disabled';
@@ -444,7 +444,7 @@ final class SystemToolsService
         }
         $status = [];
         try {
-            $status = \Ownswitch\Services\Dial\DialSnapshotCache::status();
+            $status = \Onswitchopensips\Services\Dial\DialSnapshotCache::status();
         } catch (\Throwable) {
             $status = [];
         }
@@ -470,7 +470,7 @@ final class SystemToolsService
         $tz = (string) $cfg['timezone'];
         $active = (string) ($cfg['cron_active'] ?? '');
         if ($active === '') {
-            $active = is_file('/etc/cron.d/ownswitch-dial-cache') ? 'active' : ($enabled ? 'pending' : 'disabled');
+            $active = is_file('/etc/cron.d/onswitchopensips-dial-cache') ? 'active' : ($enabled ? 'pending' : 'disabled');
         }
         if (!$enabled) {
             $active = 'disabled';
@@ -553,7 +553,7 @@ final class SystemToolsService
             }
         }
         try {
-            $built = \Ownswitch\Services\Dial\DialSnapshotCache::clearAndRebuild(App::db(), 'manual');
+            $built = \Onswitchopensips\Services\Dial\DialSnapshotCache::clearAndRebuild(App::db(), 'manual');
             return ['ok' => !empty($built['ok']), 'detail' => (string) ($built['detail'] ?? 'Dial cache rebuild finished.')];
         } catch (\Throwable $e) {
             return ['ok' => false, 'detail' => 'Dial cache rebuild failed: ' . mb_substr($e->getMessage(), 0, 240)];
@@ -579,7 +579,7 @@ final class SystemToolsService
     {
         $intervalMin = max(1, $intervalMin);
         try {
-            // cron.d */N is wall-clock in the server timezone; Ownswitch servers run cron in UTC.
+            // cron.d */N is wall-clock in the server timezone; Onswitchopensips servers run cron in UTC.
             $now = new \DateTimeImmutable('now', new \DateTimeZone('UTC'));
             $mins = ((int) $now->format('H')) * 60 + (int) $now->format('i');
             $mod = $mins % $intervalMin;
@@ -597,7 +597,7 @@ final class SystemToolsService
 
     public function savedReportInterval(): int
     {
-        foreach ([$this->portalIntervalFile(), '/etc/ownswitch/report-rollup.conf'] as $conf) {
+        foreach ([$this->portalIntervalFile(), '/etc/onswitchopensips/report-rollup.conf'] as $conf) {
             if (!is_file($conf)) {
                 continue;
             }
@@ -676,7 +676,7 @@ final class SystemToolsService
     {
         return [
             'ok' => false,
-            'detail' => $label . ' helper is not installed. As root run: sudo bash /opt/ownswitch-src/deploy/install-system-tools-helper.sh (or Settings → Update).',
+            'detail' => $label . ' helper is not installed. As root run: sudo bash /opt/onswitchopensips-src/deploy/install-system-tools-helper.sh (or Settings → Update).',
             'helper' => false,
             'fields' => [],
         ];

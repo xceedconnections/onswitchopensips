@@ -1,8 +1,8 @@
 <?php
 /** @var list<array{id:int,username:string}> $accounts @var string $error @var array $webrtc @var string $sipDomain @var string $switchName */
-$switchName = trim((string) ($switchName ?? 'ON Switch'));
+$switchName = trim((string) ($switchName ?? 'Onswitch OpenSIPS'));
 if ($switchName === '') {
-    $switchName = 'ON Switch';
+    $switchName = 'Onswitch OpenSIPS';
 }
 ?>
 <div class="os-page-head os-dialer-head">

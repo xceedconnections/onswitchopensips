@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\System;
+namespace Onswitchopensips\Services\System;
 
-use Ownswitch\App;
+use Onswitchopensips\App;
 use PDO;
 
 /**

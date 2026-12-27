@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Ownswitch emergency fix — bypasses stage quirks; does the remaining work directly.
+# Onswitchopensips emergency fix — bypasses stage quirks; does the remaining work directly.
 #
 # Fixes:
 #   1) opensips.subscriber schema
@@ -8,19 +8,19 @@
 #   3) first admin credentials
 #   4) CDR worker symlink/unit
 #
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/emergency-fix.sh \
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/emergency-fix.sh \
 #     | sudo bash
 # =============================================================================
 set -Eeuo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
-OWN_OPT=/opt/ownswitch
-OWN_VAR=/var/lib/ownswitch
-OWN_ETC=/etc/ownswitch
-LOG=/var/log/ownswitch-emergency-fix.log
-DOMAIN="${OWNSWITCH_DOMAIN:-voip.xceedconnections.com}"
-EMAIL="${OWNSWITCH_ADMIN_EMAIL:-admin@${DOMAIN}}"
+SRC=/opt/onswitchopensips-src
+OWN_OPT=/opt/onswitchopensips
+OWN_VAR=/var/lib/onswitchopensips
+OWN_ETC=/etc/onswitchopensips
+LOG=/var/log/onswitchopensips-emergency-fix.log
+DOMAIN="${ONSWITCHOPENSIPS_DOMAIN:-voip.xceedconnections.com}"
+EMAIL="${ONSWITCHOPENSIPS_ADMIN_EMAIL:-admin@${DOMAIN}}"
 
 exec > >(tee -a "$LOG") 2>&1
 echo "==== $(date -u -Iseconds) emergency-fix ===="
@@ -33,9 +33,9 @@ apt-get install -y -qq git curl ca-certificates rsync mysql-client >/dev/null ||
 # ---------------------------------------------------------------------------
 if [[ ! -d "$SRC/.git" ]]; then
   rm -rf "$SRC"
-  git clone --depth 1 https://github.com/xceedconnections/OWNswitchOpensips.git "$SRC"
+  git clone --depth 1 https://github.com/xceedconnections/onswitchopensips.git "$SRC"
 else
-  git -C "$SRC" remote set-url origin https://github.com/xceedconnections/OWNswitchOpensips.git
+  git -C "$SRC" remote set-url origin https://github.com/xceedconnections/onswitchopensips.git
   git -C "$SRC" fetch --depth 1 origin main
   git -C "$SRC" reset --hard origin/main
   # Ensure we are not on a shallow tree missing paths
@@ -127,8 +127,8 @@ fi
 has_subscriber || { echo "FATAL: still no opensips.subscriber"; list_tables; exit 1; }
 echo "subscriber OK"
 # Ensure opensips DB user can read it
-if [[ -f /etc/ownswitch/secrets/mysql_opensips_password ]]; then
-  PW=$(cat /etc/ownswitch/secrets/mysql_opensips_password)
+if [[ -f /etc/onswitchopensips/secrets/mysql_opensips_password ]]; then
+  PW=$(cat /etc/onswitchopensips/secrets/mysql_opensips_password)
   mysql --protocol=socket -uroot <<SQL
 CREATE USER IF NOT EXISTS 'opensips'@'localhost' IDENTIFIED BY '${PW}';
 CREATE USER IF NOT EXISTS 'opensips'@'127.0.0.1' IDENTIFIED BY '${PW}';
@@ -146,9 +146,9 @@ systemctl restart opensips || journalctl -u opensips -n 20 --no-pager || true
 # ---------------------------------------------------------------------------
 echo "-- deploy portal --"
 install -d -m 0755 "$OWN_OPT/releases"
-install -d -m 0750 -o ownswitch -g ownswitch "$OWN_VAR/storage/cache" "$OWN_VAR/storage/uploads" 2>/dev/null || {
-  getent passwd ownswitch >/dev/null || useradd --system --home-dir "$OWN_OPT" --shell /usr/sbin/nologin --user-group ownswitch
-  install -d -m 0750 -o ownswitch -g ownswitch "$OWN_VAR/storage/cache" "$OWN_VAR/storage/uploads"
+install -d -m 0750 -o onswitchopensips -g onswitchopensips "$OWN_VAR/storage/cache" "$OWN_VAR/storage/uploads" 2>/dev/null || {
+  getent passwd onswitchopensips >/dev/null || useradd --system --home-dir "$OWN_OPT" --shell /usr/sbin/nologin --user-group onswitchopensips
+  install -d -m 0750 -o onswitchopensips -g onswitchopensips "$OWN_VAR/storage/cache" "$OWN_VAR/storage/uploads"
 }
 
 REL="$OWN_OPT/releases/manual-$(date -u +%Y%m%d%H%M%S)"
@@ -159,25 +159,25 @@ rsync -a --delete \
   "$SRC/" "$REL/"
 
 test -f "$REL/public/index.php" || { echo "FATAL: rsync failed to copy public/index.php"; exit 1; }
-rm -f "$REL/.ownswitch-placeholder"
+rm -f "$REL/.onswitchopensips-placeholder"
 ln -sfn "$OWN_VAR/storage" "$REL/storage"
-chown -R root:ownswitch "$REL"
+chown -R root:onswitchopensips "$REL"
 # other needs +x on the release root so nginx (www-data) can reach public/
 chmod 0751 "$REL"
 find "$REL" -mindepth 1 -maxdepth 1 ! -name public ! -name storage -exec chmod -R u=rwX,g=rX,o= {} +
 chmod -R u=rwX,go=rX "$REL/public"
-chmod 0755 /opt/ownswitch /opt/ownswitch/releases 2>/dev/null || true
-id www-data >/dev/null 2>&1 && usermod -aG ownswitch www-data 2>/dev/null || true
+chmod 0755 /opt/onswitchopensips /opt/onswitchopensips/releases 2>/dev/null || true
+id www-data >/dev/null 2>&1 && usermod -aG onswitchopensips www-data 2>/dev/null || true
 
 # Atomic switch
 ln -sfn "$REL" "$OWN_OPT/current"
-rm -f "$OWN_OPT/current/.ownswitch-placeholder" 2>/dev/null || true
+rm -f "$OWN_OPT/current/.onswitchopensips-placeholder" 2>/dev/null || true
 # Also remove marker if it was inside the release dir we linked
-rm -f "$REL/.ownswitch-placeholder"
+rm -f "$REL/.onswitchopensips-placeholder"
 
 # Env file for PHP
-if [[ ! -f "$OWN_ETC/ownswitch.env" ]]; then
-  echo "WARN: $OWN_ETC/ownswitch.env missing — stage 90 normally creates it. Running stage 90 env render…"
+if [[ ! -f "$OWN_ETC/onswitchopensips.env" ]]; then
+  echo "WARN: $OWN_ETC/onswitchopensips.env missing — stage 90 normally creates it. Running stage 90 env render…"
   bash "$SRC/deploy/install.sh" --only 90 --yes --non-interactive || true
 fi
 
@@ -189,7 +189,7 @@ mv /tmp/ic "$OWN_ETC/install.conf"
 # Migrations
 if [[ -f "$REL/bin/migrate.php" ]]; then
   echo "Running migrations…"
-  runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$OWN_ETC/ownswitch.env" \
+  runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$OWN_ETC/onswitchopensips.env" \
     php "$REL/bin/migrate.php" || php "$REL/bin/migrate.php" || true
 fi
 
@@ -200,26 +200,26 @@ systemctl reload nginx || systemctl restart nginx
 # 3. Admin user
 # ---------------------------------------------------------------------------
 echo "-- admin --"
-PASS="${OWN_SWITCH_ADMIN_PASS:-$(openssl rand -base64 18 | tr -d '/+=' | head -c 18)Aa1!}"
+PASS="${ONSWITCHOPENSIPS_ADMIN_PASS:-$(openssl rand -base64 18 | tr -d '/+=' | head -c 18)Aa1!}"
 set +e
-printf '%s' "$PASS" | runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$OWN_ETC/ownswitch.env" \
+printf '%s' "$PASS" | runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$OWN_ETC/onswitchopensips.env" \
   php "$REL/bin/create-admin.php" --email="$EMAIL" --password-stdin --reset-password
 rc=$?
 set -e
 if [[ $rc -eq 0 ]]; then
   umask 077
-  cat > /root/ownswitch-credentials.txt <<EOF
-Ownswitch admin
+  cat > /root/onswitchopensips-credentials.txt <<EOF
+Onswitchopensips admin
 URL:      https://${DOMAIN}/login
 Email:    ${EMAIL}
 Password: ${PASS}
 Generated: $(date -u -Iseconds)
 EOF
-  chmod 600 /root/ownswitch-credentials.txt
-  echo "Wrote /root/ownswitch-credentials.txt"
+  chmod 600 /root/onswitchopensips-credentials.txt
+  echo "Wrote /root/onswitchopensips-credentials.txt"
 else
   echo "create-admin failed rc=$rc — try manually:"
-  echo "  printf '%s' 'YourPass' | sudo OWNSWITCH_ENV_FILE=$OWN_ETC/ownswitch.env php $REL/bin/create-admin.php --email=$EMAIL --password-stdin --reset-password"
+  echo "  printf '%s' 'YourPass' | sudo ONSWITCHOPENSIPS_ENV_FILE=$OWN_ETC/onswitchopensips.env php $REL/bin/create-admin.php --email=$EMAIL --password-stdin --reset-password"
 fi
 
 # ---------------------------------------------------------------------------
@@ -236,8 +236,8 @@ PHP
   chmod 755 "$REL/bin/worker.php"
 fi
 systemctl daemon-reload || true
-systemctl enable --now ownswitch-worker 2>/dev/null || true
-systemctl enable --now ownswitch-scheduler.timer ownswitch-backup.timer 2>/dev/null || true
+systemctl enable --now onswitchopensips-worker 2>/dev/null || true
+systemctl enable --now onswitchopensips-scheduler.timer onswitchopensips-backup.timer 2>/dev/null || true
 
 # ---------------------------------------------------------------------------
 # 5. Verify
@@ -245,7 +245,7 @@ systemctl enable --now ownswitch-scheduler.timer ownswitch-backup.timer 2>/dev/n
 echo "-- verify --"
 echo "current -> $(readlink -f $OWN_OPT/current)"
 ls -la "$OWN_OPT/current/public/index.php"
-ls "$OWN_OPT/current/.ownswitch-placeholder" 2>/dev/null && echo "STILL PLACEHOLDER" || echo "placeholder gone OK"
+ls "$OWN_OPT/current/.onswitchopensips-placeholder" 2>/dev/null && echo "STILL PLACEHOLDER" || echo "placeholder gone OK"
 has_subscriber && echo "subscriber OK" || echo "subscriber MISSING"
 echo "HTTP:"
 curl -ksI "https://127.0.0.1/" -H "Host: ${DOMAIN}" | head -n 12
@@ -254,5 +254,5 @@ echo
 CODE=$(curl -ks -o /tmp/ow.html -w '%{http_code}' "https://127.0.0.1/login" -H "Host: ${DOMAIN}" || true)
 echo "GET /login -> HTTP $CODE"
 head -c 200 /tmp/ow.html; echo
-[[ -f /root/ownswitch-credentials.txt ]] && cat /root/ownswitch-credentials.txt
+[[ -f /root/onswitchopensips-credentials.txt ]] && cat /root/onswitchopensips-credentials.txt
 echo "Log: $LOG"

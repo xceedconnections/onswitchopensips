@@ -1,5 +1,5 @@
 /*
- * Native OpenSIPS dial helper client → ownswitch diald (unix socket).
+ * Native OpenSIPS dial helper client → onswitchopensips diald (unix socket).
  * Avoids bash+nc fork tax on every INVITE/GATE/CLI.
  * Falls back to PHP CLI scripts when diald is down.
  *
@@ -26,7 +26,7 @@
 #include <poll.h>
 
 #ifndef SOCK_DEFAULT
-#define SOCK_DEFAULT "/run/ownswitch/diald.sock"
+#define SOCK_DEFAULT "/run/onswitchopensips/diald.sock"
 #endif
 
 #define REQ_MAX 2048
@@ -134,15 +134,15 @@ static int php_fallback(const char *cmd, int argc, char **argv)
     int i = 0;
     int ai;
 
-    root = getenv("OWNSWITCH_ROOT");
+    root = getenv("ONSWITCHOPENSIPS_ROOT");
     if (root == NULL || root[0] == '\0') {
-        root = "/opt/ownswitch/current";
+        root = "/opt/onswitchopensips/current";
     }
-    env_file = getenv("OWNSWITCH_ENV_FILE");
+    env_file = getenv("ONSWITCHOPENSIPS_ENV_FILE");
     if (env_file == NULL || env_file[0] == '\0') {
-        env_file = "/etc/ownswitch/ownswitch.env";
+        env_file = "/etc/onswitchopensips/onswitchopensips.env";
     }
-    php_bin = getenv("OWNSWITCH_PHP_BIN");
+    php_bin = getenv("ONSWITCHOPENSIPS_PHP_BIN");
     if (php_bin == NULL || php_bin[0] == '\0') {
         php_bin = "/usr/bin/php";
     }
@@ -172,11 +172,11 @@ static int php_fallback(const char *cmd, int argc, char **argv)
     }
 
     if (access(script, R_OK) != 0) {
-        snprintf(script, sizeof(script), "/opt/ownswitch-src/bin/%s",
+        snprintf(script, sizeof(script), "/opt/onswitchopensips-src/bin/%s",
                  strrchr(script, '/') ? strrchr(script, '/') + 1 : "dial-invite.php");
     }
 
-    setenv("OWNSWITCH_ENV_FILE", env_file, 1);
+    setenv("ONSWITCHOPENSIPS_ENV_FILE", env_file, 1);
 
     exec_argv[i++] = (char *)php_bin;
     exec_argv[i++] = "-d";
@@ -224,7 +224,7 @@ int main(int argc, char **argv)
         off += (size_t)n;
     }
 
-    sock = getenv("OWNSWITCH_DIALD_SOCK");
+    sock = getenv("ONSWITCHOPENSIPS_DIALD_SOCK");
     if (sock == NULL || sock[0] == '\0') {
         sock = SOCK_DEFAULT;
     }

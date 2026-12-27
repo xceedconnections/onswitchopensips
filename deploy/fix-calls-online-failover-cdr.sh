@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
 # Calls Online live dialogs; trunk LCR/random; failover SIP codes; CDR delete + SIP trace.
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/fix-calls-online-failover-cdr.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
-ENV_FILE=/etc/ownswitch/ownswitch.env
+ENV_FILE=/etc/onswitchopensips/onswitchopensips.env
 cd "$SRC"
 git fetch origin main
 git reset --hard origin/main
@@ -77,25 +77,25 @@ systemctl restart opensips
 sleep 1
 
 bash "$SRC/deploy/refresh-ui.sh"
-CUR="$(readlink -f /opt/ownswitch/current)"
+CUR="$(readlink -f /opt/onswitchopensips/current)"
 
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/migrate.php" || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/migrate.php" || true
 
 # Push failover codes from portal settings + re-sync trunks/routes (LCR/random sort)
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php -r '
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php -r '
 require "'"$CUR"'/app/bootstrap.php";
-$pdo = Ownswitch\App::db();
-$r = (new Ownswitch\Services\Routing\FailoverSipCodesSync($pdo))->sync();
+$pdo = Onswitchopensips\App::db();
+$r = (new Onswitchopensips\Services\Routing\FailoverSipCodesSync($pdo))->sync();
 echo "failover sync: ".json_encode($r)."\n";
-$prov = Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig();
+$prov = Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig();
 if ($prov->enabled()) {
-  $w = (new Ownswitch\Services\Routing\OpensipsRoutingSync($pdo, $prov))->syncAll();
+  $w = (new Onswitchopensips\Services\Routing\OpensipsRoutingSync($pdo, $prov))->syncAll();
   echo "route sync trunks={$w["trunks"]} rules={$w["rules"]}\n";
 }
 ' || true
 
 opensips -c -f "$CFG" && systemctl restart opensips
-systemctl restart ownswitch-worker 2>/dev/null || true
+systemctl restart onswitchopensips-worker 2>/dev/null || true
 
 echo
 echo "################################################################"

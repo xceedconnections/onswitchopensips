@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\System\VersionService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\System\VersionService;
 
 final class VersionController extends BaseController
 {
@@ -39,7 +39,7 @@ final class VersionController extends BaseController
             $path = $res['ok'] ? '/settings/version?updated=1' : '/settings/version';
             return $this->redirect($r, $path, $msg, $res['ok'] ? 'success' : 'danger');
         } catch (\Throwable $e) {
-            error_log('[ownswitch] version update: ' . $e->getMessage());
+            error_log('[onswitchopensips] version update: ' . $e->getMessage());
             return $this->redirect($r, '/settings/version', 'Update failed: ' . mb_substr($e->getMessage(), 0, 300), 'danger');
         }
     }

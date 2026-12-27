@@ -1,0 +1,35 @@
+# Managed by Onswitchopensips installer - warm dial helper daemon for OpenSIPS exec hot path.
+[Unit]
+Description=Onswitchopensips dial helper daemon (diald)
+After=network-online.target mysql.service redis-server.service
+Wants=network-online.target
+ConditionPathExists=@@OWN_OPT@@/current/bin/diald.php
+
+[Service]
+Type=simple
+User=onswitchopensips
+Group=onswitchopensips
+WorkingDirectory=@@OWN_OPT@@/current
+EnvironmentFile=@@OWN_ETC@@/onswitchopensips.env
+Environment=ONSWITCHOPENSIPS_ENV_FILE=@@OWN_ETC@@/onswitchopensips.env
+Environment=ONSWITCHOPENSIPS_DIALD_SOCK=/run/onswitchopensips/diald.sock
+# Workers: leave unset for auto (nproc*2, 2–16) or set via autotune drop-in.
+# Environment=ONSWITCHOPENSIPS_DIALD_WORKERS=4
+RuntimeDirectory=onswitchopensips
+RuntimeDirectoryMode=0775
+ExecStart=/usr/bin/php -d opcache.enable_cli=1 -d memory_limit=256M @@OWN_OPT@@/current/bin/diald.php
+Restart=always
+RestartSec=2
+TimeoutStopSec=15
+KillSignal=SIGTERM
+StandardOutput=append:@@OWN_LOG@@/diald.log
+StandardError=append:@@OWN_LOG@@/diald.log
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=@@OWN_VAR@@ @@OWN_LOG@@ /run/onswitchopensips
+
+[Install]
+WantedBy=multi-user.target

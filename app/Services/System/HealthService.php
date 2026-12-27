@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\System;
+namespace Onswitchopensips\Services\System;
 
-use Ownswitch\App;
-use Ownswitch\Database\Migrator;
-use Ownswitch\Integrations\CGRateS\CgratesClient;
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Integrations\RTPengine\RtpengineClient;
+use Onswitchopensips\App;
+use Onswitchopensips\Database\Migrator;
+use Onswitchopensips\Integrations\CGRateS\CgratesClient;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Integrations\RTPengine\RtpengineClient;
 use PDO;
 
 /** Honest component status: "unconfigured" is reported as such, never faked as OK. */
@@ -33,8 +33,8 @@ final class HealthService
             $r[] = ['component' => 'MySQL', 'status' => 'ok', 'detail' => $ver];
             $m = new Migrator($pdo, App::basePath('database/migrations'));
             $pending = array_filter($m->status(), static fn ($s) => $s['status'] === 'pending');
-            $migrateCmd = is_file('/opt/ownswitch/current/bin/migrate.php')
-                ? 'sudo ownswitch-migrate'
+            $migrateCmd = is_file('/opt/onswitchopensips/current/bin/migrate.php')
+                ? 'sudo onswitchopensips-migrate'
                 : 'php bin/migrate.php';
             $r[] = ['component' => 'Migrations', 'status' => $pending ? 'warn' : 'ok', 'detail' => $pending ? count($pending) . ' pending - run ' . $migrateCmd : 'up to date'];
             $q = (int) $pdo->query("SELECT COUNT(*) FROM cdr_ingest_queue WHERE status = 'pending'")->fetchColumn();

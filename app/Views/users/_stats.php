@@ -10,7 +10,7 @@
  */
 $sips = is_array($userStatsSips ?? null) ? $userStatsSips : [];
 $activeSip = (int) ($userStatsActiveSip ?? 0);
-$window = \Ownswitch\Services\Customers\UserSipStatsService::normalizeMinutes((int) ($userStatsWindow ?? 5));
+$window = \Onswitchopensips\Services\Customers\UserSipStatsService::normalizeMinutes((int) ($userStatsWindow ?? 5));
 $pack = is_array($userStatsPack ?? null) ? $userStatsPack : null;
 $apiUrl = (string) ($userStatsApiUrl ?? '');
 $windows = [

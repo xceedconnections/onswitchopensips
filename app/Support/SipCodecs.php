@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
-use Ownswitch\Services\Settings\SettingsService;
+use Onswitchopensips\Services\Settings\SettingsService;
 use PDO;
 
 /** Canonical SIP codec catalogue + OpenSIPS codec preference helpers. */

@@ -74,7 +74,7 @@ $filterQs = http_build_query(array_filter([
                             <option value="">— select Admin SIP —</option>
                             <?php foreach ($adminSipAccounts as $a):
                                 $uname = (string) ($a['username'] ?? '');
-                                $ptype = \Ownswitch\Services\Sip\AdminSipService::normalizePhoneType((string) ($a['admin_phone_type'] ?? 'webphone'));
+                                $ptype = \Onswitchopensips\Services\Sip\AdminSipService::normalizePhoneType((string) ($a['admin_phone_type'] ?? 'webphone'));
                                 $ptypeLabel = $ptype === 'udp' ? 'UDP softphone' : 'Webphone';
                                 ?>
                                 <option value="<?= e($uname) ?>"
@@ -93,7 +93,7 @@ $filterQs = http_build_query(array_filter([
                 <div class="modal-footer flex-wrap gap-2 py-2">
                     <button class="btn btn-outline-secondary btn-sm" type="submit">Save</button>
                     <a class="btn btn-primary btn-sm" id="os-spy-open-phone" href="<?= e($spyPhoneHref) ?>"
-                       target="ownswitch_spy_phone" rel="noopener">
+                       target="onswitchopensips_spy_phone" rel="noopener">
                         <i class="bi bi-headset me-1" aria-hidden="true"></i>Open WebRTC
                     </a>
                 </div>
@@ -439,7 +439,7 @@ $refreshUrl = url('/calls-online?' . http_build_query(array_filter([
   var spyWin = null;
   var toast = document.getElementById('os-spy-toast');
   var spyChannel = null;
-  try { spyChannel = new BroadcastChannel('ownswitch-spy'); } catch (e) { spyChannel = null; }
+  try { spyChannel = new BroadcastChannel('onswitchopensips-spy'); } catch (e) { spyChannel = null; }
   function showToast(msg, ok) {
     if (!toast) {
       try { window.alert(msg); } catch (e) { /* ignore */ }
@@ -470,7 +470,7 @@ $refreshUrl = url('/calls-online?' . http_build_query(array_filter([
     var openBtn = document.getElementById('os-spy-open-phone');
     if (openBtn) openBtn.setAttribute('href', href);
     var w = null;
-    try { w = window.open('', 'ownswitch_spy_phone'); } catch (e) { w = null; }
+    try { w = window.open('', 'onswitchopensips_spy_phone'); } catch (e) { w = null; }
     if (w && !w.closed) {
       spyWin = w;
       var needNav = false;
@@ -484,14 +484,14 @@ $refreshUrl = url('/calls-online?' . http_build_query(array_filter([
       }
       if (needNav) {
         try { w.location.href = href; } catch (e3) {
-          spyWin = window.open(href, 'ownswitch_spy_phone');
+          spyWin = window.open(href, 'onswitchopensips_spy_phone');
         }
       } else {
         try { w.focus(); } catch (e4) { /* ignore */ }
       }
       return spyWin;
     }
-    spyWin = window.open(href, 'ownswitch_spy_phone');
+    spyWin = window.open(href, 'onswitchopensips_spy_phone');
     if (!spyWin) {
       showToast('Popup blocked — allow popups, then use Open WebRTC.', false);
     }

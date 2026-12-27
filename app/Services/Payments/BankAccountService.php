@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Payments;
+namespace Onswitchopensips\Services\Payments;
 
 use PDO;
 

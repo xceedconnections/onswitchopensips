@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# No OWNSWITCH/INVITE lines in journalctl -u → logs are on syslog LOCAL0, or INVITE never hit.
+# No ONSWITCHOPENSIPS/INVITE lines in journalctl -u → logs are on syslog LOCAL0, or INVITE never hit.
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/capture-invite-now.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
 cd "$SRC"
 git fetch origin main
@@ -30,10 +30,10 @@ text = set_param(text, "xlog_level", "3")
 text = set_param(text, "stderror_enabled", "yes")
 text = set_param(text, "syslog_enabled", "yes")
 # Log every INVITE auth attempt
-if "OWNSWITCH INVITE-IN" not in text:
+if "ONSWITCHOPENSIPS INVITE-IN" not in text:
     text2, n = re.subn(
         r'([ \t]*)(if\s*\(\s*!proxy_authorize\s*\()',
-        r'\1xlog("L_WARN", "OWNSWITCH INVITE-IN $fU -> $rU from $si ruri=$ru\\n");\n\1\2',
+        r'\1xlog("L_WARN", "ONSWITCHOPENSIPS INVITE-IN $fU -> $rU from $si ruri=$ru\\n");\n\1\2',
         text,
         count=1,
     )
@@ -52,7 +52,7 @@ sleep 2
 systemctl is-active opensips
 
 echo "======== 2) Cfg must show INVITE-IN / empty realm / do_routing ========"
-grep -nE 'OWNSWITCH|proxy_authorize|do_routing|stderror_enabled|log_level' "$CFG" | head -n 40
+grep -nE 'ONSWITCHOPENSIPS|proxy_authorize|do_routing|stderror_enabled|log_level' "$CFG" | head -n 40
 
 echo "======== 3) Registered contacts ========"
 mysql --protocol=socket -uroot opensips -e \
@@ -63,7 +63,7 @@ mysql --protocol=socket -uroot opensips -e \
   "SELECT COUNT(*) gw FROM dr_gateways; SELECT COUNT(*) rules FROM dr_rules;" 2>/dev/null || true
 
 echo "======== 5) Capture 25s of SIP on :5060 — CALL NOW from Eyebeam ========"
-PCAP=/tmp/ownswitch-invite-$$.pcap
+PCAP=/tmp/onswitchopensips-invite-$$.pcap
 timeout 25 tcpdump -ni any -s 0 -w "$PCAP" "udp port 5060 or tcp port 5060" 2>/dev/null || \
   timeout 25 tcpdump -ni eth0 -s 0 -w "$PCAP" "port 5060" 2>/dev/null || true
 
@@ -76,21 +76,21 @@ else
 fi
 
 echo "---- opensips xlog (journal stderr) ----"
-journalctl -u opensips -n 100 --no-pager | grep -iE 'OWNSWITCH|INVITE|403|503|auth fail|no route|drouting' || true
+journalctl -u opensips -n 100 --no-pager | grep -iE 'ONSWITCHOPENSIPS|INVITE|403|503|auth fail|no route|drouting' || true
 
 echo "---- syslog / messages (LOCAL0) ----"
 for f in /var/log/syslog /var/log/messages /var/log/opensips.log; do
   [[ -f "$f" ]] || continue
   echo "## $f"
-  grep -iE 'opensips.*(OWNSWITCH|INVITE|403|503|auth)' "$f" | tail -n 40 || true
+  grep -iE 'opensips.*(ONSWITCHOPENSIPS|INVITE|403|503|auth)' "$f" | tail -n 40 || true
 done
-journalctl -t opensips -n 80 --no-pager 2>/dev/null | grep -iE 'OWNSWITCH|INVITE|403|503' || true
+journalctl -t opensips -n 80 --no-pager 2>/dev/null | grep -iE 'ONSWITCHOPENSIPS|INVITE|403|503' || true
 
 echo
 echo "################################################################"
 echo " If pcap has NO INVITE: Eyebeam is not sending to this server"
 echo "   (wrong Domain/IP, or still registered elsewhere)."
-echo " If pcap has INVITE but no OWNSWITCH log: paste opensips -c and"
+echo " If pcap has INVITE but no ONSWITCHOPENSIPS log: paste opensips -c and"
 echo "   sed -n '130,200p' /etc/opensips/opensips.cfg"
-echo " If OWNSWITCH no drouting: add Trunks+Routes and sync."
+echo " If ONSWITCHOPENSIPS no drouting: add Trunks+Routes and sync."
 echo "################################################################"

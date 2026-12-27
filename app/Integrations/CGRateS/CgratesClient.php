@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Integrations\CGRateS;
+namespace Onswitchopensips\Integrations\CGRateS;
 
 /**
  * Thin JSON-RPC 1.0-over-HTTP client for CGRateS (/jsonrpc). Method names follow the CGRateS v0.10 API

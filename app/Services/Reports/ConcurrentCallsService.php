@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Reports;
+namespace Onswitchopensips\Services\Reports;
 
-use Ownswitch\Services\Dial\CallLimitService;
-use Ownswitch\Services\Dial\LabDialogService;
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\Services\Dial\CallLimitService;
+use Onswitchopensips\Services\Dial\LabDialogService;
+use Onswitchopensips\Support\TenantScope;
 use PDO;
 
 /** Allowed vs live concurrent calls + CPS for a customer (ConnexCS-style CC/CPS badges). */

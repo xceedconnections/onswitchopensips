@@ -4,7 +4,7 @@
 <div class="os-page-head">
     <div>
         <h1 class="os-page-title">Documentation</h1>
-        <p class="os-page-sub">Operator guide for Ownswitch options — trunks, SIP users, billing, Delayed Bye, and more</p>
+        <p class="os-page-sub">Operator guide for Onswitchopensips options — trunks, SIP users, billing, Delayed Bye, and more</p>
     </div>
 </div>
 

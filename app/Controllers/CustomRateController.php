@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Repositories\BaseRepository;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Repositories\BaseRepository;
 
 /** Magnus “User Custom Rates” — per-customer prefix overrides. */
 final class CustomRateController extends CrudController

@@ -15,8 +15,8 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Services\Dial\DialSnapshotCache;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\Dial\DialSnapshotCache;
 
 $clear = in_array('--clear', $argv, true);
 $rebuild = in_array('--rebuild', $argv, true) || $clear;

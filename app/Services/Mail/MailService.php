@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Mail;
+namespace Onswitchopensips\Services\Mail;
 
-use Ownswitch\Services\Settings\SettingsService;
-use Ownswitch\Support\Crypto;
+use Onswitchopensips\Services\Settings\SettingsService;
+use Onswitchopensips\Support\Crypto;
 use PDO;
 
 /** Portal outbound email (SMTP). Used for refill notices and similar service mail. */
@@ -150,7 +150,7 @@ final class MailService
         }
         $brand = trim((string) $this->settings->get('switch_name', ''));
         if ($brand === '') {
-            $brand = 'ON Switch';
+            $brand = 'Onswitch OpenSIPS';
         }
         $name = trim((string) ($customer['full_name'] ?? ''));
         if ($name === '') {

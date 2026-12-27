@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Reports;
+namespace Onswitchopensips\Services\Reports;
 
-use Ownswitch\Services\Settings\SettingsService;
+use Onswitchopensips\Services\Settings\SettingsService;
 use PDO;
 
 /**
@@ -32,7 +32,7 @@ final class CallSummaryRollupService
     {
         $this->ensureAppliedTable();
         $tzName = (new SettingsService($this->pdo))->get('system_timezone', 'UTC') ?: 'UTC';
-        $tzName = \Ownswitch\Support\Timezone::normalize((string) $tzName);
+        $tzName = \Onswitchopensips\Support\Timezone::normalize((string) $tzName);
         $windowMinutes = max(2, min(1440, $windowMinutes));
         // Cap per tick: interval is usually 5 min; a small batch is enough for catch-up.
         $limit = max(100, min(20000, $limit));
@@ -99,7 +99,7 @@ final class CallSummaryRollupService
     {
         $this->ensureAppliedTable();
         $tzName = (new SettingsService($this->pdo))->get('system_timezone', 'UTC') ?: 'UTC';
-        $tzName = \Ownswitch\Support\Timezone::normalize((string) $tzName);
+        $tzName = \Onswitchopensips\Support\Timezone::normalize((string) $tzName);
 
         // Drain unapplied CDRs in batches (one click used to stop at 20k and leave today short).
         $applied = 0;
@@ -179,7 +179,7 @@ final class CallSummaryRollupService
     {
         $interval = 5;
         try {
-            $interval = (new \Ownswitch\Services\System\SystemToolsService())->savedReportInterval();
+            $interval = (new \Onswitchopensips\Services\System\SystemToolsService())->savedReportInterval();
         } catch (\Throwable) {
             $interval = 5;
         }
@@ -234,7 +234,7 @@ final class CallSummaryRollupService
             return 0;
         }
         $tzName = (new SettingsService($this->pdo))->get('system_timezone', 'UTC') ?: 'UTC';
-        $tzName = \Ownswitch\Support\Timezone::normalize((string) $tzName);
+        $tzName = \Onswitchopensips\Support\Timezone::normalize((string) $tzName);
         $tz = new \DateTimeZone($tzName);
         $n = 0;
         foreach (array_chunk($cdrIds, 200) as $chunk) {
@@ -313,7 +313,7 @@ final class CallSummaryRollupService
             return ['wrote' => 0, 'locked' => 0, 'tz' => '', 'applied' => 0];
         }
         $tzName = (new SettingsService($this->pdo))->get('system_timezone', 'UTC') ?: 'UTC';
-        $tzName = \Ownswitch\Support\Timezone::normalize((string) $tzName);
+        $tzName = \Onswitchopensips\Support\Timezone::normalize((string) $tzName);
         $tz = new \DateTimeZone($tzName);
 
         // Idempotent: applyCdrIds only claims rows not yet in cdr_summary_applied.
@@ -358,14 +358,14 @@ final class CallSummaryRollupService
     public function freezeDaysBeforePurge(array $days): array
     {
         $tzName = (new SettingsService($this->pdo))->get('system_timezone', 'UTC') ?: 'UTC';
-        $tzName = \Ownswitch\Support\Timezone::normalize((string) $tzName);
+        $tzName = \Onswitchopensips\Support\Timezone::normalize((string) $tzName);
         $days = array_values(array_unique(array_filter(array_map(
             static fn ($d) => preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) $d) ? (string) $d : '',
             $days
         ))));
         // Apply any still-live CDRs for those days, then lock (do not wipe existing summaries).
         foreach ($days as $day) {
-            [$fromUtc, $toUtc] = \Ownswitch\Support\Timezone::localDayRangeToUtc($day, $day, $tzName);
+            [$fromUtc, $toUtc] = \Onswitchopensips\Support\Timezone::localDayRangeToUtc($day, $day, $tzName);
             $st = $this->pdo->prepare(
                 "SELECT c.id FROM cdrs c
                  LEFT JOIN cdr_summary_applied a ON a.cdr_id = c.id
@@ -635,7 +635,7 @@ final class CallSummaryRollupService
                 $hourStart, $customerId, $resellerId, 1, $answered, 1 - $answered, $session, $sell, $buy, $profit,
             ]);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] hourly summary apply: ' . $e->getMessage());
+            error_log('[onswitchopensips] hourly summary apply: ' . $e->getMessage());
         }
 
         return true;
@@ -696,7 +696,7 @@ final class CallSummaryRollupService
 
     private function markDayCdrsApplied(string $day, string $tzName): void
     {
-        [$fromUtc, $toUtc] = \Ownswitch\Support\Timezone::localDayRangeToUtc($day, $day, $tzName);
+        [$fromUtc, $toUtc] = \Onswitchopensips\Support\Timezone::localDayRangeToUtc($day, $day, $tzName);
         $this->pdo->prepare(
             'INSERT IGNORE INTO cdr_summary_applied (cdr_id, day)
              SELECT id, ? FROM cdrs WHERE setup_at >= ? AND setup_at < ?'
@@ -712,7 +712,7 @@ final class CallSummaryRollupService
     {
         $this->ensureHourTable();
         $tzName = (new SettingsService($this->pdo))->get('system_timezone', 'UTC') ?: 'UTC';
-        $tzName = \Ownswitch\Support\Timezone::normalize((string) $tzName);
+        $tzName = \Onswitchopensips\Support\Timezone::normalize((string) $tzName);
         try {
             $fromHour = (new \DateTimeImmutable('now', new \DateTimeZone($tzName)))
                 ->modify('-1 hour')
@@ -726,14 +726,14 @@ final class CallSummaryRollupService
             }
             return 1;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] hourly summary refresh: ' . $e->getMessage());
+            error_log('[onswitchopensips] hourly summary refresh: ' . $e->getMessage());
             return 0;
         }
     }
 
     private function backfillHourlyFromLiveCdrs(string $tzName): void
     {
-        $offset = \Ownswitch\Support\Timezone::offsetSeconds($tzName);
+        $offset = \Onswitchopensips\Support\Timezone::offsetSeconds($tzName);
         $hourExpr = 'DATE_FORMAT(DATE_ADD(c.setup_at, INTERVAL ' . (int) $offset . ' SECOND), \'%Y-%m-%d %H:00:00\')';
         $sinceUtc = gmdate('Y-m-d H:i:s', time() - 2 * 3600);
         $answered = "(c.disposition = 'ANSWERED' AND c.duration_actual > 0)";
@@ -802,7 +802,7 @@ final class CallSummaryRollupService
             );
             $ready = true;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] cdr_summary_hour ensure: ' . $e->getMessage());
+            error_log('[onswitchopensips] cdr_summary_hour ensure: ' . $e->getMessage());
         }
     }
 
@@ -823,7 +823,7 @@ final class CallSummaryRollupService
             );
             $ready = true;
         } catch (\Throwable $e) {
-            error_log('[ownswitch] cdr_summary_applied ensure: ' . $e->getMessage());
+            error_log('[onswitchopensips] cdr_summary_applied ensure: ' . $e->getMessage());
         }
     }
 
@@ -866,7 +866,7 @@ final class CallSummaryRollupService
             return false;
         }
 
-        [$fromUtc, $toUtc] = \Ownswitch\Support\Timezone::localDayRangeToUtc($day, $day, $tzName);
+        [$fromUtc, $toUtc] = \Onswitchopensips\Support\Timezone::localDayRangeToUtc($day, $day, $tzName);
 
         $metrics = "COUNT(*) AS calls,
             SUM(CASE WHEN disposition = 'ANSWERED' AND duration_actual > 0 THEN 1 ELSE 0 END) AS answered,

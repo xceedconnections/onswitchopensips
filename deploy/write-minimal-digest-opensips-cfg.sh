@@ -2,14 +2,14 @@
 # OVERWRITE /etc/opensips/opensips.cfg with a minimal digest-REGISTER config.
 # Stops IP open-200 and Domain 483. Run as root:
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/write-minimal-digest-opensips-cfg.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
 CFG=/etc/opensips/opensips.cfg
-BKDIR=/var/backups/ownswitch-config
+BKDIR=/var/backups/onswitchopensips-config
 install -d "$BKDIR"
 [[ -f "$CFG" ]] && cp -a "$CFG" "$BKDIR/opensips.cfg.before-minimal.$(date -u +%Y%m%dT%H%M%SZ)"
 
@@ -26,7 +26,7 @@ for so in auth.so auth_db.so usrloc.so registrar.so sipmsgops.so db_mysql.so sig
   echo "OK $so"
 done
 
-DOMAIN="$(grep -E '^OWNSWITCH_DOMAIN=' /etc/ownswitch/install.conf 2>/dev/null | cut -d= -f2- || true)"
+DOMAIN="$(grep -E '^ONSWITCHOPENSIPS_DOMAIN=' /etc/onswitchopensips/install.conf 2>/dev/null | cut -d= -f2- || true)"
 DOMAIN="${DOMAIN:-voip.xceedconnections.com}"
 PUBLIC_IP="$(curl -4 -s --max-time 5 ifconfig.me || true)"
 DNS_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk '{print $1; exit}' || true)"
@@ -37,7 +37,7 @@ if [[ -n "$DNS_IP" && " $LOCAL " == *" $DNS_IP "* ]]; then PUBLIC_IP="$DNS_IP"; 
 PORT=5060
 
 PW=""
-[[ -f /etc/ownswitch/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/ownswitch/secrets/mysql_opensips_password)"
+[[ -f /etc/onswitchopensips/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/onswitchopensips/secrets/mysql_opensips_password)"
 [[ -n "$PW" ]] || PW="opensips"
 # Escape for embedding in cfg string
 PW_ESC="${PW//\\/\\\\}"
@@ -46,7 +46,7 @@ DB_URL="mysql://opensips:${PW_ESC}@127.0.0.1/opensips"
 
 echo "DOMAIN=$DOMAIN PUBLIC_IP=$PUBLIC_IP"
 
-bash /opt/ownswitch-src/deploy/fix-opensips-provision.sh || true
+bash /opt/onswitchopensips-src/deploy/fix-opensips-provision.sh || true
 mysql --protocol=socket -uroot opensips -e \
   "ALTER TABLE subscriber ADD COLUMN password VARCHAR(64) NOT NULL DEFAULT ''" 2>/dev/null || true
 mysql --protocol=socket -uroot opensips -e \
@@ -64,7 +64,7 @@ python3 - "$CFG" "$MPATH" "$DOMAIN" "$PUBLIC_IP" "$PORT" "$DB_URL" "$EXTRA_ALIAS
 import sys
 path, mpath, domain, public_ip, port, db_url, extra = sys.argv[1:8]
 cfg = f'''#
-# Ownswitch MINIMAL digest REGISTER (Domain FQDN or IP, no Proxy)
+# Onswitchopensips MINIMAL digest REGISTER (Domain FQDN or IP, no Proxy)
 #
 log_level=3
 xlog_level=3
@@ -181,7 +181,7 @@ PY
 
 install -d -m 0750 -o opensips -g opensips /run/opensips
 install -d /etc/systemd/system/opensips.service.d
-cat >/etc/systemd/system/opensips.service.d/ownswitch.conf <<EOF
+cat >/etc/systemd/system/opensips.service.d/onswitchopensips.conf <<EOF
 [Service]
 Type=simple
 ExecStart=
@@ -243,4 +243,4 @@ print("SUCCESS: digest REGISTER works for Domain + IP")
 PY
 
 echo "Softphone: Domain=$PUBLIC_IP OR $DOMAIN | Proxy=BLANK | User=owner | Pass=Openaccount@12345. | 5060 UDP"
-echo "Test: sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env php /opt/ownswitch/current/bin/test-sip-register.php owner 'Openaccount@12345.'"
+echo "Test: sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env php /opt/onswitchopensips/current/bin/test-sip-register.php owner 'Openaccount@12345.'"

@@ -6,7 +6,7 @@
 #  2) Custom "acc_extra before relay" often does $acc_extra(src)=$fU (wrong field / stale $fU)
 # Fix: dlg_val(os_cli) + force every ACC cli/src write to use os_cli / os_src.
 #
-# REGISTER-safe. Usage: sudo bash /opt/ownswitch-src/deploy/fix-opensips-cli-cdr.sh
+# REGISTER-safe. Usage: sudo bash /opt/onswitchopensips-src/deploy/fix-opensips-cli-cdr.sh
 set -Eeuo pipefail
 CFG="${1:-/etc/opensips/opensips.cfg}"
 [[ -f "$CFG" ]] || { echo "Missing $CFG"; exit 1; }
@@ -218,7 +218,7 @@ else:
 text = replace_route(text, "acc_cli_gw", acc_cli)
 if "route(acc_cli_gw)" not in text:
     for anchor in (
-        'xlog("L_INFO", "OWNSWITCH acc_extra before relay',
+        'xlog("L_INFO", "ONSWITCHOPENSIPS acc_extra before relay',
         "route(relay);",
         "\tt_relay();",
     ):
@@ -255,27 +255,27 @@ old_relay = re.compile(
     r'\$acc_extra\(src\)\s*=\s*\$fU;\s*\n'
     r'(\s*)\$acc_extra\(dst\)\s*=\s*\$dlg_val\(os_dst\);\s*\n'
     r'(\s*)\$acc_extra\(ip\)\s*=\s*\$si;\s*\n'
-    r'(\s*)xlog\("L_INFO",\s*"OWNSWITCH acc_extra before relay src=\$fU dst=\$dlg_val\(os_dst\)\\n"\);',
+    r'(\s*)xlog\("L_INFO",\s*"ONSWITCHOPENSIPS acc_extra before relay src=\$fU dst=\$dlg_val\(os_dst\)\\n"\);',
 )
 new_relay = (
     '$acc_extra(src) = $dlg_val(os_src);\n'
     r'\1$acc_extra(dst) = $dlg_val(os_dst);\n'
     r'\1$acc_extra(ip) = $si;\n'
     r'\1if ($dlg_val(os_cli) != NULL && $(dlg_val(os_cli){s.len}) > 0) { $acc_extra(cli) = $dlg_val(os_cli); } else { $acc_extra(cli) = $fU; }\n'
-    r'\1xlog("L_INFO", "OWNSWITCH acc_extra before relay sip=$dlg_val(os_src) cli=$acc_extra(cli) dst=$dlg_val(os_dst)\n");'
+    r'\1xlog("L_INFO", "ONSWITCHOPENSIPS acc_extra before relay sip=$dlg_val(os_src) cli=$acc_extra(cli) dst=$dlg_val(os_dst)\n");'
 )
 text2, nrelay = old_relay.subn(new_relay, text)
 if nrelay:
     text = text2
-    print(f"fixed OWNSWITCH acc_extra before relay block ({nrelay})")
+    print(f"fixed ONSWITCHOPENSIPS acc_extra before relay block ({nrelay})")
 else:
     # Looser: any before-relay xlog — inject cli from os_cli just above it
-    if "OWNSWITCH acc_extra before relay" in text and "$acc_extra(cli) = $dlg_val(os_cli)" not in text:
+    if "ONSWITCHOPENSIPS acc_extra before relay" in text and "$acc_extra(cli) = $dlg_val(os_cli)" not in text:
         text = text.replace(
-            'xlog("L_INFO", "OWNSWITCH acc_extra before relay',
+            'xlog("L_INFO", "ONSWITCHOPENSIPS acc_extra before relay',
             'if ($dlg_val(os_cli) != NULL && $(dlg_val(os_cli){s.len}) > 0) { $acc_extra(cli) = $dlg_val(os_cli); } else if ($acc_extra(cli) == NULL) { $acc_extra(cli) = $fU; }\n'
             '\t$acc_extra(src) = $dlg_val(os_src);\n'
-            '\txlog("L_INFO", "OWNSWITCH acc_extra before relay',
+            '\txlog("L_INFO", "ONSWITCHOPENSIPS acc_extra before relay',
             1,
         )
         print("injected os_cli into custom acc_extra before relay")
@@ -306,7 +306,7 @@ if 'is_method("REGISTER")' not in text and "is_method('REGISTER')" not in text:
 # Preserve / re-pin DNC on outbound path (this script must not disable DNC)
 for anchor in (
     "route(acc_cli_gw);",
-    'xlog("L_INFO", "OWNSWITCH acc_extra before relay',
+    'xlog("L_INFO", "ONSWITCHOPENSIPS acc_extra before relay',
     'xlog("L_INFO", "ACC cli=',
     "route(apply_sip_cid);",
 ):
@@ -341,10 +341,10 @@ fi
 fail2ban-client unban --all >/dev/null 2>&1 || true
 
 # Re-push SIP users so subscriber.cid_mode = display_name
-if [[ -f /opt/ownswitch/current/bin/sync-opensips-sip-users.php ]]; then
+if [[ -f /opt/onswitchopensips/current/bin/sync-opensips-sip-users.php ]]; then
   echo "Syncing SIP users → OpenSIPS subscriber.cid_mode…"
-  sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env \
-    php /opt/ownswitch/current/bin/sync-opensips-sip-users.php || true
+  sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env \
+    php /opt/onswitchopensips/current/bin/sync-opensips-sip-users.php || true
 fi
 
 echo

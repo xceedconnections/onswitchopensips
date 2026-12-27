@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Reports;
+namespace Onswitchopensips\Services\Reports;
 
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
 use PDO;
 
 /** Live OpenSIPS dialogs grouped by customer / trunk, plus today's ASR/ACD from CDRs. */
@@ -79,7 +79,7 @@ final class LiveDialogStatsService
      */
     public function byCustomer(string $tz = 'UTC'): array
     {
-        $this->reportTz = \Ownswitch\Support\Timezone::normalize($tz);
+        $this->reportTz = \Onswitchopensips\Support\Timezone::normalize($tz);
         return $this->byCustomerRows();
     }
 
@@ -150,7 +150,7 @@ final class LiveDialogStatsService
      */
     public function byTrunk(string $tz = 'UTC'): array
     {
-        $this->reportTz = \Ownswitch\Support\Timezone::normalize($tz);
+        $this->reportTz = \Onswitchopensips\Support\Timezone::normalize($tz);
         return $this->byTrunkRows();
     }
 
@@ -324,9 +324,9 @@ final class LiveDialogStatsService
     /** @return array<int,array{attempts:int,answered:int,asr:string,acd:string}> */
     private function todayAsrByCustomer(): array
     {
-        [$from, $to] = \Ownswitch\Support\Timezone::localDayRangeToUtc(
-            \Ownswitch\Support\Timezone::today($this->reportTz),
-            \Ownswitch\Support\Timezone::today($this->reportTz),
+        [$from, $to] = \Onswitchopensips\Support\Timezone::localDayRangeToUtc(
+            \Onswitchopensips\Support\Timezone::today($this->reportTz),
+            \Onswitchopensips\Support\Timezone::today($this->reportTz),
             $this->reportTz
         );
         try {
@@ -355,9 +355,9 @@ final class LiveDialogStatsService
     /** @return array<int,array{attempts:int,answered:int,asr:string,acd:string}> */
     private function todayAsrByTrunk(): array
     {
-        [$from, $to] = \Ownswitch\Support\Timezone::localDayRangeToUtc(
-            \Ownswitch\Support\Timezone::today($this->reportTz),
-            \Ownswitch\Support\Timezone::today($this->reportTz),
+        [$from, $to] = \Onswitchopensips\Support\Timezone::localDayRangeToUtc(
+            \Onswitchopensips\Support\Timezone::today($this->reportTz),
+            \Onswitchopensips\Support\Timezone::today($this->reportTz),
             $this->reportTz
         );
         try {

@@ -1,53 +1,53 @@
-# Ownswitch — Backup & Restore
+# Onswitchopensips — Backup & Restore
 
 ## What is protected
 
-| Data | Where | Why it matters | In `ownswitch-backup`? |
+| Data | Where | Why it matters | In `onswitchopensips-backup`? |
 |---|---|---|---|
-| `ownswitch` DB | MySQL | tenants, ledger, tariffs, unified CDRs, audit | ✅ `mysqldump --single-transaction` |
+| `onswitchopensips` DB | MySQL | tenants, ledger, tariffs, unified CDRs, audit | ✅ `mysqldump --single-transaction` |
 | `opensips` DB | MySQL | subscribers, address (IP auth), dialogs, drouting | ✅ |
 | `cgrates` DB | MySQL | CGRateS StorDB (TP versioning, CDRs) | ✅ |
 | Redis DB 10 | Redis | **CGRateS balances/accounts** (loss = money) | ✅ `redis-cli --rdb` snapshot |
-| `/etc/ownswitch` | files | secrets, env file, install settings | ✅ (archive is encrypted) |
+| `/etc/onswitchopensips` | files | secrets, env file, install settings | ✅ (archive is encrypted) |
 | `/etc/cgrates`, `/etc/opensips`, `/etc/rtpengine`, nginx vhost, MySQL/Redis drop-ins, TLS, ufw rules, units | files | rebuild the host exactly | ✅ |
-| Call recordings | `/var/lib/ownswitch/recordings` | large; policy-dependent | ❌ default, ✅ with `BACKUP_INCLUDE_RECORDINGS=1` |
-| Application releases | `/opt/ownswitch/releases` | reproducible from git | ❌ |
+| Call recordings | `/var/lib/onswitchopensips/recordings` | large; policy-dependent | ❌ default, ✅ with `BACKUP_INCLUDE_RECORDINGS=1` |
+| Application releases | `/opt/onswitchopensips/releases` | reproducible from git | ❌ |
 | Binary log (PITR) | `/var/lib/mysql/binlog.*` | optional crash cushion only (~1 day); not for replica/PITR | ❌ — restore from Settings → Backup instead |
 
 ## How it runs
 
 ### Daily SQL backups (Settings → Backup)
 
-Primary path for this host: portal helper `/usr/local/sbin/ownswitch-backup` writes
-`/var/lib/ownswitch/backups/ownswitch-backup-*.tar.gz` (portal MySQL + OpenSIPS MySQL + `ownswitch.env`).
-Scheduled by `ownswitch-backup.timer` every day at **12:00 Asia/Karachi** (`Persistent=true`).
+Primary path for this host: portal helper `/usr/local/sbin/onswitchopensips-backup` writes
+`/var/lib/onswitchopensips/backups/onswitchopensips-backup-*.tar.gz` (portal MySQL + OpenSIPS MySQL + `onswitchopensips.env`).
+Scheduled by `onswitchopensips-backup.timer` every day at **12:00 Asia/Karachi** (`Persistent=true`).
 Same archives appear under **Settings → Backup** for download / restore. Retention: 14 days.
-Logs: `/var/log/ownswitch/backup.log`.
+Logs: `/var/log/onswitchopensips/backup.log`.
 
 ```bash
-systemctl list-timers ownswitch-backup.timer
-sudo /usr/local/sbin/ownswitch-backup create   # run now (or use the portal button)
-sudo journalctl -u ownswitch-backup -n 50 --no-pager
-# or: sudo bash /opt/ownswitch-src/deploy/install-backup-helper.sh
+systemctl list-timers onswitchopensips-backup.timer
+sudo /usr/local/sbin/onswitchopensips-backup create   # run now (or use the portal button)
+sudo journalctl -u onswitchopensips-backup -n 50 --no-pager
+# or: sudo bash /opt/onswitchopensips-src/deploy/install-backup-helper.sh
 ```
 
 ### Optional encrypted full-host archive
 
-`/usr/local/sbin/ownswitch-host-backup` (installed by stage 95) builds an AES-256 encrypted archive under
-`/var/backups/ownswitch/` (MySQL ×3, Redis, `/etc/ownswitch`, …). Run by hand when you need a full host
-rebuild kit. Passphrase: `/etc/ownswitch/secrets/backup_passphrase` (copy offline).
+`/usr/local/sbin/onswitchopensips-host-backup` (installed by stage 95) builds an AES-256 encrypted archive under
+`/var/backups/onswitchopensips/` (MySQL ×3, Redis, `/etc/onswitchopensips`, …). Run by hand when you need a full host
+rebuild kit. Passphrase: `/etc/onswitchopensips/secrets/backup_passphrase` (copy offline).
 
 ```bash
-sudo ownswitch-host-backup
+sudo onswitchopensips-host-backup
 ```
 
-Settings: `/etc/ownswitch/backup.conf` (`BACKUP_DIR`, `RETENTION_DAYS`, `BACKUP_RSYNC_TARGET`, `BACKUP_INCLUDE_RECORDINGS`).
+Settings: `/etc/onswitchopensips/backup.conf` (`BACKUP_DIR`, `RETENTION_DAYS`, `BACKUP_RSYNC_TARGET`, `BACKUP_INCLUDE_RECORDINGS`).
 
 ### Rules
 
 1. **Copy `backup_passphrase` offline** (password manager/safe) the day you install. A backup you cannot decrypt is not a backup.
-   The passphrase also exists *inside* old archives' `/etc/ownswitch/secrets` only after decryption — it cannot unlock itself.
-2. **Off-site copy** is mandatory for production: set `BACKUP_RSYNC_TARGET` (SSH key for root, `BatchMode`) or ship `/var/backups/ownswitch` with your own tooling.
+   The passphrase also exists *inside* old archives' `/etc/onswitchopensips/secrets` only after decryption — it cannot unlock itself.
+2. **Off-site copy** is mandatory for production: set `BACKUP_RSYNC_TARGET` (SSH key for root, `BatchMode`) or ship `/var/backups/onswitchopensips` with your own tooling.
 3. **Test restores quarterly** (below). Record the date.
 4. Rotating the passphrase does not re-encrypt old archives — keep old passphrases with the matching archives.
 
@@ -60,16 +60,16 @@ Settings: `/etc/ownswitch/backup.conf` (`BACKUP_DIR`, `RETENTION_DAYS`, `BACKUP_
 ```bash
 install -d -m 0700 /root/restore && cd /root/restore
 printf '%s' 'THE-OFFLINE-PASSPHRASE' > pass && chmod 600 pass
-sha256sum -c ownswitch-*.tar.gz.enc.sha256
-openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:pass -in ownswitch-HOST-TS.tar.gz.enc | tar -xz
-cd ownswitch-HOST-TS && ls
+sha256sum -c onswitchopensips-*.tar.gz.enc.sha256
+openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass file:pass -in onswitchopensips-HOST-TS.tar.gz.enc | tar -xz
+cd onswitchopensips-HOST-TS && ls
 ```
 
 3. Stop consumers, restore databases (the dumps contain `CREATE DATABASE` + `DROP/CREATE TABLE`):
 
 ```bash
-sudo systemctl stop ownswitch-worker ownswitch-scheduler.timer opensips cgrates php8.3-fpm
-for db in ownswitch opensips cgrates; do sudo mysql -uroot < mysql/$db.sql; done
+sudo systemctl stop onswitchopensips-worker onswitchopensips-scheduler.timer opensips cgrates php8.3-fpm
+for db in onswitchopensips opensips cgrates; do sudo mysql -uroot < mysql/$db.sql; done
 ```
 
 4. Restore Redis (CGRateS DataDB):
@@ -86,22 +86,22 @@ sudo systemctl start redis-server
 
 5. Restore secrets/config **only if the new host has different generated secrets** (it will, unless you restore them):
    the DB users on the new host were created with *new* passwords, so either
-   (a) restore `/etc/ownswitch/secrets` + configs from `files/config.tar` and re-run `sudo ./deploy/install.sh --only 30,40,60,50,90,99`
+   (a) restore `/etc/onswitchopensips/secrets` + configs from `files/config.tar` and re-run `sudo ./deploy/install.sh --only 30,40,60,50,90,99`
    (the stages ALTER USER / re-render configs to match the restored secrets), or
    (b) keep the new secrets (do nothing) — the restored data contains no application passwords except the OpenSIPS HA1 hashes and portal users.
 
 ```bash
-sudo tar --absolute-names -xpf files/config.tar -C / etc/ownswitch/secrets     # option (a): secrets only
+sudo tar --absolute-names -xpf files/config.tar -C / etc/onswitchopensips/secrets     # option (a): secrets only
 ```
 
 6. Start and verify:
 
 ```bash
-sudo systemctl start cgrates opensips php8.3-fpm ownswitch-worker ownswitch-scheduler.timer
+sudo systemctl start cgrates opensips php8.3-fpm onswitchopensips-worker onswitchopensips-scheduler.timer
 sudo ./deploy/install.sh --only 99
 ```
 
-7. Reconcile: compare the newest CDR timestamp in `ownswitch.cdrs` vs `cgrates.cdrs`; replay/reprocess the gap with the portal’s
+7. Reconcile: compare the newest CDR timestamp in `onswitchopensips.cdrs` vs `cgrates.cdrs`; replay/reprocess the gap with the portal’s
    CDR-ingest tooling (idempotent ingest keys) before re-enabling customer traffic.
 
 ## Point-in-time recovery (optional / off by policy)
@@ -122,8 +122,8 @@ Redis AOF (`everysec`) bounds balance loss to ~1 s on a crash, but only a snapsh
 ## Quick manual backups
 
 ```bash
-sudo mysqldump --single-transaction --routines --events --triggers --databases ownswitch | gzip > /root/ownswitch-$(date +%F).sql.gz
-sudo REDISCLI_AUTH="$(sudo cat /etc/ownswitch/secrets/redis_password)" redis-cli --rdb /root/redis-$(date +%F).rdb
+sudo mysqldump --single-transaction --routines --events --triggers --databases onswitchopensips | gzip > /root/onswitchopensips-$(date +%F).sql.gz
+sudo REDISCLI_AUTH="$(sudo cat /etc/onswitchopensips/secrets/redis_password)" redis-cli --rdb /root/redis-$(date +%F).rdb
 ```
 
 Treat any file produced this way as secret (they bypass the encryption step).

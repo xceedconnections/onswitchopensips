@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Repositories;
+namespace Onswitchopensips\Repositories;
 
 use PDO;
 
@@ -23,7 +23,7 @@ final class UserRepository extends BaseRepository
     /** Never expose or delete the hidden vendor operator from normal portal-user lookups. */
     public function isProtectedVendorRow(array $row): bool
     {
-        return \Ownswitch\Services\Access\FeatureVisibilityService::isVendorUser($row);
+        return \Onswitchopensips\Services\Access\FeatureVisibilityService::isVendorUser($row);
     }
 
     /**
@@ -167,7 +167,7 @@ final class UserRepository extends BaseRepository
 
         // Keep portal login available for Suspended / Closed so the user portal can show
         // the red banner or closed lockout modal (dialing is blocked separately).
-        $norm = \Ownswitch\Support\CustomerAccountStatus::normalize($status);
+        $norm = \Onswitchopensips\Support\CustomerAccountStatus::normalize($status);
         $portalStatus = 'active';
         if (!in_array($norm, ['active', 'suspended', 'closed'], true)) {
             $portalStatus = 'active';
@@ -177,7 +177,7 @@ final class UserRepository extends BaseRepository
             if ($plainPassword === null || $plainPassword === '') {
                 return ['ok' => false, 'detail' => 'Set a portal password so the user can sign in.'];
             }
-            $problems = \Ownswitch\Services\Auth\AuthService::passwordProblems($plainPassword);
+            $problems = \Onswitchopensips\Services\Auth\AuthService::passwordProblems($plainPassword);
             if ($problems) {
                 return ['ok' => false, 'detail' => $problems[0]];
             }
@@ -193,7 +193,7 @@ final class UserRepository extends BaseRepository
                 'locked_until' => null,
             ];
             try {
-                $row['password_enc'] = \Ownswitch\Support\Crypto::encrypt($plainPassword);
+                $row['password_enc'] = \Onswitchopensips\Support\Crypto::encrypt($plainPassword);
             } catch (\Throwable) {
                 // Login still works via password_hash; admin reveal needs password_enc.
             }
@@ -209,13 +209,13 @@ final class UserRepository extends BaseRepository
         ];
         $this->updateInternal((int) $existing['id'], $upd);
         if ($plainPassword !== null && $plainPassword !== '') {
-            $problems = \Ownswitch\Services\Auth\AuthService::passwordProblems($plainPassword);
+            $problems = \Onswitchopensips\Services\Auth\AuthService::passwordProblems($plainPassword);
             if ($problems) {
                 return ['ok' => false, 'detail' => $problems[0]];
             }
             $enc = null;
             try {
-                $enc = \Ownswitch\Support\Crypto::encrypt($plainPassword);
+                $enc = \Onswitchopensips\Support\Crypto::encrypt($plainPassword);
             } catch (\Throwable) {
             }
             // Admin reset: always clear lockouts so the new password works immediately.
@@ -248,7 +248,7 @@ final class UserRepository extends BaseRepository
             if (!is_string($enc) || trim($enc) === '') {
                 return '';
             }
-            return \Ownswitch\Support\Crypto::decrypt($enc);
+            return \Onswitchopensips\Support\Crypto::decrypt($enc);
         } catch (\Throwable) {
             return '';
         }

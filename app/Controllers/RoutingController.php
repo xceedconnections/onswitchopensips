@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\App;
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Repositories\BaseRepository;
-use Ownswitch\Repositories\CustomerRepository;
-use Ownswitch\Services\Billing\RateResolver;
-use Ownswitch\Services\Billing\RatingService;
-use Ownswitch\Services\Routing\OpensipsRoutingSync;
-use Ownswitch\Services\Routing\RouteSimulator;
-use Ownswitch\Services\Routing\TrunkHourStatsService;
-use Ownswitch\Services\Settings\SettingsService;
+use Onswitchopensips\App;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Repositories\BaseRepository;
+use Onswitchopensips\Repositories\CustomerRepository;
+use Onswitchopensips\Services\Billing\RateResolver;
+use Onswitchopensips\Services\Billing\RatingService;
+use Onswitchopensips\Services\Routing\OpensipsRoutingSync;
+use Onswitchopensips\Services\Routing\RouteSimulator;
+use Onswitchopensips\Services\Routing\TrunkHourStatsService;
+use Onswitchopensips\Services\Settings\SettingsService;
 
 /**
  * Trunk Groups (kind=plans) at /trunk-groups — multi-trunk + Priority/LCR/ASR/Random.
@@ -323,7 +323,7 @@ final class RoutingController extends CrudController
         }
         // Deleting a trunk group clears tariff / SIP trunk-group links. Membership edits do not rebuild.
         if ($this->kind === 'plans') {
-            \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('trunk-group-delete');
+            \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('trunk-group-delete');
         }
     }
 

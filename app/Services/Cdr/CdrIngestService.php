@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Cdr;
+namespace Onswitchopensips\Services\Cdr;
 
-use Ownswitch\Repositories\CdrRepository;
-use Ownswitch\Repositories\IpEndpointRepository;
-use Ownswitch\Services\Billing\CarrierBalanceService;
-use Ownswitch\Services\Billing\LedgerService;
-use Ownswitch\Services\Billing\PrepaidService;
-use Ownswitch\Services\Billing\RateResolver;
-use Ownswitch\Services\Billing\RatingService;
-use Ownswitch\Services\Settings\SettingsService;
-use Ownswitch\Support\CallerIp;
-use Ownswitch\Support\DelayedBye;
-use Ownswitch\Support\Destination;
-use Ownswitch\Support\RoundingMethod;
+use Onswitchopensips\Repositories\CdrRepository;
+use Onswitchopensips\Repositories\IpEndpointRepository;
+use Onswitchopensips\Services\Billing\CarrierBalanceService;
+use Onswitchopensips\Services\Billing\LedgerService;
+use Onswitchopensips\Services\Billing\PrepaidService;
+use Onswitchopensips\Services\Billing\RateResolver;
+use Onswitchopensips\Services\Billing\RatingService;
+use Onswitchopensips\Services\Settings\SettingsService;
+use Onswitchopensips\Support\CallerIp;
+use Onswitchopensips\Support\DelayedBye;
+use Onswitchopensips\Support\Destination;
+use Onswitchopensips\Support\RoundingMethod;
 use PDO;
 
 /**
@@ -350,10 +350,10 @@ final class CdrIngestService
         // After commit: push allow_calls for customers that spent (same as single-path ledger post).
         foreach (array_keys($allowRefresh) as $cid) {
             try {
-                \Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig()
+                \Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig()
                     ->refreshAllowCallsForCustomer((int) $cid);
             } catch (\Throwable $e) {
-                error_log('[ownswitch] allow_calls sync after CDR batch: ' . $e->getMessage());
+                error_log('[onswitchopensips] allow_calls sync after CDR batch: ' . $e->getMessage());
             }
         }
 
@@ -389,7 +389,7 @@ final class CdrIngestService
         // Recordings menu log (not a CDR scan): one pending row when media was record.
         if (($row['recording_status'] ?? '') === 'pending' && $customer !== null) {
             try {
-                (new \Ownswitch\Services\Media\RecordingService($this->pdo))->enqueuePendingLog([
+                (new \Onswitchopensips\Services\Media\RecordingService($this->pdo))->enqueuePendingLog([
                     'id' => $id,
                     'uuid' => (string) ($row['uuid'] ?? ''),
                     'external_cdr_key' => $key,
@@ -399,7 +399,7 @@ final class CdrIngestService
                     'duration_actual' => $duration,
                 ]);
             } catch (\Throwable $e) {
-                error_log('[ownswitch] recording enqueue: ' . $e->getMessage());
+                error_log('[onswitchopensips] recording enqueue: ' . $e->getMessage());
             }
         }
 
@@ -418,7 +418,7 @@ final class CdrIngestService
                 }
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] attempt leg attach: ' . $e->getMessage());
+            error_log('[onswitchopensips] attempt leg attach: ' . $e->getMessage());
         }
 
         // Reports stay off the hangup path. Cron / manual rollup applies CDRs into summaries.
@@ -517,7 +517,7 @@ final class CdrIngestService
 
     private static function normalizeCodecField(mixed $raw): ?string
     {
-        $c = \Ownswitch\Support\SipTracePresenter::normalizeCodec(is_scalar($raw) ? (string) $raw : null);
+        $c = \Onswitchopensips\Support\SipTracePresenter::normalizeCodec(is_scalar($raw) ? (string) $raw : null);
         return $c !== null && $c !== '' ? mb_substr($c, 0, 64) : null;
     }
 
@@ -572,7 +572,7 @@ final class CdrIngestService
             // Dynamic REGISTER (ViciDial): usrloc received/contact IP ? SIP username
             if ($customerId === null) {
                 try {
-                    $prov = \Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig();
+                    $prov = \Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig();
                     $u = $prov->enabled() ? $prov->usernameBySourceIp((string) $d['source_ip']) : null;
                     if ($u !== null && $u !== '') {
                         $st = $this->pdo->prepare(
@@ -742,12 +742,12 @@ final class CdrIngestService
         $notes = [];
         $codecNorm = self::normalizeCodecField($codec);
         if ($codecNorm === null && $base !== '') {
-            $codecNorm = \Ownswitch\Support\SipTracePresenter::codecFromSdp($base);
+            $codecNorm = \Onswitchopensips\Support\SipTracePresenter::codecFromSdp($base);
         }
         if ($codecNorm !== null) {
             $notes[] = 'Codec: ' . $codecNorm;
         }
-        $hangLine = \Ownswitch\Support\HangupSide::traceLine($hangup);
+        $hangLine = \Onswitchopensips\Support\HangupSide::traceLine($hangup);
         if ($hangLine !== null) {
             $notes[] = $hangLine;
         }
@@ -796,7 +796,7 @@ final class CdrIngestService
     /** Prefer ACC/media_ip; else derive from media policy (direct = signalling IP, relay = switch public IP). */
     private function resolveMediaIp(array $d): ?string
     {
-        $pub = trim((string) (\Ownswitch\App::config('app.integrations.opensips.public_ip', '') ?: ''));
+        $pub = trim((string) (\Onswitchopensips\App::config('app.integrations.opensips.public_ip', '') ?: ''));
         $raw = CallerIp::usable(trim((string) ($d['media_ip'] ?? '')));
         $policy = strtolower(trim((string) ($d['media_policy_actual'] ?? $d['media_policy_requested'] ?? '')));
         $src = CallerIp::usable(trim((string) ($d['source_ip'] ?? '')));

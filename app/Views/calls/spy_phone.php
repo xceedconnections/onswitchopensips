@@ -4,7 +4,7 @@ $accounts = is_array($accounts ?? null) ? $accounts : [];
 $monitorExt = (string) ($monitorExt ?? '');
 $webAccounts = [];
 foreach ($accounts as $a) {
-    $ptype = \Ownswitch\Services\Sip\AdminSipService::normalizePhoneType((string) ($a['admin_phone_type'] ?? 'webphone'));
+    $ptype = \Onswitchopensips\Services\Sip\AdminSipService::normalizePhoneType((string) ($a['admin_phone_type'] ?? 'webphone'));
     if ($ptype !== 'udp') {
         $webAccounts[] = $a;
     }

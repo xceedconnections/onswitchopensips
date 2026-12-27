@@ -53,7 +53,7 @@ $bankAccountId = (string) ($values['bank_account_id'] ?? '');
                     <?php foreach ($bankAccounts as $ba): ?>
                         <?php
                         $bid = (string) $ba['id'];
-                        $label = \Ownswitch\Services\Payments\BankAccountService::label($ba);
+                        $label = \Onswitchopensips\Services\Payments\BankAccountService::label($ba);
                         if (empty($ba['enabled'])) {
                             $label .= ' (disabled)';
                         }

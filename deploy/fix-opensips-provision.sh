@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Fix "OpenSIPS provisioning failed" — sync DB password, grants, schema, then test write.
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/fix-opensips-provision.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/fix-opensips-provision.sh | sudo bash
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-OWN_ETC="${OWN_ETC:-/etc/ownswitch}"
-ENV_FILE="${OWN_ETC}/ownswitch.env"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+OWN_ETC="${OWN_ETC:-/etc/onswitchopensips}"
+ENV_FILE="${OWN_ETC}/onswitchopensips.env"
 SECRET="${OWN_ETC}/secrets/mysql_opensips_password"
 DB_OPENSIPS="$(grep -E '^OPENSIPS_DB_DATABASE=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || true)"
 DB_OPENSIPS="${DB_OPENSIPS:-opensips}"
@@ -24,11 +24,11 @@ grep -q '^OPENSIPS_DB_PASSWORD=' "$ENV_FILE" \
   && sed -i "s|^OPENSIPS_DB_PASSWORD=.*|OPENSIPS_DB_PASSWORD=${PW}|" "$ENV_FILE" \
   || echo "OPENSIPS_DB_PASSWORD=${PW}" >>"$ENV_FILE"
 grep -q '^OPENSIPS_ENABLED=' "$ENV_FILE" && sed -i 's/^OPENSIPS_ENABLED=.*/OPENSIPS_ENABLED=1/' "$ENV_FILE" || echo 'OPENSIPS_ENABLED=1' >>"$ENV_FILE"
-DOMAIN="$(grep -E '^OWNSWITCH_DOMAIN=' "${OWN_ETC}/install.conf" 2>/dev/null | cut -d= -f2- || true)"
+DOMAIN="$(grep -E '^ONSWITCHOPENSIPS_DOMAIN=' "${OWN_ETC}/install.conf" 2>/dev/null | cut -d= -f2- || true)"
 DOMAIN="${DOMAIN:-voip.xceedconnections.com}"
 grep -q '^OPENSIPS_SIP_DOMAIN=' "$ENV_FILE" && sed -i "s/^OPENSIPS_SIP_DOMAIN=.*/OPENSIPS_SIP_DOMAIN=${DOMAIN}/" "$ENV_FILE" || echo "OPENSIPS_SIP_DOMAIN=${DOMAIN}" >>"$ENV_FILE"
 chmod 0640 "$ENV_FILE"
-chown root:ownswitch "$ENV_FILE"
+chown root:onswitchopensips "$ENV_FILE"
 
 echo "== Reset MySQL opensips@localhost password + grants =="
 mysql --protocol=socket -uroot <<SQL
@@ -86,21 +86,21 @@ fi
 mysql --protocol=socket -uroot "${DB_OPENSIPS}" -e "SHOW TABLES LIKE 'subscriber'; SHOW TABLES LIKE 'location';" || true
 systemctl restart opensips 2>/dev/null || true
 
-echo "== PHP connect test as ownswitch =="
-CUR=$(readlink -f /opt/ownswitch/current)
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php -r '
+echo "== PHP connect test as onswitchopensips =="
+CUR=$(readlink -f /opt/onswitchopensips/current)
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php -r '
 require "'"$CUR"'/app/bootstrap.php";
-$p = Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig();
+$p = Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig();
 echo "enabled=" . ($p->enabled() ? "yes" : "no") . " err=" . $p->initError() . "\n";
 if ($p->enabled()) {
-  $p->upsertSubscriber("__ownswitch_probe__", "probe.invalid", "x", "y");
-  $p->removeSubscriber("__ownswitch_probe__", "probe.invalid");
+  $p->upsertSubscriber("__onswitchopensips_probe__", "probe.invalid", "x", "y");
+  $p->removeSubscriber("__onswitchopensips_probe__", "probe.invalid");
   echo "upsert probe OK\n";
 }
 ' || true
 
 echo "== Sync SIP users =="
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
 
 systemctl reload php8.3-fpm 2>/dev/null || systemctl restart php8.3-fpm || true
 

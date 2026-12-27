@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Repositories;
+namespace Onswitchopensips\Repositories;
 
 use PDO;
 
@@ -43,7 +43,7 @@ final class SipAccountRepository extends BaseRepository
      * @param array<string,mixed> $filters
      * @return array{0:string,1:list<mixed>}
      */
-    protected function buildWhere(\Ownswitch\Support\TenantScope $scope, array $filters, ?string $search): array
+    protected function buildWhere(\Onswitchopensips\Support\TenantScope $scope, array $filters, ?string $search): array
     {
         [$sql, $params] = parent::buildWhere($scope, $filters, $search);
         if (!isset($filters['is_admin_sip'])) {

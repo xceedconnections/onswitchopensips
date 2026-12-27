@@ -661,13 +661,13 @@
             cliEl.value = forcedCli;
         }
         if (cli !== '') {
-            // OpenSIPS apply_sip_cid reads X-Ownswitch-Cli first (webphone CallerID field)
-            headers.push('X-Ownswitch-Cli: ' + cli);
+            // OpenSIPS apply_sip_cid reads X-Onswitchopensips-Cli first (webphone CallerID field)
+            headers.push('X-Onswitchopensips-Cli: ' + cli);
             headers.push('P-Preferred-Identity: <sip:' + cli + '@' + sipDomain + '>');
             headers.push('Remote-Party-ID: <sip:' + cli + '@' + sipDomain + '>;party=calling;privacy=off;screen=yes');
         }
         if (clientIp !== '') {
-            headers.push('X-Ownswitch-Client-IP: ' + clientIp);
+            headers.push('X-Onswitchopensips-Client-IP: ' + clientIp);
         }
         setStatus('Calling ' + dest + '…');
         setLink('calling', 'Calling');

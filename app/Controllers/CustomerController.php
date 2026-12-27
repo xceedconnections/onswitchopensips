@@ -2,24 +2,24 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\App;
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Repositories\BaseRepository;
-use Ownswitch\Repositories\CustomerRepository;
-use Ownswitch\Repositories\UserRepository;
-use Ownswitch\Services\Customers\UserSipStatsService;
-use Ownswitch\Services\Dial\CallLimitService;
-use Ownswitch\Services\Reports\ConcurrentCallsService;
-use Ownswitch\Services\Reports\LiveDialogStatsService;
-use Ownswitch\Services\Sip\SipPresenceService;
-use Ownswitch\Support\Crypto;
-use Ownswitch\Support\SipCodecs;
-use Ownswitch\Support\SipHosts;
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\App;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Repositories\BaseRepository;
+use Onswitchopensips\Repositories\CustomerRepository;
+use Onswitchopensips\Repositories\UserRepository;
+use Onswitchopensips\Services\Customers\UserSipStatsService;
+use Onswitchopensips\Services\Dial\CallLimitService;
+use Onswitchopensips\Services\Reports\ConcurrentCallsService;
+use Onswitchopensips\Services\Reports\LiveDialogStatsService;
+use Onswitchopensips\Services\Sip\SipPresenceService;
+use Onswitchopensips\Support\Crypto;
+use Onswitchopensips\Support\SipCodecs;
+use Onswitchopensips\Support\SipHosts;
+use Onswitchopensips\Support\TenantScope;
 
 /** Magnus Clients → Users — core fields + portal login (email/password). */
 final class CustomerController extends CrudController
@@ -80,7 +80,7 @@ final class CustomerController extends CrudController
                 'label' => 'Status',
                 'type' => 'select',
                 'required' => true,
-                'options' => \Ownswitch\Support\CustomerAccountStatus::options(),
+                'options' => \Onswitchopensips\Support\CustomerAccountStatus::options(),
                 'list' => true,
                 'default' => 'active',
                 'help' => 'Active = normal dialing. Suspended = reject calls, CDR disposition Suspended. Closed = reject calls with no CDR; portal shows closed lockout.',
@@ -227,7 +227,7 @@ final class CustomerController extends CrudController
             }
             unset($su);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] user auth presence: ' . $e->getMessage());
+            error_log('[onswitchopensips] user auth presence: ' . $e->getMessage());
         }
 
         // Per-SIP live concurrent / CPS (Auth table columns + header CAP summary).
@@ -252,7 +252,7 @@ final class CustomerController extends CrudController
             }
             unset($su);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] user sip limits: ' . $e->getMessage());
+            error_log('[onswitchopensips] user sip limits: ' . $e->getMessage());
             foreach ($sipUsers as &$su) {
                 $su['_live_cc'] = 0;
                 $su['_live_cps'] = 0;
@@ -264,7 +264,7 @@ final class CustomerController extends CrudController
 
         // ASR cool-down pills (active firewall / dial blocks for these SIP users).
         try {
-            $asrMap = (new \Ownswitch\Services\Dial\AsrCooldownService($pdo))->activeBlocksByUsername();
+            $asrMap = (new \Onswitchopensips\Services\Dial\AsrCooldownService($pdo))->activeBlocksByUsername();
             foreach ($sipUsers as &$su) {
                 $u = strtolower(trim((string) ($su['username'] ?? '')));
                 $block = ($u !== '' && isset($asrMap[$u])) ? $asrMap[$u] : null;
@@ -278,7 +278,7 @@ final class CustomerController extends CrudController
             }
             unset($su);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] user asr cooldown pills: ' . $e->getMessage());
+            error_log('[onswitchopensips] user asr cooldown pills: ' . $e->getMessage());
             foreach ($sipUsers as &$su) {
                 $su['_asr_cooldown'] = null;
             }
@@ -363,7 +363,7 @@ final class CustomerController extends CrudController
                 }
             }
         } catch (\Throwable $e) {
-            error_log('[ownswitch] customer rates tab: ' . $e->getMessage());
+            error_log('[onswitchopensips] customer rates tab: ' . $e->getMessage());
         }
 
         $latestSipId = (int) ($r->query('sip') ?? 0);
@@ -388,7 +388,7 @@ final class CustomerController extends CrudController
         $cdrs = [];
         $latestTrunkOptions = [];
         try {
-            (new \Ownswitch\Services\Cdr\CdrIdentityService($pdo))->ensureColumns();
+            (new \Onswitchopensips\Services\Cdr\CdrIdentityService($pdo))->ensureColumns();
             $sql = "SELECT c.id, c.setup_at, c.src, c.dst_raw, c.dst_normalized, c.disposition,
                            c.duration_billable_customer, c.duration_actual, c.sip_response,
                            c.customer_charge, c.currency, c.sip_trace, c.carrier_trunk_id, c.sip_account_id,
@@ -698,7 +698,7 @@ final class CustomerController extends CrudController
             $data['recording_enabled'] = $data['recording_enabled'] ?? 0;
         }
         $data['is_demo'] = $existing['is_demo'] ?? 0;
-        $data['status'] = \Ownswitch\Support\CustomerAccountStatus::normalize(
+        $data['status'] = \Onswitchopensips\Support\CustomerAccountStatus::normalize(
             (string) ($data['status'] ?? ($existing['status'] ?? 'active'))
         );
         // Trunk groups belong on SIP users (override tariff), not on the account.
@@ -796,7 +796,7 @@ final class CustomerController extends CrudController
             )->execute([$customerId, $username, $domain, $ha1, $ha1b, $enc, $codecs, $sipStatus]);
             $sipId = (int) $this->db()->lastInsertId();
         } catch (\Throwable $e) {
-            error_log('[ownswitch] auto SIP insert: ' . $e->getMessage());
+            error_log('[onswitchopensips] auto SIP insert: ' . $e->getMessage());
             App::session()->flash(
                 'warning',
                 'User saved, but SIP user insert failed: ' . mb_substr($e->getMessage(), 0, 180)
@@ -826,7 +826,7 @@ final class CustomerController extends CrudController
                     'codecs' => $codecs,
                     '_plain_password' => $plainPassword,
                 ];
-                $effective = \Ownswitch\Support\MediaPolicy::resolve(null, $this->db());
+                $effective = \Onswitchopensips\Support\MediaPolicy::resolve(null, $this->db());
                 $prov->upsertSubscriber($username, $domain, $ha1, $ha1b, $row);
                 $prov->syncSipPeerProfile(
                     $username,
@@ -836,7 +836,7 @@ final class CustomerController extends CrudController
                 );
                 $prov->reloadAddresses();
             } catch (\Throwable $e) {
-                error_log('[ownswitch] auto SIP provision: ' . $e->getMessage());
+                error_log('[onswitchopensips] auto SIP provision: ' . $e->getMessage());
                 App::session()->flash('warning', 'SIP user saved in portal; OpenSIPS provision warning: ' . mb_substr($e->getMessage(), 0, 160));
             }
         }
@@ -894,7 +894,7 @@ final class CustomerController extends CrudController
                     }
                 }
             } catch (\Throwable $e) {
-                error_log('[ownswitch] auto SIP username allocate: ' . $e->getMessage());
+                error_log('[onswitchopensips] auto SIP username allocate: ' . $e->getMessage());
                 return '';
             }
         }
@@ -923,7 +923,7 @@ final class CustomerController extends CrudController
             // Preserve CDRs, report rollups, ledger/refill history (do NOT delete or null customer_id).
             // Archive the live balance snapshot, then remove only operational rows.
             $this->archiveCustomerBalance($pdo, $row);
-            $identity = new \Ownswitch\Services\Cdr\CdrIdentityService($pdo);
+            $identity = new \Onswitchopensips\Services\Cdr\CdrIdentityService($pdo);
             $identity->rememberCustomer($id, (string) ($row['name'] ?? ''));
             foreach ($sipUsers as $sipUser) {
                 $identity->rememberSipAccount(
@@ -950,13 +950,13 @@ final class CustomerController extends CrudController
                     try {
                         $pdo->prepare("DELETE FROM `{$child}` WHERE sip_account_id IN ({$ph})")->execute($sipIds);
                     } catch (\PDOException $e) {
-                        error_log('[ownswitch] user delete cleanup ' . $child . ': ' . $e->getMessage());
+                        error_log('[onswitchopensips] user delete cleanup ' . $child . ': ' . $e->getMessage());
                     }
                 }
                 try {
                     $pdo->prepare("UPDATE did_assignments SET sip_account_id = NULL WHERE sip_account_id IN ({$ph})")->execute($sipIds);
                 } catch (\PDOException $e) {
-                    error_log('[ownswitch] user delete did sip null: ' . $e->getMessage());
+                    error_log('[onswitchopensips] user delete did sip null: ' . $e->getMessage());
                 }
             }
 
@@ -976,7 +976,7 @@ final class CustomerController extends CrudController
                 try {
                     $pdo->prepare("DELETE FROM `{$table}` WHERE customer_id = ?")->execute([$id]);
                 } catch (\PDOException $e) {
-                    error_log('[ownswitch] user delete cleanup ' . $table . ': ' . $e->getMessage());
+                    error_log('[onswitchopensips] user delete cleanup ' . $table . ': ' . $e->getMessage());
                     if (in_array($table, ['sip_accounts', 'balances', 'users'], true)) {
                         throw $e;
                     }
@@ -1000,7 +1000,7 @@ final class CustomerController extends CrudController
 
         // Best-effort OpenSIPS cleanup for removed SIP peers
         try {
-            $prov = \Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig();
+            $prov = \Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig();
             if ($prov->enabled()) {
                 foreach ($sipUsers as $s) {
                     $prov->removeSubscriber((string) $s['username'], (string) $s['domain']);
@@ -1031,7 +1031,7 @@ final class CustomerController extends CrudController
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
             );
         } catch (\Throwable $e) {
-            error_log('[ownswitch] balance archive schema: ' . $e->getMessage());
+            error_log('[onswitchopensips] balance archive schema: ' . $e->getMessage());
         }
     }
 
@@ -1074,7 +1074,7 @@ final class CustomerController extends CrudController
                 $currency,
             ]);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] balance archive insert: ' . $e->getMessage());
+            error_log('[onswitchopensips] balance archive insert: ' . $e->getMessage());
         }
     }
 

@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Reports;
+namespace Onswitchopensips\Tests\Reports;
 
-use Ownswitch\Services\Reports\AsrAcdService;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Services\Reports\AsrAcdService;
+use Onswitchopensips\Tests\TestCase;
 
 final class AsrAcdTest extends TestCase
 {

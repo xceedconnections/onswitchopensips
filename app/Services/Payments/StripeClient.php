@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Payments;
+namespace Onswitchopensips\Services\Payments;
 
 /** Stripe Checkout + webhook helpers via raw HTTP (no SDK). */
 final class StripeClient
@@ -126,7 +126,7 @@ final class StripeClient
         }
         $resp = $this->http->request($method, 'https://api.stripe.com' . $path, $headers, $body);
         if ($resp['status'] < 200 || $resp['status'] >= 300 || !is_array($resp['json'])) {
-            error_log('[ownswitch] stripe api http=' . $resp['status']);
+            error_log('[onswitchopensips] stripe api http=' . $resp['status']);
             throw new \RuntimeException('Stripe request failed.');
         }
         return $resp['json'];

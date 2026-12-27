@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Dnc\DncService;
-use Ownswitch\Services\Tariffs\ImportUploadStore;
-use Ownswitch\Support\Destination;
-use Ownswitch\Support\SpreadsheetReader;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Dnc\DncService;
+use Onswitchopensips\Services\Tariffs\ImportUploadStore;
+use Onswitchopensips\Support\Destination;
+use Onswitchopensips\Support\SpreadsheetReader;
 
 /** Settings → DNC: groups, numbers, CSV/XLSX add/delete. */
 final class DncController extends BaseController
@@ -30,11 +30,11 @@ final class DncController extends BaseController
                 'canWrite' => $this->canWrite($r),
             ]);
         } catch (\PDOException $e) {
-            error_log('[ownswitch] DNC index: ' . $e->getMessage());
+            error_log('[onswitchopensips] DNC index: ' . $e->getMessage());
             return $this->view('error', [
                 'title' => 'DNC',
                 'message' => 'DNC tables are missing or the database rejected the query. On the server run: '
-                    . 'sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env php /opt/ownswitch/current/bin/migrate.php',
+                    . 'sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env php /opt/onswitchopensips/current/bin/migrate.php',
                 'code' => 500,
             ], 500);
         }
@@ -338,7 +338,7 @@ final class DncController extends BaseController
         }
         $id = (int) ($p['id'] ?? 0);
         $this->svc()->rebuildGroupCache($id > 0 ? $id : null);
-        \Ownswitch\Services\Dial\DialSnapshotCache::rebuildQuiet('dnc-rebuild');
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('dnc-rebuild');
         $this->audit($r, 'dnc_rebuild_cache', 'dnc_groups', $id > 0 ? $id : null, null, null);
         $path = $id > 0 ? '/dnc/' . $id : '/dnc';
         return $this->redirect($r, $path, 'DNC cache rebuilt (Redis + dialplan lookup).');

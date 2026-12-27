@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Calls work but portal CDRs empty → fix OpenSIPS acc + worker import + optional CGRateS.
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/enable-cdr-billing.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
-ENV_FILE=/etc/ownswitch/ownswitch.env
-OWN_ETC=/etc/ownswitch
+ENV_FILE=/etc/onswitchopensips/onswitchopensips.env
+OWN_ETC=/etc/onswitchopensips
 cd "$SRC"
 git fetch origin main
 git reset --hard origin/main
@@ -152,7 +152,7 @@ else:
 # Restore cgrates_acc (session CDR) but keep auth fail-open — do not 403
 if 'cgrates_acc(' not in text and 'loadmodule "cgrates.so"' in text:
     text = text.replace(
-        'xlog("L_INFO", "OWNSWITCH: cgrates bypassed for $fU -> $rU\\n");',
+        'xlog("L_INFO", "ONSWITCHOPENSIPS: cgrates bypassed for $fU -> $rU\\n");',
         'if (!cgrates_auth()) {\n'
         '\t\t\txlog("L_WARN", "cgrates_auth failed (allowing call)\\n");\n'
         '\t\t} else {\n'
@@ -174,22 +174,22 @@ sleep 2
 systemctl is-active opensips || { journalctl -u opensips -n 50 --no-pager; exit 1; }
 
 echo "======== 3) CDR worker ========"
-CUR="$(readlink -f /opt/ownswitch/current)"
+CUR="$(readlink -f /opt/onswitchopensips/current)"
 bash "$SRC/deploy/refresh-ui.sh" || true
 
 # Ensure worker unit points at current release
-if [[ -f /etc/systemd/system/ownswitch-worker.service ]] || systemctl list-unit-files | grep -q ownswitch-worker; then
-  systemctl enable ownswitch-worker 2>/dev/null || true
-  systemctl restart ownswitch-worker 2>/dev/null || true
+if [[ -f /etc/systemd/system/onswitchopensips-worker.service ]] || systemctl list-unit-files | grep -q onswitchopensips-worker; then
+  systemctl enable onswitchopensips-worker 2>/dev/null || true
+  systemctl restart onswitchopensips-worker 2>/dev/null || true
   sleep 1
-  systemctl is-active ownswitch-worker || systemctl status ownswitch-worker --no-pager | head -n 30 || true
+  systemctl is-active onswitchopensips-worker || systemctl status onswitchopensips-worker --no-pager | head -n 30 || true
 else
-  echo "WARN: ownswitch-worker unit missing — running one-shot import"
+  echo "WARN: onswitchopensips-worker unit missing — running one-shot import"
 fi
 
 echo "======== 4) One-shot import ========"
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/worker_cdr.php" --limit=500 || \
-  env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/worker_cdr.php" --limit=500 || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/worker_cdr.php" --limit=500 || \
+  env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/worker_cdr.php" --limit=500 || true
 
 echo "======== 5) Counts ========"
 mysql --protocol=socket -uroot opensips -e \
@@ -199,7 +199,7 @@ mysql --protocol=socket -uroot opensips -e \
 
 # Portal DB name from env
 PDB=$(grep -E '^DB_DATABASE=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || true)
-PDB="${PDB:-ownswitch}"
+PDB="${PDB:-onswitchopensips}"
 mysql --protocol=socket -uroot "$PDB" -e \
   "SELECT COUNT(*) AS cdrs FROM cdrs;
    SELECT COUNT(*) AS queue_pending FROM cdr_ingest_queue WHERE status='pending';
@@ -210,7 +210,7 @@ mysql --protocol=socket -uroot -e "SHOW DATABASES;" | head
 echo
 echo "################################################################"
 echo " Place a short test call (answer + hang up), wait 5s, then:"
-echo "   sudo -u ownswitch env OWNSWITCH_ENV_FILE=$ENV_FILE php $CUR/bin/worker_cdr.php"
+echo "   sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=$ENV_FILE php $CUR/bin/worker_cdr.php"
 echo "   mysql opensips -e 'SELECT id,src_user,dst_user,sip_code,duration FROM acc ORDER BY id DESC LIMIT 5;'"
 echo " Portal CDRs should populate from opensips.acc via the worker."
 echo " Rated billing needs rate plans + CGRateS accounts (next if acc rows appear)."

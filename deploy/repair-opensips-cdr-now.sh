@@ -2,15 +2,15 @@
 # Emergency: leftover db_extra fragment breaks opensips.cfg parse.
 # Clean ACC (3.6 extra_fields), keep calling/From/sip:, ringback, CDR worker.
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/repair-opensips-cdr-now.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
-ENV_FILE=/etc/ownswitch/ownswitch.env
+ENV_FILE=/etc/onswitchopensips/onswitchopensips.env
 cd "$SRC"
 git fetch origin main
 git reset --hard origin/main
@@ -18,7 +18,7 @@ chattr -i "$CFG" 2>/dev/null || true
 cp -a "$CFG" "/var/backups/opensips.cfg.$(date -u +%Y%m%dT%H%M%SZ)" 2>/dev/null || true
 
 PW=""
-[[ -f /etc/ownswitch/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/ownswitch/secrets/mysql_opensips_password)"
+[[ -f /etc/onswitchopensips/secrets/mysql_opensips_password ]] && PW="$(tr -d '\n' </etc/onswitchopensips/secrets/mysql_opensips_password)"
 [[ -n "$PW" ]] || PW="opensips"
 DB_URL="$(python3 -c "import urllib.parse,sys; print('mysql://opensips:%s@127.0.0.1/opensips'%urllib.parse.quote(sys.argv[1],safe=''))" "$PW")"
 
@@ -171,12 +171,12 @@ if 'do_accounting("db"' not in text:
 text = text.replace("From: <$var(user)@$var(dom)>", "From: <sip:$var(user)@$var(dom)>")
 
 # Force media relay + onreply for ringback
-if "OWNSWITCH force media relay" not in text:
+if "ONSWITCHOPENSIPS force media relay" not in text:
     text = re.sub(
         r'(consume_credentials\s*\(\s*\)\s*;)',
         r'\1\n'
         r'\t\t$avp(os_media) = "relay";\n'
-        r'\t\txlog("L_INFO", "OWNSWITCH force media relay\\n");',
+        r'\t\txlog("L_INFO", "ONSWITCHOPENSIPS force media relay\\n");',
         text,
         count=1,
     )
@@ -201,9 +201,9 @@ if 't_on_reply("handle_reply")' not in text:
 
 # cgrates: fail-open + acc if module loaded
 if 'loadmodule "cgrates.so"' in text and "cgrates_acc(" not in text:
-    if "OWNSWITCH: cgrates bypassed" in text:
+    if "ONSWITCHOPENSIPS: cgrates bypassed" in text:
         text = text.replace(
-            'xlog("L_INFO", "OWNSWITCH: cgrates bypassed for $fU -> $rU\\n");',
+            'xlog("L_INFO", "ONSWITCHOPENSIPS: cgrates bypassed for $fU -> $rU\\n");',
             'if (!cgrates_auth()) {\n'
             '\t\t\txlog("L_WARN", "cgrates_auth failed (allowing)\\n");\n'
             '\t\t} else {\n'
@@ -234,17 +234,17 @@ sleep 2
 systemctl is-active opensips || { journalctl -u opensips -n 40 --no-pager; exit 1; }
 
 echo "======== UI + worker ========"
-CUR="$(readlink -f /opt/ownswitch/current)"
+CUR="$(readlink -f /opt/onswitchopensips/current)"
 bash "$SRC/deploy/refresh-ui.sh" || true
-systemctl enable ownswitch-worker 2>/dev/null || true
-systemctl restart ownswitch-worker 2>/dev/null || true
+systemctl enable onswitchopensips-worker 2>/dev/null || true
+systemctl restart onswitchopensips-worker 2>/dev/null || true
 sleep 1
-systemctl is-active ownswitch-worker 2>/dev/null || echo "WARN: worker not active — one-shot import still runs"
+systemctl is-active onswitchopensips-worker 2>/dev/null || echo "WARN: worker not active — one-shot import still runs"
 
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/worker_cdr.php" --limit=500 || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/worker_cdr.php" --limit=500 || true
 
 PDB=$(grep -E '^DB_DATABASE=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || true)
-PDB="${PDB:-ownswitch}"
+PDB="${PDB:-onswitchopensips}"
 
 echo "======== counts ========"
 mysql --protocol=socket -uroot opensips -e \
@@ -262,5 +262,5 @@ echo " ASR/ACD/dashboard read portal cdrs — appear after worker import."
 echo " Test: short call + one cancel/busy, then:"
 echo "   mysql opensips -e 'SELECT id,src_user,dst_user,sip_code,duration FROM acc ORDER BY id DESC LIMIT 5;'"
 echo "   mysql opensips -e 'SELECT id,src_user,dst_user,sip_code FROM missed_calls ORDER BY id DESC LIMIT 5;'"
-echo "   sudo -u ownswitch env OWNSWITCH_ENV_FILE=$ENV_FILE php $CUR/bin/worker_cdr.php"
+echo "   sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=$ENV_FILE php $CUR/bin/worker_cdr.php"
 echo "################################################################"

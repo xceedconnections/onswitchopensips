@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Middleware;
+namespace Onswitchopensips\Middleware;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Access\FeatureVisibilityService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Access\FeatureVisibilityService;
 
 /** Blocks paths that the vendor has disabled for the current audience. */
 final class FeatureVisibilityMiddleware implements MiddlewareInterface

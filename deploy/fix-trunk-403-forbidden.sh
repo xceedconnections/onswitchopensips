@@ -2,15 +2,15 @@
 # INVITE auth OK + drouting OK, but Eyebeam shows Forbidden because the
 # GATEWAY (Asterisk) replies 403 — usually From: owner@... (non-numeric CLI).
 #
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main \
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main \
 #     && bash deploy/fix-trunk-403-forbidden.sh
 #
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
-ENV_FILE=/etc/ownswitch/ownswitch.env
+ENV_FILE=/etc/onswitchopensips/onswitchopensips.env
 cd "$SRC"
 git fetch origin main
 git reset --hard origin/main
@@ -84,9 +84,9 @@ route[apply_outbound_cid] {
 	if ($var(forced) == 1) {
 		remove_hf("From");
 		append_hf("From: <sip:$var(user)@$var(dom)>;tag=$ft\r\n");
-		xlog("L_WARN", "OWNSWITCH outbound From $fU → sip:$var(user)@$var(dom)\n");
+		xlog("L_WARN", "ONSWITCHOPENSIPS outbound From $fU → sip:$var(user)@$var(dom)\n");
 	} else if (!($fU =~ "^[+0-9]{3,30}$")) {
-		xlog("L_WARN", "OWNSWITCH From=$fU is non-numeric — trunk may 403. Set SIP user CallerID or trunk From user.\n");
+		xlog("L_WARN", "ONSWITCHOPENSIPS From=$fU is non-numeric — trunk may 403. Set SIP user CallerID or trunk From user.\n");
 	}
 }
 '''
@@ -137,9 +137,9 @@ sleep 2
 systemctl is-active opensips || { journalctl -u opensips -n 40 --no-pager; exit 1; }
 
 echo "======== Sync trunks + SIP users (refresh rpid/attrs) ========"
-CUR="$(readlink -f /opt/ownswitch/current)"
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-trunks.php" || true
+CUR="$(readlink -f /opt/onswitchopensips/current)"
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-sip-users.php" || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-trunks.php" || true
 
 mysql --protocol=socket -uroot opensips -e \
   "SELECT username, rpid, cid_mode FROM subscriber WHERE username='owner';
@@ -152,7 +152,7 @@ echo " We now rewrite non-numeric From (owner) → portal CallerID (rpid)"
 echo " or trunk From user (attrs fu=)."
 echo
 echo " Eyebeam: re-register, dial again."
-echo " Watch:  grep OWNSWITCH /var/log/syslog | tail -n 20"
+echo " Watch:  grep ONSWITCHOPENSIPS /var/log/syslog | tail -n 20"
 echo
 echo " If still 403:"
 echo "  1) Portal → SIP user 'owner' → set CallerID to a DID the trunk allows"

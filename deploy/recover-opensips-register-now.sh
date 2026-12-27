@@ -3,11 +3,11 @@
 # 1) Unban fail2ban  2) Prefer restoring last known-good bak if opensips is sick
 # 3) Rebuild subscriber columns + load_credentials  4) Restart + verify REGISTER path
 #
-# Usage: sudo bash /opt/ownswitch-src/deploy/recover-opensips-register-now.sh
+# Usage: sudo bash /opt/onswitchopensips-src/deploy/recover-opensips-register-now.sh
 set -Eeuo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
 CFG="${1:-/etc/opensips/opensips.cfg}"
 
 echo "======== REGISTER emergency recover ========"

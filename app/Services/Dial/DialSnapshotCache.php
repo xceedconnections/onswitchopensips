@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Dial;
+namespace Onswitchopensips\Services\Dial;
 
-use Ownswitch\App;
-use Ownswitch\Services\Dnc\DncService;
-use Ownswitch\Services\Settings\SettingsService;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\Dnc\DncService;
+use Onswitchopensips\Services\Settings\SettingsService;
 use PDO;
 
 /**
@@ -97,7 +97,7 @@ final class DialSnapshotCache
             $res = self::rebuild($pdo ?? App::db(), 'ensure');
             return !empty($res['ok']);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] dial cache ensure: ' . $e->getMessage());
+            error_log('[onswitchopensips] dial cache ensure: ' . $e->getMessage());
             return false;
         }
     }
@@ -107,7 +107,7 @@ final class DialSnapshotCache
         try {
             self::rebuild(App::db(), $reason);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] dial cache rebuild (' . $reason . '): ' . $e->getMessage());
+            error_log('[onswitchopensips] dial cache rebuild (' . $reason . '): ' . $e->getMessage());
         }
     }
 
@@ -191,7 +191,7 @@ final class DialSnapshotCache
             try {
                 (new DncService($pdo))->rebuildGroupCache(null);
             } catch (\Throwable $e) {
-                error_log('[ownswitch] dial cache DNC rebuild: ' . $e->getMessage());
+                error_log('[onswitchopensips] dial cache DNC rebuild: ' . $e->getMessage());
             }
 
             $seconds = round(microtime(true) - $started, 3);
@@ -213,7 +213,7 @@ final class DialSnapshotCache
                 'seconds' => $seconds,
             ];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] dial cache rebuild: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
+            error_log('[onswitchopensips] dial cache rebuild: ' . $e->getMessage() . ' @ ' . $e->getFile() . ':' . $e->getLine());
             return [
                 'ok' => false,
                 'detail' => 'Dial cache rebuild failed: ' . mb_substr($e->getMessage() . ' @' . $e->getLine(), 0, 240),
@@ -762,7 +762,7 @@ final class DialSnapshotCache
     /** @return resource|null */
     private static function lock()
     {
-        $path = sys_get_temp_dir() . '/ownswitch-dial-cache.lock';
+        $path = sys_get_temp_dir() . '/onswitchopensips-dial-cache.lock';
         $fh = @fopen($path, 'c');
         if ($fh === false) {
             return null;

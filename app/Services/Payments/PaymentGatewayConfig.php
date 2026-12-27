@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Payments;
+namespace Onswitchopensips\Services\Payments;
 
-use Ownswitch\Services\Settings\SettingsService;
+use Onswitchopensips\Services\Settings\SettingsService;
 use PDO;
 
 /** Read PayPal / Stripe / bank enablement + credentials from system_settings. Never log secrets. */
@@ -104,11 +104,11 @@ final class PaymentGatewayConfig
     /** Absolute public base URL for gateway return / webhook URLs. */
     public function publicBaseUrl(): string
     {
-        $base = rtrim((string) \Ownswitch\Support\Env::get('APP_URL', ''), '/');
+        $base = rtrim((string) \Onswitchopensips\Support\Env::get('APP_URL', ''), '/');
         if ($base !== '') {
             return $base;
         }
-        $req = \Ownswitch\App::request();
+        $req = \Onswitchopensips\App::request();
         if ($req !== null) {
             $https = (!empty($req->server['HTTPS']) && $req->server['HTTPS'] !== 'off')
                 || ((string) ($req->server['SERVER_PORT'] ?? '') === '443');

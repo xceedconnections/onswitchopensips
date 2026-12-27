@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Repositories\BaseRepository;
-use Ownswitch\Repositories\RatePlanRepository;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Repositories\BaseRepository;
+use Onswitchopensips\Repositories\RatePlanRepository;
 
 /** Magnus Rates → Plans: name only (billing blocks live on Tariffs). */
 final class RatePlanController extends CrudController

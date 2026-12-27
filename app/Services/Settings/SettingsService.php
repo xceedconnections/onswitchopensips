@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Settings;
+namespace Onswitchopensips\Services\Settings;
 
-use Ownswitch\App;
+use Onswitchopensips\App;
 use PDO;
 
 /** Key/value settings with config/app.php defaults. */
@@ -45,7 +45,7 @@ final class SettingsService
         ],
         'recording_retention_days'    => ['Recording retention (days)', 'int', 'Days to keep OpenSIPS recording WAVs under recordings/ (cleanup job). Default 7.', 'general'],
         'switch_logo'                 => ['Switch logo', 'logo', 'PNG/JPG/WEBP/SVG, max 2 MB. Shown on the login page and in the top navigation.', 'general'],
-        'switch_name'                 => ['Switch display name', 'text', 'Shown on login and in the portal footer (e.g. ON Switch). Leave blank to use the default ON Switch brand; the “ON-Switch - Powered By Xceed Connections” line stays fixed.', 'general'],
+        'switch_name'                 => ['Switch display name', 'text', 'Shown on login and in the portal footer (e.g. Onswitch OpenSIPS). Leave blank to use the default Onswitch OpenSIPS brand; the “Onswitch OpenSIPS - Powered By Xceed Connections” line stays fixed.', 'general'],
         'system_timezone'             => [
             'System timezone',
             'timezone',
@@ -220,7 +220,7 @@ final class SettingsService
             case 'media':
                 return in_array($v, ['direct', 'relay', 'record'], true) ? [$v, null] : [null, "{$label} must be direct, relay or record."];
             case 'codecs':
-                $stored = \Ownswitch\Support\SipCodecs::toStorage($raw);
+                $stored = \Onswitchopensips\Support\SipCodecs::toStorage($raw);
                 if ($stored === null) {
                     return [null, "{$label}: select at least one codec (e.g. PCMU, PCMA, G729)."];
                 }
@@ -240,7 +240,7 @@ final class SettingsService
                     return preg_match('/^[A-Z]{3}$/', strtoupper($v)) ? [strtoupper($v), null] : [null, "{$label} must be a 3-letter code."];
                 }
                 if ($key === 'failover_sip_codes') {
-                    $norm = \Ownswitch\Support\FailoverSipCodes::normalize($v);
+                    $norm = \Onswitchopensips\Support\FailoverSipCodes::normalize($v);
                     if ($norm === null) {
                         return [null, "{$label} must be comma-separated 3-digit SIP codes and/or TCAP, UCAP (e.g. 408,480,486,503,TCAP,UCAP)."];
                     }

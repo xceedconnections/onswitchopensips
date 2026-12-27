@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /**
  * One syslog line per rejected SIP auth attempt.
@@ -28,7 +28,7 @@ final class SipAuthLog
         if (!function_exists('openlog') || !function_exists('syslog')) {
             return;
         }
-        openlog('ownswitch-sip', LOG_PID | LOG_ODELAY, LOG_AUTH);
+        openlog('onswitchopensips-sip', LOG_PID | LOG_ODELAY, LOG_AUTH);
         syslog(LOG_WARNING, $kind . ' auth failed user=' . $user . ' from=' . $ip);
         closelog();
     }

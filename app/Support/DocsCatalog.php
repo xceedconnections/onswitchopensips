@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Support;
+namespace Onswitchopensips\Support;
 
 /**
  * In-portal operator documentation (Settings → Documentation).
@@ -40,13 +40,13 @@ final class DocsCatalog
     {
         return [
             'overview' => [
-                'title' => 'Ownswitch overview',
+                'title' => 'Onswitchopensips overview',
                 'summary' => 'How the switch is organised: customers, SIP users, trunks, rates, routing, and CDRs.',
                 'group' => 'Getting started',
                 'sections' => [
                     [
-                        'heading' => 'What Ownswitch is',
-                        'html' => '<p>Ownswitch is a multi-tenant VoIP billing switch. Customers authenticate as <strong>SIP users</strong>, calls are routed through <strong>trunks</strong> (carriers), and every answered call produces a <strong>CDR</strong> with sell (customer) and buy (carrier) amounts.</p>
+                        'heading' => 'What Onswitchopensips is',
+                        'html' => '<p>Onswitchopensips is a multi-tenant VoIP billing switch. Customers authenticate as <strong>SIP users</strong>, calls are routed through <strong>trunks</strong> (carriers), and every answered call produces a <strong>CDR</strong> with sell (customer) and buy (carrier) amounts.</p>
 <p>Call control runs on <strong>OpenSIPS</strong> (subscriber / drouting provisioned from the portal). Billing formulas live in the portal (<code>RatingService</code>) so invoices stay consistent.</p>',
                     ],
                     [
@@ -164,8 +164,8 @@ final class DocsCatalog
                     [
                         'heading' => 'Enable on the server',
                         'html' => '<p>Migration <code>060_delayed_bye.sql</code> adds the trunk columns. After updating code:</p>
-<pre class="bg-light border rounded p-3 small mb-2">sudo bash /opt/ownswitch-src/deploy/refresh-ui.sh
-sudo ownswitch-migrate
+<pre class="bg-light border rounded p-3 small mb-2">sudo bash /opt/onswitchopensips-src/deploy/refresh-ui.sh
+sudo onswitchopensips-migrate
 </pre>
 <p>Set the three trunk fields and place a short test call. Confirm sell uses actual and buy uses extended duration when the checkbox is on.</p>',
                     ],
@@ -202,7 +202,7 @@ sudo ownswitch-migrate
                     ],
                     [
                         'heading' => 'Prepaid',
-                        'html' => '<p>Before routing, Ownswitch reserves credit and may apply a max talk time (<code>dialog timeout</code>). On hangup the reservation is released and the final charge is posted to the ledger.</p>',
+                        'html' => '<p>Before routing, Onswitchopensips reserves credit and may apply a max talk time (<code>dialog timeout</code>). On hangup the reservation is released and the final charge is posted to the ledger.</p>',
                     ],
                 ],
             ],

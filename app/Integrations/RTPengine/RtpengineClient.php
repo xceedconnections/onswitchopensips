@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Integrations\RTPengine;
+namespace Onswitchopensips\Integrations\RTPengine;
 
 /**
  * RTPengine "ng" control protocol over UDP: "<cookie> <bencoded dict>" -> "<cookie> <bencoded dict>".

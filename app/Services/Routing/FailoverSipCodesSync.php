@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Routing;
+namespace Onswitchopensips\Services\Routing;
 
-use Ownswitch\Services\Settings\SettingsService;
+use Onswitchopensips\Services\Settings\SettingsService;
 use PDO;
 
 /** Push Settings → Failover SIP codes into OpenSIPS failure_route t_check_status(). */
@@ -18,10 +18,10 @@ final class FailoverSipCodesSync
     {
         $codes = (new SettingsService($this->pdo))->get(
             'failover_sip_codes',
-            \Ownswitch\Support\FailoverSipCodes::DEFAULT
-        ) ?? \Ownswitch\Support\FailoverSipCodes::DEFAULT;
+            \Onswitchopensips\Support\FailoverSipCodes::DEFAULT
+        ) ?? \Onswitchopensips\Support\FailoverSipCodes::DEFAULT;
         // OpenSIPS only understands numeric SIP reply codes; UCAP/TCAP are handled in the portal dialplan.
-        $parts = \Ownswitch\Support\FailoverSipCodes::numeric((string) $codes);
+        $parts = \Onswitchopensips\Support\FailoverSipCodes::numeric((string) $codes);
         $status = implode('|', array_unique($parts));
         // OpenSIPS t_check_status expects a regex like "408|480|503"
         $pattern = $status;

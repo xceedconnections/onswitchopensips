@@ -125,8 +125,8 @@ $capCell = static function (array $tr): string {
     return '<span class="badge text-bg-warning text-dark" title="Trunk CAP active">CAP ' . e($fmt) . e($typeLbl) . '</span>';
 };
 $rndCell = static function (array $tr): string {
-    $lbl = \Ownswitch\Support\RoundingMethod::label($tr['rounding_method'] ?? null);
-    $up = \Ownswitch\Support\RoundingMethod::normalize($tr['rounding_method'] ?? null) === \Ownswitch\Support\RoundingMethod::ROUNDUP;
+    $lbl = \Onswitchopensips\Support\RoundingMethod::label($tr['rounding_method'] ?? null);
+    $up = \Onswitchopensips\Support\RoundingMethod::normalize($tr['rounding_method'] ?? null) === \Onswitchopensips\Support\RoundingMethod::ROUNDUP;
     $cls = $up ? 'text-bg-warning text-dark' : 'text-bg-secondary';
     return '<span class="badge ' . e($cls) . '" title="Buy cost rounding">' . e($lbl) . '</span>';
 };
@@ -184,10 +184,10 @@ $rndCell = static function (array $tr): string {
                                 <span class="os-cx-entity-m os-cx-entity-m--off" title="No CAP on this trunk"><em>CAP</em> off</span>
                             <?php endif; ?>
                             <?php
-                                $rndLbl = \Ownswitch\Support\RoundingMethod::short($tr['rounding_method'] ?? null);
-                                $rndFull = \Ownswitch\Support\RoundingMethod::label($tr['rounding_method'] ?? null);
+                                $rndLbl = \Onswitchopensips\Support\RoundingMethod::short($tr['rounding_method'] ?? null);
+                                $rndFull = \Onswitchopensips\Support\RoundingMethod::label($tr['rounding_method'] ?? null);
                             ?>
-                            <span class="os-cx-entity-m<?= \Ownswitch\Support\RoundingMethod::normalize($tr['rounding_method'] ?? null) === \Ownswitch\Support\RoundingMethod::ROUNDUP ? ' os-cx-entity-m--cap' : ' os-cx-entity-m--off' ?>" title="Buy cost rounding: <?= e($rndFull) ?>"><em>Rnd</em> <?= e($rndLbl) ?></span>
+                            <span class="os-cx-entity-m<?= \Onswitchopensips\Support\RoundingMethod::normalize($tr['rounding_method'] ?? null) === \Onswitchopensips\Support\RoundingMethod::ROUNDUP ? ' os-cx-entity-m--cap' : ' os-cx-entity-m--off' ?>" title="Buy cost rounding: <?= e($rndFull) ?>"><em>Rnd</em> <?= e($rndLbl) ?></span>
                             <?php if ($ap !== ''): ?>
                                 <span class="os-cx-entity-m os-cx-entity-m--cap" title="Add prefix"><em>Prefix</em> <?= e($ap) ?></span>
                             <?php else: ?>

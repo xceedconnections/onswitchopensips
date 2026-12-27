@@ -49,7 +49,7 @@
                     }
                     $expires = (string) ($row['expires_at'] ?? '');
                     $expired = $expires !== '' && strtotime($expires . ' UTC') < time();
-                    $renewOpen = $canRenew && \Ownswitch\Services\Did\DidCatalogService::canRenew($expires !== '' ? $expires : null);
+                    $renewOpen = $canRenew && \Onswitchopensips\Services\Did\DidCatalogService::canRenew($expires !== '' ? $expires : null);
                     ?>
                     <tr>
                         <td class="os-mono"><?= e((string) $row['number_e164']) ?></td>

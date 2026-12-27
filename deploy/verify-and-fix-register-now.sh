@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# One-shot: show WHY REGISTER is open, install auth modules, apply Ownswitch cfg, prove 401.
-#   cd /opt/ownswitch-src && git fetch origin main && git reset --hard origin/main && bash deploy/verify-and-fix-register-now.sh
+# One-shot: show WHY REGISTER is open, install auth modules, apply Onswitchopensips cfg, prove 401.
+#   cd /opt/onswitchopensips-src && git fetch origin main && git reset --hard origin/main && bash deploy/verify-and-fix-register-now.sh
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC=/opt/ownswitch-src
+SRC=/opt/onswitchopensips-src
 CFG=/etc/opensips/opensips.cfg
 cd "$SRC"
 git fetch origin main && git reset --hard origin/main
@@ -48,7 +48,7 @@ apt-get install -y opensips-auth-modules opensips-mysql-module opensips-nathelpe
   exit 1
 }
 
-DOMAIN="$(grep -E '^OWNSWITCH_DOMAIN=' /etc/ownswitch/install.conf 2>/dev/null | cut -d= -f2- || true)"
+DOMAIN="$(grep -E '^ONSWITCHOPENSIPS_DOMAIN=' /etc/onswitchopensips/install.conf 2>/dev/null | cut -d= -f2- || true)"
 DOMAIN="${DOMAIN:-voip.xceedconnections.com}"
 PUBLIC_IP="$(curl -4 -s --max-time 5 ifconfig.me || true)"
 DNS_IP="$(getent ahostsv4 "$DOMAIN" 2>/dev/null | awk '{print $1; exit}' || true)"
@@ -56,13 +56,13 @@ LOCAL="$(hostname -I || true)"
 if [[ -n "$DNS_IP" && " $LOCAL " == *" $DNS_IP "* ]]; then PUBLIC_IP="$DNS_IP"; fi
 [[ -n "$PUBLIC_IP" ]] || PUBLIC_IP="$DNS_IP"
 PRIV="$(echo "$LOCAL" | awk '{print $1}')"
-export OWNSWITCH_DOMAIN="$DOMAIN" PUBLIC_IP="$PUBLIC_IP" PRIVATE_IP="$PRIV" SIP_PORT=5060
+export ONSWITCHOPENSIPS_DOMAIN="$DOMAIN" PUBLIC_IP="$PUBLIC_IP" PRIVATE_IP="$PRIV" SIP_PORT=5060
 echo "DOMAIN=$DOMAIN PUBLIC_IP=$PUBLIC_IP"
 
 # Persist
-IC=/etc/ownswitch/install.conf
-grep -vE '^(PRIVATE_IP|PUBLIC_IP|OWNSWITCH_DOMAIN)=' "$IC" > /tmp/ic.$$ 2>/dev/null || true
-{ echo "OWNSWITCH_DOMAIN=$DOMAIN"; echo "PUBLIC_IP=$PUBLIC_IP"; echo "PRIVATE_IP=$PRIV"; cat /tmp/ic.$$; } > "$IC"
+IC=/etc/onswitchopensips/install.conf
+grep -vE '^(PRIVATE_IP|PUBLIC_IP|ONSWITCHOPENSIPS_DOMAIN)=' "$IC" > /tmp/ic.$$ 2>/dev/null || true
+{ echo "ONSWITCHOPENSIPS_DOMAIN=$DOMAIN"; echo "PUBLIC_IP=$PUBLIC_IP"; echo "PRIVATE_IP=$PRIV"; cat /tmp/ic.$$; } > "$IC"
 rm -f /tmp/ic.$$
 
 bash "$SRC/deploy/fix-opensips-provision.sh" || true
@@ -70,10 +70,10 @@ bash "$SRC/deploy/install.sh" --only 50 --yes --non-interactive
 
 echo "======== 5) After stage 50 — cfg must contain www_authorize ========"
 grep -nE 'www_authorize|calculate_ha1|is_method\("REGISTER"\)|rewritehost|alias="' "$CFG" | head -n 40
-grep -q 'www_authorize' "$CFG" || { echo "FATAL: stage 50 left cfg without www_authorize"; tail -n 60 /var/log/ownswitch-install.log; exit 1; }
+grep -q 'www_authorize' "$CFG" || { echo "FATAL: stage 50 left cfg without www_authorize"; tail -n 60 /var/log/onswitchopensips-install.log; exit 1; }
 
 install -d /etc/systemd/system/opensips.service.d
-cat >/etc/systemd/system/opensips.service.d/ownswitch.conf <<EOF
+cat >/etc/systemd/system/opensips.service.d/onswitchopensips.conf <<EOF
 [Service]
 Type=simple
 ExecStart=
@@ -101,8 +101,8 @@ ss -ulnp | grep 5060 || true
 mysql --protocol=socket -uroot opensips -e \
   "UPDATE subscriber SET password='Openaccount@12345.' WHERE username='owner';" 2>/dev/null || true
 bash "$SRC/deploy/refresh-ui.sh" || true
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env \
-  php /opt/ownswitch/current/bin/sync-opensips-sip-users.php || true
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env \
+  php /opt/onswitchopensips/current/bin/sync-opensips-sip-users.php || true
 
 echo "======== 7) Probe (MUST be 401) ========"
 python3 - "$DOMAIN" "$PUBLIC_IP" <<'PY'
@@ -141,4 +141,4 @@ print("SUCCESS")
 PY
 
 echo "OK — now re-test with password:"
-echo "  sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env php /opt/ownswitch/current/bin/test-sip-register.php owner 'Openaccount@12345.'"
+echo "  sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env php /opt/onswitchopensips/current/bin/test-sip-register.php owner 'Openaccount@12345.'"

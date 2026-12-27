@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Tariffs\AreaCodeCsvService;
-use Ownswitch\Services\Tariffs\ImportUploadStore;
-use Ownswitch\Support\SpreadsheetReader;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Tariffs\AreaCodeCsvService;
+use Onswitchopensips\Services\Tariffs\ImportUploadStore;
+use Onswitchopensips\Support\SpreadsheetReader;
 
 final class AreaCodeImportController extends BaseController
 {

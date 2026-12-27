@@ -15,10 +15,10 @@ if (PHP_SAPI !== 'cli') {
 }
 require __DIR__ . '/../app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Repositories\UserRepository;
-use Ownswitch\Services\Auth\AuthService;
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\App;
+use Onswitchopensips\Repositories\UserRepository;
+use Onswitchopensips\Services\Auth\AuthService;
+use Onswitchopensips\Support\TenantScope;
 
 $o = [];
 foreach (array_slice($argv, 1) as $a) {
@@ -73,7 +73,7 @@ try {
         'role_id' => $users->roleId($role), 'reseller_id' => $reseller, 'customer_id' => $customer, 'status' => 'active',
     ]);
 } catch (\Throwable $e) {
-    fwrite(STDERR, 'Failed: ' . $e->getMessage() . "\nHave you run migrations?\n  From the project directory: php bin/migrate.php\n  On a server, from any directory: sudo ownswitch-migrate\n");
+    fwrite(STDERR, 'Failed: ' . $e->getMessage() . "\nHave you run migrations?\n  From the project directory: php bin/migrate.php\n  On a server, from any directory: sudo onswitchopensips-migrate\n");
     exit(1);
 }
 echo "Created {$role} #{$id}: {$email}\n";

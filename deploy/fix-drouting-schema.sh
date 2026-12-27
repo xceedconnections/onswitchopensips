@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # Fix trunk OpenSIPS sync (missing dr_gateways / dr_rules / bad DB password).
-#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/OWNswitchOpensips/main/deploy/fix-drouting-schema.sh | sudo bash
+#   curl -fsSL https://raw.githubusercontent.com/xceedconnections/onswitchopensips/main/deploy/fix-drouting-schema.sh | sudo bash
 set -euo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
-OWN_ETC="${OWN_ETC:-/etc/ownswitch}"
-ENV_FILE="${OWN_ETC}/ownswitch.env"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
+OWN_ETC="${OWN_ETC:-/etc/onswitchopensips}"
+ENV_FILE="${OWN_ETC}/onswitchopensips.env"
 SECRET="${OWN_ETC}/secrets/mysql_opensips_password"
 DB_OPENSIPS="$(grep -E '^OPENSIPS_DB_DATABASE=' "$ENV_FILE" 2>/dev/null | cut -d= -f2- || true)"
 DB_OPENSIPS="${DB_OPENSIPS:-opensips}"
@@ -70,9 +70,9 @@ fi
 
 echo "== Deploy code + sync trunks =="
 bash "$SRC/deploy/refresh-ui.sh"
-CUR=$(readlink -f /opt/ownswitch/current)
-runuser -u ownswitch -- env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-trunks.php" || \
-  env OWNSWITCH_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-trunks.php" || true
+CUR=$(readlink -f /opt/onswitchopensips/current)
+runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-trunks.php" || \
+  env ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" php "$CUR/bin/sync-opensips-trunks.php" || true
 
 echo "== Result =="
 mysql --protocol=socket -uroot "${DB_OPENSIPS}" -e "SELECT gwid,address,description FROM dr_gateways; SELECT ruleid,groupid,prefix,gwlist FROM dr_rules LIMIT 20;" || true

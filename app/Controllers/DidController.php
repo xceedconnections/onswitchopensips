@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\App;
-use Ownswitch\Http\Request;
-use Ownswitch\Integrations\OpenSIPS\OpensipsProvisioner;
-use Ownswitch\Repositories\BaseRepository;
-use Ownswitch\Repositories\DidRepository;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\Billing\LedgerService;
-use Ownswitch\Services\Billing\RatingService;
-use Ownswitch\Services\Did\DidCatalogService;
+use Onswitchopensips\App;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Repositories\BaseRepository;
+use Onswitchopensips\Repositories\DidRepository;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\Billing\LedgerService;
+use Onswitchopensips\Services\Billing\RatingService;
+use Onswitchopensips\Services\Did\DidCatalogService;
 
 /**
  * DID Providers / DID inventory / Assignments (inbound → SIP user via OpenSIPS routing).

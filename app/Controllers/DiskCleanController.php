@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\System\DiskCleanService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\System\DiskCleanService;
 
 final class DiskCleanController extends BaseController
 {
@@ -38,7 +38,7 @@ final class DiskCleanController extends BaseController
             }
             return $this->redirect($r, '/settings/system-tools?tab=disk', $res['detail'], 'danger');
         } catch (\Throwable $e) {
-            error_log('[ownswitch] disk clean: ' . $e->getMessage());
+            error_log('[onswitchopensips] disk clean: ' . $e->getMessage());
             return $this->redirect(
                 $r,
                 '/settings/system-tools?tab=disk',

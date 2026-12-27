@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# Ownswitch - main installer for a clean Ubuntu Server 24.04 LTS host.
+# Onswitchopensips - main installer for a clean Ubuntu Server 24.04 LTS host.
 #
 #   sudo ./deploy/install.sh [options]
 #
@@ -23,8 +23,8 @@
 #   -h | --help
 #
 # Key environment variables (all optional; see docs/INSTALL.md):
-#   OWNSWITCH_DOMAIN, OWNSWITCH_HOSTNAME, OWNSWITCH_CONTACT_EMAIL / LETSENCRYPT_EMAIL,
-#   OWNSWITCH_ADMIN_EMAIL, OWN_SWITCH_ADMIN_PASS, OWNSWITCH_CREATE_ADMIN,
+#   ONSWITCHOPENSIPS_DOMAIN, ONSWITCHOPENSIPS_HOSTNAME, ONSWITCHOPENSIPS_CONTACT_EMAIL / LETSENCRYPT_EMAIL,
+#   ONSWITCHOPENSIPS_ADMIN_EMAIL, ONSWITCHOPENSIPS_ADMIN_PASS, ONSWITCHOPENSIPS_CREATE_ADMIN,
 #   PUBLIC_IP, PRIVATE_IP, SIP_ALLOW_CIDRS, SSH_ALLOW_CIDRS, APP_SRC, CGRATES_VERSION ...
 # =============================================================================
 set -Eeuo pipefail
@@ -39,7 +39,7 @@ usage() { sed -n '2,32p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; }
 
 while (($#)); do
   case "$1" in
-    --config)          export OWNSWITCH_CONFIG="$2"; shift 2 ;;
+    --config)          export ONSWITCHOPENSIPS_CONFIG="$2"; shift 2 ;;
     --only)            ONLY="$2"; shift 2 ;;
     --from)            FROM="$2"; shift 2 ;;
     --skip)            SKIP="$2"; shift 2 ;;
@@ -77,10 +77,10 @@ ensure_base_layout_early
 
 # Best-effort: refresh this checkout so --from N picks up GitHub fixes (e.g. env placeholders).
 # Stages are launched as new bash processes, so updated stage scripts apply immediately.
-if [[ "${OWNSWITCH_SELF_UPDATE:-1}" != "0" && -d "${REPO_ROOT}/.git" ]]; then
+if [[ "${ONSWITCHOPENSIPS_SELF_UPDATE:-1}" != "0" && -d "${REPO_ROOT}/.git" ]]; then
   _br="$(git -C "${REPO_ROOT}" rev-parse --abbrev-ref HEAD 2>/dev/null || echo main)"
   [[ "${_br}" == "HEAD" ]] && _br="main"
-  log_info "Refreshing ${REPO_ROOT} from origin/${_br} (set OWNSWITCH_SELF_UPDATE=0 to skip)"
+  log_info "Refreshing ${REPO_ROOT} from origin/${_br} (set ONSWITCHOPENSIPS_SELF_UPDATE=0 to skip)"
   if git -C "${REPO_ROOT}" fetch --depth 1 origin "${_br}" 2>/dev/null; then
     git -C "${REPO_ROOT}" reset --hard "FETCH_HEAD" >/dev/null 2>&1 \
       || git -C "${REPO_ROOT}" reset --hard "origin/${_br}" >/dev/null 2>&1 \
@@ -99,14 +99,14 @@ if ! ((CREATE_ADMIN_ONLY)); then
 fi
 detect_os
 
-log_step "Ownswitch installer  run=${RUN_ID}  host=$(hostname)"
+log_step "Onswitchopensips installer  run=${RUN_ID}  host=$(hostname)"
 log_info "OS: ${OS_PRETTY} (${OS_ARCH})"
-log_info "Domain=${OWNSWITCH_DOMAIN}  hostname=${OWNSWITCH_HOSTNAME:-}  public_ip=${PUBLIC_IP}  private_ip=${PRIVATE_IP}  sip=OpenSIPS"
+log_info "Domain=${ONSWITCHOPENSIPS_DOMAIN}  hostname=${ONSWITCHOPENSIPS_HOSTNAME:-}  public_ip=${PUBLIC_IP}  private_ip=${PRIVATE_IP}  sip=OpenSIPS"
 log_info "App source: ${APP_SRC}"
 log_info "Log file: ${INSTALL_LOG}"
 
 if ((CREATE_ADMIN_ONLY)); then
-  export OWNSWITCH_ADMIN_ONLY=1
+  export ONSWITCHOPENSIPS_ADMIN_ONLY=1
   ONLY="90"
 fi
 
@@ -154,4 +154,4 @@ if [[ -n "$FAILED_STAGE" ]]; then
   exit 1
 fi
 
-log_ok "Ownswitch installation finished. Report: ${OWN_STATE}/reports/latest.txt"
+log_ok "Onswitchopensips installation finished. Report: ${OWN_STATE}/reports/latest.txt"

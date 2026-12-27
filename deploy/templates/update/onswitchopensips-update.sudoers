@@ -1,0 +1,4 @@
+# Onswitchopensips portal Version → Update now
+onswitchopensips ALL=(root) NOPASSWD: /usr/local/sbin/onswitchopensips-update
+onswitchopensips ALL=(root) NOPASSWD: /bin/bash /opt/onswitchopensips-src/deploy/refresh-ui.sh
+onswitchopensips ALL=(root) NOPASSWD: /usr/bin/bash /opt/onswitchopensips-src/deploy/refresh-ui.sh

@@ -9,8 +9,8 @@ declare(strict_types=1);
  */
 require dirname(__DIR__) . '/app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Services\Dnc\DncService;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\Dnc\DncService;
 
 $gid = isset($argv[1]) ? (int) $argv[1] : null;
 if ($gid !== null && $gid <= 0) {

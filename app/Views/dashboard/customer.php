@@ -24,15 +24,15 @@ $available = bcadd((string) ($available ?? '0'), '0', 6);
 $modeRaw = strtolower(trim((string) ($customer['billing_mode'] ?? 'prepaid')));
 $isPrepaidLike = $modeRaw !== 'postpaid';
 $fundsEmpty = bccomp($available, '0', 6) <= 0;
-$statusRaw = \Ownswitch\Support\CustomerAccountStatus::normalize((string) ($customer['status'] ?? 'active'));
-$statusBlocked = $statusRaw !== \Ownswitch\Support\CustomerAccountStatus::ACTIVE;
+$statusRaw = \Onswitchopensips\Support\CustomerAccountStatus::normalize((string) ($customer['status'] ?? 'active'));
+$statusBlocked = $statusRaw !== \Onswitchopensips\Support\CustomerAccountStatus::ACTIVE;
 $fundsPaused = !$statusBlocked && $isPrepaidLike && $fundsEmpty;
 $callsPaused = $statusBlocked || $fundsPaused;
 $pauseReason = isset($pauseReason) && is_string($pauseReason) && $pauseReason !== ''
     ? $pauseReason
     : ($statusBlocked ? $statusRaw : ($fundsPaused ? 'nofunds' : null));
-$suspendedBySupport = $pauseReason === \Ownswitch\Support\CustomerAccountStatus::SUSPENDED;
-$closedBySupport = $pauseReason === \Ownswitch\Support\CustomerAccountStatus::CLOSED;
+$suspendedBySupport = $pauseReason === \Onswitchopensips\Support\CustomerAccountStatus::SUSPENDED;
+$closedBySupport = $pauseReason === \Onswitchopensips\Support\CustomerAccountStatus::CLOSED;
 $pausedForFunds = $pauseReason === 'nofunds';
 $lowBalanceWarn = !$callsPaused && $isPrepaidLike
     && bccomp($available, '0', 6) > 0 && bccomp($available, '10', 6) < 0;

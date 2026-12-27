@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Support;
+namespace Onswitchopensips\Tests\Support;
 
-use Ownswitch\Support\FailoverSipCodes;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Support\FailoverSipCodes;
+use Onswitchopensips\Tests\TestCase;
 
 final class FailoverSipCodesTest extends TestCase
 {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests;
+namespace Onswitchopensips\Tests;
 
 final class SkipTest extends \Exception
 {

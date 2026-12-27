@@ -33,17 +33,17 @@ if ! curl -fsS --max-time 10 -o /dev/null https://apt.opensips.org/ 2>/dev/null;
 fi
 
 # Domain should resolve to this host for Let's Encrypt (informational otherwise)
-if [[ "${OWNSWITCH_DOMAIN}" != *.* ]]; then
-  log_warn "OWNSWITCH_DOMAIN='${OWNSWITCH_DOMAIN}' is not a FQDN; set OWNSWITCH_DOMAIN for a proper TLS certificate"
+if [[ "${ONSWITCHOPENSIPS_DOMAIN}" != *.* ]]; then
+  log_warn "ONSWITCHOPENSIPS_DOMAIN='${ONSWITCHOPENSIPS_DOMAIN}' is not a FQDN; set ONSWITCHOPENSIPS_DOMAIN for a proper TLS certificate"
   warn_count=$((warn_count + 1))
 else
-  resolved="$(getent ahostsv4 "${OWNSWITCH_DOMAIN}" 2>/dev/null | awk 'NR==1{print $1}' || true)"
+  resolved="$(getent ahostsv4 "${ONSWITCHOPENSIPS_DOMAIN}" 2>/dev/null | awk 'NR==1{print $1}' || true)"
   if [[ -z "$resolved" ]]; then
-    log_warn "${OWNSWITCH_DOMAIN} does not resolve yet (Let's Encrypt will be skipped until it does)"
+    log_warn "${ONSWITCHOPENSIPS_DOMAIN} does not resolve yet (Let's Encrypt will be skipped until it does)"
   elif [[ "$resolved" != "${PUBLIC_IP}" ]]; then
-    log_warn "${OWNSWITCH_DOMAIN} resolves to ${resolved} but PUBLIC_IP=${PUBLIC_IP}"
+    log_warn "${ONSWITCHOPENSIPS_DOMAIN} resolves to ${resolved} but PUBLIC_IP=${PUBLIC_IP}"
   else
-    log_ok "${OWNSWITCH_DOMAIN} -> ${resolved}"
+    log_ok "${ONSWITCHOPENSIPS_DOMAIN} -> ${resolved}"
   fi
 fi
 
@@ -79,10 +79,10 @@ if [[ "$sync_state" == "yes" ]]; then log_ok "Clock is NTP-synchronised"
 else soft_fail "Clock is not synchronised (billing needs accurate time)"; fi
 
 # --- sysctl tuning ----------------------------------------------------------
-sysctl_file="/etc/sysctl.d/99-ownswitch.conf"
+sysctl_file="/etc/sysctl.d/99-onswitchopensips.conf"
 sysctl_tmp="$(mktemp)"
 cat >"$sysctl_tmp" <<'EOF'
-# Managed by Ownswitch installer (deploy/stages/10_system_checks.sh)
+# Managed by Onswitchopensips installer (deploy/stages/10_system_checks.sh)
 net.core.rmem_max = 26214400
 net.core.wmem_max = 26214400
 net.core.somaxconn = 4096

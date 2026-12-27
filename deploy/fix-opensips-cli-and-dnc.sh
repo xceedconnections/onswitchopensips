@@ -8,11 +8,11 @@
 #   4) Re-assert CLI ACC (so DNC pin/rewrite cannot leave cli=$fU)
 #   5) Sync DNC cache + trunks + SIP users (cid_mode)
 #
-# Usage: sudo bash /opt/ownswitch-src/deploy/fix-opensips-cli-and-dnc.sh
+# Usage: sudo bash /opt/onswitchopensips-src/deploy/fix-opensips-cli-and-dnc.sh
 set -Eeuo pipefail
 [[ "$(id -u)" -eq 0 ]] || { echo "Run as root"; exit 1; }
 
-SRC="${OWNSWITCH_SRC_DIR:-/opt/ownswitch-src}"
+SRC="${ONSWITCHOPENSIPS_SRC_DIR:-/opt/onswitchopensips-src}"
 CFG="${1:-/etc/opensips/opensips.cfg}"
 
 echo "======== Combined CLI + DNC fix ========"
@@ -66,7 +66,7 @@ if "os_cli=$dlg_val(os_cli)" not in text and 'SIP CID mode=$avp(os_cid_mode)' in
 # 3) Pin DNC before acc_cli_gw / before-relay (CLI-safe anchors)
 for anchor in (
     "route(acc_cli_gw);",
-    'xlog("L_INFO", "OWNSWITCH acc_extra before relay',
+    'xlog("L_INFO", "ONSWITCHOPENSIPS acc_extra before relay',
     'xlog("L_INFO", "ACC cli=',
 ):
     if anchor in text and "route[check_dnc]" in text:
@@ -78,7 +78,7 @@ for anchor in (
         break
 
 # 4) before-relay must set src=os_src and cli=os_cli
-if "OWNSWITCH acc_extra before relay" in text:
+if "ONSWITCHOPENSIPS acc_extra before relay" in text:
     # Fix classic broken pattern
     text2, n = re.subn(
         r'\$acc_extra\(src\)\s*=\s*\$fU;',
@@ -89,12 +89,12 @@ if "OWNSWITCH acc_extra before relay" in text:
         text = text2
         changed = True
         print(f"epilogue: before-relay src=$fU → os_src ({n})")
-    if "$acc_extra(cli) = $dlg_val(os_cli)" not in text.split("OWNSWITCH acc_extra before relay")[0][-400:]:
+    if "$acc_extra(cli) = $dlg_val(os_cli)" not in text.split("ONSWITCHOPENSIPS acc_extra before relay")[0][-400:]:
         text = text.replace(
-            'xlog("L_INFO", "OWNSWITCH acc_extra before relay',
+            'xlog("L_INFO", "ONSWITCHOPENSIPS acc_extra before relay',
             'if ($dlg_val(os_cli) != NULL && $(dlg_val(os_cli){s.len}) > 0) { $acc_extra(cli) = $dlg_val(os_cli); }\n'
             '\t$acc_extra(src) = $dlg_val(os_src);\n'
-            '\txlog("L_INFO", "OWNSWITCH acc_extra before relay',
+            '\txlog("L_INFO", "ONSWITCHOPENSIPS acc_extra before relay',
             1,
         )
         changed = True
@@ -132,12 +132,12 @@ bash "$SRC/deploy/fix-opensips-register.sh" "$CFG"
 
 echo
 echo "==== Sync portal → OpenSIPS ===="
-sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env \
-  php /opt/ownswitch/current/bin/sync-dnc-cache.php || true
-sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env \
-  php /opt/ownswitch/current/bin/sync-opensips-trunks.php || true
-sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env \
-  php /opt/ownswitch/current/bin/sync-opensips-sip-users.php || true
+sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env \
+  php /opt/onswitchopensips/current/bin/sync-dnc-cache.php || true
+sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env \
+  php /opt/onswitchopensips/current/bin/sync-opensips-trunks.php || true
+sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env \
+  php /opt/onswitchopensips/current/bin/sync-opensips-sip-users.php || true
 
 echo
 echo "==== Verify cfg markers ===="

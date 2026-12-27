@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Tests\Tariffs;
+namespace Onswitchopensips\Tests\Tariffs;
 
-use Ownswitch\Services\Tariffs\AreaCodeCsvService;
-use Ownswitch\Support\SpreadsheetReader;
-use Ownswitch\Support\SpreadsheetWriter;
-use Ownswitch\Tests\TestCase;
+use Onswitchopensips\Services\Tariffs\AreaCodeCsvService;
+use Onswitchopensips\Support\SpreadsheetReader;
+use Onswitchopensips\Support\SpreadsheetWriter;
+use Onswitchopensips\Tests\TestCase;
 use PDO;
 use ZipArchive;
 

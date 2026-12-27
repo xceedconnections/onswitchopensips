@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use Ownswitch\App;
+use Onswitchopensips\App;
 
 if (!function_exists('e')) {
     /** HTML-escape for output. ALL view output of dynamic data must go through this. */
@@ -30,7 +30,7 @@ if (!function_exists('asset')) {
     function asset(string $path): string
     {
         $rel = 'assets/' . ltrim($path, '/');
-        $file = OWNSWITCH_ROOT . '/public/' . $rel;
+        $file = ONSWITCHOPENSIPS_ROOT . '/public/' . $rel;
         $v = is_file($file) ? (string) filemtime($file) : (string) time();
         return base_url() . '/' . $rel . '?v=' . rawurlencode($v);
     }
@@ -41,7 +41,7 @@ if (!function_exists('switch_logo_url')) {
     function switch_logo_url(): ?string
     {
         try {
-            $rel = (new \Ownswitch\Services\Settings\SettingsService(\Ownswitch\App::db()))->get('switch_logo', '');
+            $rel = (new \Onswitchopensips\Services\Settings\SettingsService(\Onswitchopensips\App::db()))->get('switch_logo', '');
         } catch (\Throwable) {
             return null;
         }
@@ -52,7 +52,7 @@ if (!function_exists('switch_logo_url')) {
         if (!preg_match('/^logo\.(png|jpe?g|webp|svg)$/', $name)) {
             return null;
         }
-        $abs = \Ownswitch\App::basePath('storage/uploads/branding/' . $name);
+        $abs = \Onswitchopensips\App::basePath('storage/uploads/branding/' . $name);
         if (!is_file($abs)) {
             return null;
         }
@@ -105,7 +105,7 @@ if (!function_exists('feature_on')) {
     {
         static $svc = null;
         try {
-            $svc ??= new \Ownswitch\Services\Access\FeatureVisibilityService(\Ownswitch\App::db());
+            $svc ??= new \Onswitchopensips\Services\Access\FeatureVisibilityService(\Onswitchopensips\App::db());
             return $svc->canSee(current_user(), $key);
         } catch (\Throwable) {
             return true;
@@ -173,7 +173,7 @@ if (!function_exists('nav_active')) {
 if (!function_exists('user_timezone')) {
     function user_timezone(): string
     {
-        return \Ownswitch\Support\Timezone::fromUser(current_user());
+        return \Onswitchopensips\Support\Timezone::fromUser(current_user());
     }
 }
 
@@ -181,15 +181,15 @@ if (!function_exists('fmt_local')) {
     /** Format a UTC datetime for the current user's timezone. */
     function fmt_local(?string $utc, string $format = 'Y-m-d H:i:s'): string
     {
-        return \Ownswitch\Support\Timezone::format($utc, user_timezone(), $format);
+        return \Onswitchopensips\Support\Timezone::format($utc, user_timezone(), $format);
     }
 }
 
 if (!function_exists('tz_label')) {
     function tz_label(?string $tz = null): string
     {
-        $tz = \Ownswitch\Support\Timezone::normalize($tz ?? user_timezone());
-        return \Ownswitch\Support\Timezone::label($tz);
+        $tz = \Onswitchopensips\Support\Timezone::normalize($tz ?? user_timezone());
+        return \Onswitchopensips\Support\Timezone::label($tz);
     }
 }
 

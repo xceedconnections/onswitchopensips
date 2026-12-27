@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Sip;
+namespace Onswitchopensips\Services\Sip;
 
-use Ownswitch\Support\SipHosts;
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\Support\SipHosts;
+use Onswitchopensips\Support\TenantScope;
 use PDO;
 
 /**

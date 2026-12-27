@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\System;
+namespace Onswitchopensips\Services\System;
 
 /**
- * Portal wrapper around /usr/local/sbin/ownswitch-fail2ban (sudo).
- * Covers SIP (opensips-auth) + portal login (ownswitch-portal) jails.
+ * Portal wrapper around /usr/local/sbin/onswitchopensips-fail2ban (sudo).
+ * Covers SIP (opensips-auth) + portal login (onswitchopensips-portal) jails.
  */
 final class Fail2banService
 {
-    private const HELPER = '/usr/local/sbin/ownswitch-fail2ban';
+    private const HELPER = '/usr/local/sbin/onswitchopensips-fail2ban';
     public const JAIL_SIP = 'opensips-auth';
-    public const JAIL_PORTAL = 'ownswitch-portal';
+    public const JAIL_PORTAL = 'onswitchopensips-portal';
 
     public function available(): bool
     {
@@ -46,7 +46,7 @@ final class Fail2banService
             'sip_port' => '5060',
         ];
         if (!$this->available()) {
-            $base['detail'] = 'Helper missing. On the server run: sudo bash /opt/ownswitch-src/deploy/fix-portal-firewall.sh';
+            $base['detail'] = 'Helper missing. On the server run: sudo bash /opt/onswitchopensips-src/deploy/fix-portal-firewall.sh';
             return $base;
         }
         [$code, $out, $err] = $this->run(['status-all']);
@@ -191,7 +191,7 @@ final class Fail2banService
      */
     public function banDetail(string $ip, string $jail = self::JAIL_SIP): array
     {
-        $geo = \Ownswitch\Support\GeoIp::lookup($ip);
+        $geo = \Onswitchopensips\Support\GeoIp::lookup($ip);
         if (($geo['country'] ?? '') === '' || ($geo['country'] ?? '') === 'Unknown') {
             [$gc, $gout] = $this->run(['geo', $ip]);
             if ($gc === 0 && trim($gout) !== '') {
@@ -218,7 +218,7 @@ final class Fail2banService
         }
         if ($jail === self::JAIL_PORTAL) {
             $reason = 'Repeated portal login failures (wrong password or CAPTCHA)';
-            $portalLines = array_values(array_filter($attempts, static fn ($l) => stripos($l, 'portal') !== false || stripos($l, 'ownswitch-portal') !== false));
+            $portalLines = array_values(array_filter($attempts, static fn ($l) => stripos($l, 'portal') !== false || stripos($l, 'onswitchopensips-portal') !== false));
             if ($portalLines !== []) {
                 $attempts = $portalLines;
             }
@@ -439,8 +439,8 @@ final class Fail2banService
     {
         $st = $this->status(false);
         $lines = [
-            '# Ownswitch firewall export',
-            '# Format: ip|jail   (opensips-auth = SIP port 5060, ownswitch-portal = web login)',
+            '# Onswitchopensips firewall export',
+            '# Format: ip|jail   (opensips-auth = SIP port 5060, onswitchopensips-portal = web login)',
             '# Ban on SIP jail drops unauthorized traffic to UDP/TCP 5060.',
             '# Generated: ' . gmdate('Y-m-d H:i:s') . ' UTC',
             '',

@@ -15,8 +15,8 @@ declare(strict_types=1);
 $root = dirname(__DIR__);
 require $root . '/app/bootstrap.php';
 
-use Ownswitch\App;
-use Ownswitch\Services\Dial\CallerIdPickerService;
+use Onswitchopensips\App;
+use Onswitchopensips\Services\Dial\CallerIdPickerService;
 
 $picker = new CallerIdPickerService(App::db());
 

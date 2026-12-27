@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Services\StirShaken\StirShakenCertificateService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Services\StirShaken\StirShakenCertificateService;
 
 /** System Settings → STIR/SHAKEN certificates (ConnexCS-style inventory). */
 final class StirShakenController extends BaseController
@@ -17,11 +17,11 @@ final class StirShakenController extends BaseController
         try {
             $certs = $svc->list();
         } catch (\Throwable $e) {
-            error_log('[ownswitch] stir index: ' . $e->getMessage());
+            error_log('[onswitchopensips] stir index: ' . $e->getMessage());
             return $this->view('error', [
                 'title' => 'STIR/SHAKEN',
                 'message' => 'STIR/SHAKEN tables are missing. On the server run: '
-                    . 'sudo -u ownswitch env OWNSWITCH_ENV_FILE=/etc/ownswitch/ownswitch.env php /opt/ownswitch/current/bin/migrate.php',
+                    . 'sudo -u onswitchopensips env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env php /opt/onswitchopensips/current/bin/migrate.php',
                 'code' => 500,
             ], 500);
         }
@@ -173,7 +173,7 @@ final class StirShakenController extends BaseController
         try {
             $svc->delete($id);
         } catch (\Throwable $e) {
-            error_log('[ownswitch] stir delete: ' . $e->getMessage());
+            error_log('[onswitchopensips] stir delete: ' . $e->getMessage());
             return $this->redirect(
                 $r,
                 '/settings/stir-shaken/' . $id . '/edit',

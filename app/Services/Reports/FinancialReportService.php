@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Reports;
+namespace Onswitchopensips\Services\Reports;
 
-use Ownswitch\Support\TenantScope;
+use Onswitchopensips\Support\TenantScope;
 use PDO;
 
 /**
@@ -17,7 +17,7 @@ final class FinancialReportService
 
     public function __construct(private PDO $pdo)
     {
-        (new \Ownswitch\Services\Cdr\CdrIdentityService($pdo))->ensureColumns();
+        (new \Onswitchopensips\Services\Cdr\CdrIdentityService($pdo))->ensureColumns();
     }
 
     /**
@@ -29,7 +29,7 @@ final class FinancialReportService
         if (!isset(self::GROUPS[$groupBy]) || (!$showCost && $groupBy === 'carrier')) {
             $groupBy = 'day';
         }
-        $tz = \Ownswitch\Support\Timezone::normalize($tz);
+        $tz = \Onswitchopensips\Support\Timezone::normalize($tz);
         $offsetSec = (new \DateTimeImmutable('now', new \DateTimeZone($tz)))->getOffset();
         $groups = self::GROUPS;
         $groups['day'] = 'DATE(DATE_ADD(c.setup_at, INTERVAL ' . (int) $offsetSec . ' SECOND))';
@@ -64,7 +64,7 @@ final class FinancialReportService
              ORDER BY label
              LIMIT 1000"
         );
-        [$fromUtc, $toUtc] = \Ownswitch\Support\Timezone::localDayRangeToUtc($from, $to, $tz);
+        [$fromUtc, $toUtc] = \Onswitchopensips\Support\Timezone::localDayRangeToUtc($from, $to, $tz);
         $st->execute([...$tp, $fromUtc, $toUtc]);
         $rows = $st->fetchAll(PDO::FETCH_ASSOC);
 

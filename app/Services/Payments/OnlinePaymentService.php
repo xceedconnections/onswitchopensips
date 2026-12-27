@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Services\Payments;
+namespace Onswitchopensips\Services\Payments;
 
-use Ownswitch\Services\Billing\LedgerService;
-use Ownswitch\Services\Billing\RatingService;
+use Onswitchopensips\Services\Billing\LedgerService;
+use Onswitchopensips\Services\Billing\RatingService;
 use PDO;
 
 /**
@@ -178,7 +178,7 @@ final class OnlinePaymentService
         try {
             $this->completeStripeSession($sessionId);
         } catch (\DomainException $e) {
-            error_log('[ownswitch] stripe webhook credit: ' . $e->getMessage());
+            error_log('[onswitchopensips] stripe webhook credit: ' . $e->getMessage());
         }
     }
 

@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Ownswitch\Controllers;
+namespace Onswitchopensips\Controllers;
 
-use Ownswitch\Http\Request;
-use Ownswitch\Http\Response;
-use Ownswitch\Repositories\CustomerRepository;
-use Ownswitch\Services\Billing\LedgerService;
-use Ownswitch\Services\Billing\RatingService;
-use Ownswitch\Services\Payments\BankAccountService;
+use Onswitchopensips\Http\Request;
+use Onswitchopensips\Http\Response;
+use Onswitchopensips\Repositories\CustomerRepository;
+use Onswitchopensips\Services\Billing\LedgerService;
+use Onswitchopensips\Services\Billing\RatingService;
+use Onswitchopensips\Services\Payments\BankAccountService;
 
 /** Payments added to user accounts (balance credits). */
 final class PaymentController extends BaseController
@@ -22,7 +22,7 @@ final class PaymentController extends BaseController
         $cid = is_string($r->query('customer_id')) && ctype_digit((string) $r->query('customer_id'))
             ? (int) $r->query('customer_id') : null;
         $sortKey = is_string($r->query('sort')) ? (string) $r->query('sort') : 'created_at';
-        $dir = \Ownswitch\Support\Sql::dir(is_string($r->query('dir')) ? (string) $r->query('dir') : 'desc');
+        $dir = \Onswitchopensips\Support\Sql::dir(is_string($r->query('dir')) ? (string) $r->query('dir') : 'desc');
         $sortMap = [
             'id' => 'le.id',
             'created_at' => 'le.created_at',
@@ -73,7 +73,7 @@ final class PaymentController extends BaseController
             $st->execute($params);
             $rows = $st->fetchAll(\PDO::FETCH_ASSOC) ?: [];
         } catch (\Throwable $e) {
-            error_log('[ownswitch] payments: ' . $e->getMessage());
+            error_log('[onswitchopensips] payments: ' . $e->getMessage());
             $total = 0;
             $rows = [];
         }
@@ -271,7 +271,7 @@ final class PaymentController extends BaseController
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
-            error_log('[ownswitch] payment destroyLog: ' . $e->getMessage());
+            error_log('[onswitchopensips] payment destroyLog: ' . $e->getMessage());
             return $this->redirect($r, $this->safeReturnPath($r), 'Could not delete payment record.', 'danger');
         }
 

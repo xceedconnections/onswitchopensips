@@ -1,6 +1,6 @@
-# Managed by Ownswitch installer - rendered from deploy/templates/systemd/cgrates.service
+# Managed by Onswitchopensips installer - rendered from deploy/templates/systemd/cgrates.service
 [Unit]
-Description=CGRateS rating / charging engine (Ownswitch)
+Description=CGRateS rating / charging engine (Onswitchopensips)
 Documentation=https://github.com/cgrates/cgrates
 After=network-online.target mysql.service redis-server.service
 Wants=network-online.target
