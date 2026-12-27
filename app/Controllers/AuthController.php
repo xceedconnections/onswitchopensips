@@ -81,9 +81,6 @@ final class AuthController extends BaseController
             if (is_string($sn)) {
                 $switchName = trim($sn);
             }
-            if (preg_match('/^(own[\s_-]*switch|on[\s_-]*switch|ownswitch|onswitch)$/i', $switchName)) {
-                $switchName = 'Onswitch OpenSIPS';
-            }
         } catch (\Throwable) {
             $switchName = '';
         }

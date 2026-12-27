@@ -28,7 +28,7 @@ final class DialerController extends BaseController
         try {
             $sn = trim((string) (new \Onswitchopensips\Services\Settings\SettingsService($this->db()))->get('switch_name', ''));
             if ($sn !== '') {
-                $switchName = preg_match('/^(own[\s_-]*switch|on[\s_-]*switch|ownswitch|onswitch)$/i', $sn) ? 'Onswitch OpenSIPS' : $sn;
+                $switchName = $sn;
             }
         } catch (\Throwable) {
         }

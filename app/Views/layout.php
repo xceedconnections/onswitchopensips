@@ -54,10 +54,6 @@ try {
     $sn = $settingsSvc->get('switch_name', '');
     if (is_string($sn) && trim($sn) !== '') {
         $footerBrand = trim($sn);
-        // Legacy product name → Onswitch OpenSIPS
-        if (preg_match('/^(own[\s_-]*switch|on[\s_-]*switch|ownswitch|onswitch)$/i', $footerBrand)) {
-            $footerBrand = 'Onswitch OpenSIPS';
-        }
     }
 } catch (\Throwable) {
     $logoUrl = null;
