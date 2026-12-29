@@ -589,18 +589,19 @@ final class CdrController extends BaseController
             ]);
         }
 
-        // One chunk per request (10k) — short enough for proxy/PHP limits.
+        // One chunk per request — large enough to finish a date-range purge quickly.
         if (\function_exists('set_time_limit')) {
-            @set_time_limit(120);
+            @set_time_limit(180);
         }
         $raw = $r->input('ids', []);
         $ids = is_array($raw) ? $raw : (is_string($raw) ? (preg_split('/[\s,]+/', $raw) ?: []) : []);
-        $batch = (int) $r->input('batch', 10000);
-        if ($batch > 10000) {
-            $batch = 10000;
+        $batch = (int) $r->input('batch', 25000);
+        if ($batch > 25000) {
+            $batch = 25000;
         }
+        $priorDeleted = max(0, (int) $r->input('deleted_so_far', 0));
         try {
-            $res = $svc->deleteChunk($scope, $mode, $filters, array_map('intval', $ids), $batch);
+            $res = $svc->deleteChunk($scope, $mode, $filters, array_map('intval', $ids), $batch, $priorDeleted);
         } catch (\Throwable $e) {
             return Response::json([
                 'ok' => false,
@@ -609,7 +610,6 @@ final class CdrController extends BaseController
         }
         $totalHint = max(0, (int) $r->input('total', 0));
         $chunkDeleted = max(0, (int) ($res['deleted'] ?? 0));
-        $priorDeleted = max(0, (int) $r->input('deleted_so_far', 0));
         $estimate = !empty($res['estimate_remaining']);
         $done = !empty($res['done']);
 

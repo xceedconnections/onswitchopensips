@@ -383,6 +383,230 @@ final class CallSummaryRollupService
     }
 
     /**
+     * Fast freeze for a UTC CDR window: add only unapplied rows into summaries, then lock those local days.
+     * Used by filtered/all CDR delete so 100k+ flood rows do not stall on per-CDR applyRow().
+     *
+     * @return array{applied:int,locked:int,tz:string}
+     */
+    public function freezeUnappliedUtcRange(string $fromUtc, string $toUtc): array
+    {
+        $this->ensureAppliedTable();
+        $this->ensureHourTable();
+        $tzName = (new SettingsService($this->pdo))->get('system_timezone', 'UTC') ?: 'UTC';
+        $tzName = \Onswitchopensips\Support\Timezone::normalize((string) $tzName);
+        $offset = \Onswitchopensips\Support\Timezone::offsetSeconds($tzName);
+        $dayExpr = 'DATE(DATE_ADD(c.setup_at, INTERVAL ' . (int) $offset . ' SECOND))';
+        $hourExpr = 'DATE_FORMAT(DATE_ADD(c.setup_at, INTERVAL ' . (int) $offset . ' SECOND), \'%Y-%m-%d %H:00:00\')';
+        $answered = "(c.disposition = 'ANSWERED' AND c.duration_actual > 0)";
+        $unapplied = "FROM cdrs c
+             LEFT JOIN cdr_summary_applied a ON a.cdr_id = c.id
+             WHERE c.setup_at >= ? AND c.setup_at < ? AND a.cdr_id IS NULL";
+        $applied = 0;
+        try {
+            $cnt = $this->pdo->prepare("SELECT COUNT(*) {$unapplied}");
+            $cnt->execute([$fromUtc, $toUtc]);
+            $applied = (int) $cnt->fetchColumn();
+        } catch (\Throwable $e) {
+            error_log('[onswitchopensips] freeze range count: ' . $e->getMessage());
+            return ['applied' => 0, 'locked' => 0, 'tz' => $tzName];
+        }
+
+        if ($applied > 0) {
+          try {
+            $daySql = "INSERT INTO cdr_summary_day
+                    (day, calls, answered, failed, session_time, sell, buy, profit, pdd_sum_ms, pdd_count, pdd_p50_ms, pdd_p95_ms)
+                 SELECT {$dayExpr} AS day,
+                        COUNT(*) AS calls,
+                        COALESCE(SUM(CASE WHEN {$answered} THEN 1 ELSE 0 END), 0) AS answered,
+                        COALESCE(SUM(CASE WHEN {$answered} THEN 0 ELSE 1 END), 0) AS failed,
+                        COALESCE(SUM(CASE WHEN {$answered} THEN c.duration_actual ELSE 0 END), 0) AS session_time,
+                        COALESCE(SUM(c.customer_charge), 0) AS sell,
+                        COALESCE(SUM(c.carrier_cost), 0) AS buy,
+                        COALESCE(SUM(c.gross_margin), 0) AS profit,
+                        COALESCE(SUM(CASE WHEN c.answer_at IS NOT NULL AND c.disposition = 'ANSWERED'
+                            THEN TIMESTAMPDIFF(MICROSECOND, c.setup_at, c.answer_at) / 1000 ELSE 0 END), 0) AS pdd_sum_ms,
+                        COALESCE(SUM(CASE WHEN c.answer_at IS NOT NULL AND c.disposition = 'ANSWERED' THEN 1 ELSE 0 END), 0) AS pdd_count,
+                        0, 0
+                 {$unapplied}
+                 GROUP BY {$dayExpr}
+                 ON DUPLICATE KEY UPDATE
+                    calls = calls + VALUES(calls),
+                    answered = answered + VALUES(answered),
+                    failed = failed + VALUES(failed),
+                    session_time = session_time + VALUES(session_time),
+                    sell = sell + VALUES(sell),
+                    buy = buy + VALUES(buy),
+                    profit = profit + VALUES(profit),
+                    pdd_sum_ms = pdd_sum_ms + VALUES(pdd_sum_ms),
+                    pdd_count = pdd_count + VALUES(pdd_count)";
+            $this->pdo->prepare($daySql)->execute([$fromUtc, $toUtc]);
+
+            $userSql = "INSERT INTO cdr_summary_day_user
+                    (day, customer_id, reseller_id, dim_label, calls, answered, failed, session_time, sell, buy, profit, pdd_sum_ms, pdd_count)
+                 SELECT {$dayExpr} AS day,
+                        COALESCE(c.customer_id, 0),
+                        COALESCE(MAX(c.reseller_id), 0),
+                        MAX(COALESCE(NULLIF(c.sip_username, ''), NULLIF(c.src, ''), '(unattributed)')),
+                        COUNT(*),
+                        COALESCE(SUM(CASE WHEN {$answered} THEN 1 ELSE 0 END), 0),
+                        COALESCE(SUM(CASE WHEN {$answered} THEN 0 ELSE 1 END), 0),
+                        COALESCE(SUM(CASE WHEN {$answered} THEN c.duration_actual ELSE 0 END), 0),
+                        COALESCE(SUM(c.customer_charge), 0),
+                        COALESCE(SUM(c.carrier_cost), 0),
+                        COALESCE(SUM(c.gross_margin), 0),
+                        COALESCE(SUM(CASE WHEN c.answer_at IS NOT NULL AND c.disposition = 'ANSWERED'
+                            THEN TIMESTAMPDIFF(MICROSECOND, c.setup_at, c.answer_at) / 1000 ELSE 0 END), 0),
+                        COALESCE(SUM(CASE WHEN c.answer_at IS NOT NULL AND c.disposition = 'ANSWERED' THEN 1 ELSE 0 END), 0)
+                 {$unapplied}
+                 GROUP BY {$dayExpr}, COALESCE(c.customer_id, 0)
+                 ON DUPLICATE KEY UPDATE
+                    reseller_id = VALUES(reseller_id),
+                    dim_label = VALUES(dim_label),
+                    calls = calls + VALUES(calls),
+                    answered = answered + VALUES(answered),
+                    failed = failed + VALUES(failed),
+                    session_time = session_time + VALUES(session_time),
+                    sell = sell + VALUES(sell),
+                    buy = buy + VALUES(buy),
+                    profit = profit + VALUES(profit),
+                    pdd_sum_ms = pdd_sum_ms + VALUES(pdd_sum_ms),
+                    pdd_count = pdd_count + VALUES(pdd_count)";
+            $this->pdo->prepare($userSql)->execute([$fromUtc, $toUtc]);
+
+            $trunkSql = "INSERT INTO cdr_summary_day_trunk
+                    (day, trunk_id, dim_label, calls, answered, failed, session_time, sell, buy, profit, pdd_sum_ms, pdd_count)
+                 SELECT {$dayExpr} AS day,
+                        COALESCE(c.carrier_trunk_id, 0),
+                        MAX(IF(c.carrier_trunk_id IS NULL, '(none)', CONCAT('Trunk #', c.carrier_trunk_id))),
+                        COUNT(*),
+                        COALESCE(SUM(CASE WHEN {$answered} THEN 1 ELSE 0 END), 0),
+                        COALESCE(SUM(CASE WHEN {$answered} THEN 0 ELSE 1 END), 0),
+                        COALESCE(SUM(CASE WHEN {$answered} THEN c.duration_actual ELSE 0 END), 0),
+                        COALESCE(SUM(c.customer_charge), 0),
+                        COALESCE(SUM(c.carrier_cost), 0),
+                        COALESCE(SUM(c.gross_margin), 0),
+                        COALESCE(SUM(CASE WHEN c.answer_at IS NOT NULL AND c.disposition = 'ANSWERED'
+                            THEN TIMESTAMPDIFF(MICROSECOND, c.setup_at, c.answer_at) / 1000 ELSE 0 END), 0),
+                        COALESCE(SUM(CASE WHEN c.answer_at IS NOT NULL AND c.disposition = 'ANSWERED' THEN 1 ELSE 0 END), 0)
+                 {$unapplied}
+                 GROUP BY {$dayExpr}, COALESCE(c.carrier_trunk_id, 0)
+                 ON DUPLICATE KEY UPDATE
+                    dim_label = VALUES(dim_label),
+                    calls = calls + VALUES(calls),
+                    answered = answered + VALUES(answered),
+                    failed = failed + VALUES(failed),
+                    session_time = session_time + VALUES(session_time),
+                    sell = sell + VALUES(sell),
+                    buy = buy + VALUES(buy),
+                    profit = profit + VALUES(profit),
+                    pdd_sum_ms = pdd_sum_ms + VALUES(pdd_sum_ms),
+                    pdd_count = pdd_count + VALUES(pdd_count)";
+            $this->pdo->prepare($trunkSql)->execute([$fromUtc, $toUtc]);
+
+            $dstSql = "INSERT INTO cdr_summary_day_destination
+                    (day, customer_id, reseller_id, dst_key, dim_label, calls, answered, failed, session_time, sell, buy, profit)
+                 SELECT {$dayExpr} AS day,
+                        COALESCE(c.customer_id, 0),
+                        COALESCE(MAX(c.reseller_id), 0),
+                        COALESCE(NULLIF(c.dst_prefix, ''), ''),
+                        MAX(COALESCE(NULLIF(c.dst_prefix, ''), '(unknown)')),
+                        COUNT(*),
+                        COALESCE(SUM(CASE WHEN {$answered} THEN 1 ELSE 0 END), 0),
+                        COALESCE(SUM(CASE WHEN {$answered} THEN 0 ELSE 1 END), 0),
+                        COALESCE(SUM(CASE WHEN {$answered} THEN c.duration_actual ELSE 0 END), 0),
+                        COALESCE(SUM(c.customer_charge), 0),
+                        COALESCE(SUM(c.carrier_cost), 0),
+                        COALESCE(SUM(c.gross_margin), 0)
+                 {$unapplied}
+                 GROUP BY {$dayExpr}, COALESCE(c.customer_id, 0), COALESCE(NULLIF(c.dst_prefix, ''), '')
+                 ON DUPLICATE KEY UPDATE
+                    reseller_id = VALUES(reseller_id),
+                    dim_label = VALUES(dim_label),
+                    calls = calls + VALUES(calls),
+                    answered = answered + VALUES(answered),
+                    failed = failed + VALUES(failed),
+                    session_time = session_time + VALUES(session_time),
+                    sell = sell + VALUES(sell),
+                    buy = buy + VALUES(buy),
+                    profit = profit + VALUES(profit)";
+            $this->pdo->prepare($dstSql)->execute([$fromUtc, $toUtc]);
+
+            $sipSql = "INSERT INTO cdr_summary_day_sip (day, customer_id, reseller_id, sip_code, calls)
+                 SELECT {$dayExpr} AS day,
+                        COALESCE(c.customer_id, 0),
+                        COALESCE(c.reseller_id, 0),
+                        COALESCE(c.sip_response, 0),
+                        COUNT(*)
+                 {$unapplied}
+                 GROUP BY {$dayExpr}, COALESCE(c.customer_id, 0), COALESCE(c.reseller_id, 0), COALESCE(c.sip_response, 0)
+                 ON DUPLICATE KEY UPDATE calls = calls + VALUES(calls)";
+            $this->pdo->prepare($sipSql)->execute([$fromUtc, $toUtc]);
+
+            try {
+                $hourSql = "INSERT INTO cdr_summary_hour
+                        (hour_start, customer_id, reseller_id, calls, answered, failed, session_time, sell, buy, profit)
+                     SELECT {$hourExpr} AS hour_start,
+                            COALESCE(c.customer_id, 0),
+                            COALESCE(MAX(c.reseller_id), 0),
+                            COUNT(*),
+                            COALESCE(SUM(CASE WHEN {$answered} THEN 1 ELSE 0 END), 0),
+                            COALESCE(SUM(CASE WHEN {$answered} THEN 0 ELSE 1 END), 0),
+                            COALESCE(SUM(CASE WHEN {$answered} THEN c.duration_actual ELSE 0 END), 0),
+                            COALESCE(SUM(c.customer_charge), 0),
+                            COALESCE(SUM(c.carrier_cost), 0),
+                            COALESCE(SUM(c.gross_margin), 0)
+                     {$unapplied}
+                     GROUP BY hour_start, COALESCE(c.customer_id, 0)
+                     ON DUPLICATE KEY UPDATE
+                        reseller_id = VALUES(reseller_id),
+                        calls = calls + VALUES(calls),
+                        answered = answered + VALUES(answered),
+                        failed = failed + VALUES(failed),
+                        session_time = session_time + VALUES(session_time),
+                        sell = sell + VALUES(sell),
+                        buy = buy + VALUES(buy),
+                        profit = profit + VALUES(profit)";
+                $this->pdo->prepare($hourSql)->execute([$fromUtc, $toUtc]);
+            } catch (\Throwable $e) {
+                error_log('[onswitchopensips] freeze range hour: ' . $e->getMessage());
+            }
+
+            $mark = "INSERT IGNORE INTO cdr_summary_applied (cdr_id, day)
+                     SELECT c.id, {$dayExpr}
+                     {$unapplied}";
+            $this->pdo->prepare($mark)->execute([$fromUtc, $toUtc]);
+          } catch (\Throwable $e) {
+            error_log('[onswitchopensips] freeze range apply: ' . $e->getMessage());
+          }
+        }
+
+        $locked = 0;
+        try {
+            $fromLocal = (new \DateTimeImmutable($fromUtc, new \DateTimeZone('UTC')))
+                ->setTimezone(new \DateTimeZone($tzName))
+                ->format('Y-m-d');
+            $toLocal = (new \DateTimeImmutable($toUtc, new \DateTimeZone('UTC')))
+                ->modify('-1 second')
+                ->setTimezone(new \DateTimeZone($tzName))
+                ->format('Y-m-d');
+            foreach ($this->enumerateDays(
+                new \DateTimeImmutable($fromLocal, new \DateTimeZone($tzName)),
+                new \DateTimeImmutable($toLocal, new \DateTimeZone($tzName))
+            ) as $day) {
+                $this->lockDay($day);
+                $locked++;
+            }
+        } catch (\Throwable $e) {
+            error_log('[onswitchopensips] freeze range lock: ' . $e->getMessage());
+        }
+        if ($locked > 0 || $applied > 0) {
+            $this->setMeta('last_rollup_at', gmdate('Y-m-d H:i:s'));
+            $this->setMeta('rollup_tz', $tzName);
+        }
+        return ['applied' => $applied, 'locked' => $locked, 'tz' => $tzName];
+    }
+
+    /**
      * Wipe all report summary data (fresh switch look). Does not touch CDRs, recordings, billing, or audit.
      *
      * @return array{ok:bool,detail:string,cleared:array<string,int>}

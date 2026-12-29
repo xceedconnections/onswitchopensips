@@ -198,7 +198,7 @@ $blockedNow = (int) ($s['currently_banned'] ?? count($entries)) + $asrIpCount;
         <div class="os-panel p-3 mb-3">
             <h2 class="h6 mb-1">Allowed SIP / system IPs</h2>
             <p class="small text-muted mb-3">
-                Live allow list from fail2ban ignore, SIP peers, trunks, and UFW. These IPs are permitted on the switch even when they are not on the permanent list.
+                SIP port 5060 is locked to these IPs: active SIP peers, carrier trunks, live REGISTER contacts, and this server. Unknown sources such as scanners are dropped before OpenSIPS.
             </p>
             <?php if ($allowedIps === []): ?>
                 <div class="small text-muted">No allowed SIP or system IPs found.</div>

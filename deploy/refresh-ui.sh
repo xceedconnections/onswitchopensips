@@ -219,14 +219,22 @@ fi
 if [[ -f "$SRC/deploy/templates/fail2ban/opensips-auth.conf" ]]; then
   install -m 0644 "$SRC/deploy/templates/fail2ban/opensips-auth.conf" /etc/fail2ban/filter.d/opensips-auth.conf
 fi
+if [[ -f "$SRC/deploy/templates/rsyslog-opensips-auth.conf" ]]; then
+  install -d -m 0755 /var/log/opensips
+  touch /var/log/opensips/auth.log
+  chown syslog:opensips /var/log/opensips/auth.log 2>/dev/null || true
+  chmod 0640 /var/log/opensips/auth.log || true
+  install -m 0644 "$SRC/deploy/templates/rsyslog-opensips-auth.conf" /etc/rsyslog.d/30-opensips-auth.conf
+  systemctl reload rsyslog 2>/dev/null || systemctl restart rsyslog 2>/dev/null || true
+fi
 if [[ -f "$SRC/deploy/templates/fail2ban/onswitchopensips-portal.local" && ! -f /etc/fail2ban/jail.d/onswitchopensips-portal.local ]]; then
   install -m 0644 "$SRC/deploy/templates/fail2ban/onswitchopensips-portal.local" /etc/fail2ban/jail.d/onswitchopensips-portal.local
 fi
 cat >/etc/cron.d/onswitchopensips-sip-firewall <<'EOF'
 # Keep the SIP ban list on OpenSIPS auth failures, and never ban this host or a carrier trunk.
 */10 * * * * root /usr/local/sbin/onswitchopensips-fail2ban ensure-sip >/dev/null 2>&1
-# Re-apply SIP:5060 locked/open mode (password users → open; IP-only → locked)
-*/15 * * * * root /usr/bin/php /opt/onswitchopensips/current/bin/ensure-sip-firewall-mode.php >/dev/null 2>&1
+# Re-apply SIP:5060 lock + peer/trunk/REGISTER allows
+* * * * * root /usr/bin/php /opt/onswitchopensips/current/bin/ensure-sip-firewall-mode.php >/dev/null 2>&1
 EOF
 chmod 0644 /etc/cron.d/onswitchopensips-sip-firewall
 

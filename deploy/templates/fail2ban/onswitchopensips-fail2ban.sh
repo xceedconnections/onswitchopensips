@@ -520,7 +520,7 @@ write_sip_jail() {
   ignore="$(sip_ignore_ips)"
   mkdir -p "$(dirname "$SIP_AUTH_LOG")"
   touch "$SIP_AUTH_LOG"
-  chown opensips:opensips "$SIP_AUTH_LOG" 2>/dev/null || true
+  chown syslog:opensips "$SIP_AUTH_LOG" 2>/dev/null || true
   chmod 0640 "$SIP_AUTH_LOG" 2>/dev/null || true
   cat >"$dest" <<EOF
 # Managed by Onswitchopensips (portal Firewall / deploy)

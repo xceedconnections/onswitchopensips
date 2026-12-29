@@ -328,11 +328,12 @@ final class CdrSearchService
      * @param list<int> $ids used when mode=selected
      * @return array{ok:bool,detail:string,deleted:int,remaining:int,done:bool,batch:int,next_ids?:list<int>,estimate_remaining?:bool}
      */
-    public function deleteChunk(TenantScope $scope, string $mode, array $filters, array $ids = [], int $batch = 10000): array
+    public function deleteChunk(TenantScope $scope, string $mode, array $filters, array $ids = [], int $batch = 25000, int $deletedSoFar = 0): array
     {
-        // One HTTP request = one chunk of up to 10k (keeps under proxy/PHP timeouts).
-        $batch = max(500, min(10000, $batch));
+        // One HTTP request = one chunk (keeps under proxy/PHP timeouts).
+        $batch = max(500, min(25000, $batch));
         $mode = strtolower(trim($mode));
+        $deletedSoFar = max(0, $deletedSoFar);
         if ($mode === 'selected') {
             $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn ($i) => $i > 0)));
             if ($ids === []) {
@@ -376,27 +377,24 @@ final class CdrSearchService
 
         [$where, $params] = $this->where($scope, $filters);
         $from = $this->cdrFrom($filters);
+        if ($deletedSoFar === 0) {
+            $this->beginBulkDelete($filters);
+        } else {
+            $this->touchBulkDeleteLock();
+        }
         // No ORDER BY — delete does not need sorted ids and sorting large matches is expensive.
         $st = $this->pdo->prepare("SELECT c.id FROM {$from} WHERE {$where} LIMIT " . (int) $batch);
         $st->execute($params);
         $chunk = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN) ?: []);
         if ($chunk === []) {
+            $this->finishBulkDelete($mode, $filters, $batch);
             return ['ok' => true, 'detail' => 'Nothing left to delete.', 'deleted' => 0, 'remaining' => 0, 'done' => true, 'batch' => $batch];
         }
-        // IDs already tenant-scoped by SELECT — skip the heavy scoped subquery on DELETE.
-        $deleted = $this->deleteIdsRaw($chunk);
+        // IDs already tenant-scoped by SELECT — skip freeze/ACC/JSON work that made 10k chunks take a minute.
+        $deleted = $this->deleteIdsFast($chunk);
         $shortBatch = count($chunk) < $batch;
-        // After each chunk, drop legs whose parent CDR is already gone.
-        $this->deleteDanglingAttemptLegs($batch);
         if ($shortBatch) {
-            // Final pass: wipe attempt legs left behind for this delete.
-            // Report summaries (cdr_summary_day*) are never modified.
-            if ($mode === 'all') {
-                $this->deleteOrphanAttemptLegs($batch);
-            } else {
-                $this->deleteAttemptLegsForDateFilters($filters, $batch);
-            }
-            $this->deleteDanglingAttemptLegs($batch);
+            $this->finishBulkDelete($mode, $filters, $batch);
         }
         return [
             'ok' => true,
@@ -407,6 +405,161 @@ final class CdrSearchService
             'batch' => $batch,
             'estimate_remaining' => true,
         ];
+    }
+
+    public static function bulkDeleteLockPath(): string
+    {
+        return \Onswitchopensips\App::basePath('storage/cdr-delete.lock');
+    }
+
+    public static function bulkDeletePaused(): bool
+    {
+        $path = self::bulkDeleteLockPath();
+        if (!is_file($path)) {
+            return false;
+        }
+        $age = time() - (int) @filemtime($path);
+        if ($age > 1800) {
+            @unlink($path);
+            return false;
+        }
+        return true;
+    }
+
+    /** @param array<string,mixed> $filters */
+    private function beginBulkDelete(array $filters): void
+    {
+        $this->touchBulkDeleteLock();
+        $from = $this->date($filters['from'] ?? null);
+        $to = $this->date($filters['to'] ?? null);
+        if ($from === null || $to === null) {
+            return;
+        }
+        $tz = \Onswitchopensips\Support\Timezone::normalize(is_string($filters['tz'] ?? null) ? (string) $filters['tz'] : 'UTC');
+        [$fromUtc, $toUtc] = \Onswitchopensips\Support\Timezone::localDayRangeToUtc($from, $to, $tz);
+        try {
+            (new \Onswitchopensips\Services\Reports\CallSummaryRollupService($this->pdo))
+                ->freezeUnappliedUtcRange($fromUtc, $toUtc);
+        } catch (\Throwable $e) {
+            error_log('[onswitchopensips] bulk CDR freeze: ' . $e->getMessage());
+        }
+        if ($this->filtersAreDateOnly($filters)) {
+            $this->purgeOpensipsAccUtcRange($fromUtc, $toUtc);
+            $this->purgeIngestQueueUtcRange($fromUtc, $toUtc);
+        }
+    }
+
+    private function touchBulkDeleteLock(): void
+    {
+        $path = self::bulkDeleteLockPath();
+        $dir = dirname($path);
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0770, true);
+        }
+        @file_put_contents($path, (string) time());
+    }
+
+    /** @param array<string,mixed> $filters */
+    private function finishBulkDelete(string $mode, array $filters, int $batch): void
+    {
+        if ($mode === 'all') {
+            $this->deleteOrphanAttemptLegs($batch);
+        } else {
+            $this->deleteAttemptLegsForDateFilters($filters, $batch);
+        }
+        $this->deleteDanglingAttemptLegs($batch);
+        $from = $this->date($filters['from'] ?? null);
+        $to = $this->date($filters['to'] ?? null);
+        if ($from !== null && $to !== null && $this->filtersAreDateOnly($filters)) {
+            $tz = \Onswitchopensips\Support\Timezone::normalize(is_string($filters['tz'] ?? null) ? (string) $filters['tz'] : 'UTC');
+            [$fromUtc, $toUtc] = \Onswitchopensips\Support\Timezone::localDayRangeToUtc($from, $to, $tz);
+            $this->purgeOpensipsAccUtcRange($fromUtc, $toUtc);
+        }
+        @unlink(self::bulkDeleteLockPath());
+    }
+
+    /** @param array<string,mixed> $filters */
+    private function filtersAreDateOnly(array $filters): bool
+    {
+        foreach (['customer_id', 'carrier_id', 'reseller_id', 'src', 'dst', 'min_duration', 'q'] as $k) {
+            if (isset($filters[$k]) && trim((string) $filters[$k]) !== '') {
+                return false;
+            }
+        }
+        if (!empty($filters['dispositions']) && is_array($filters['dispositions'])) {
+            return false;
+        }
+        if (!empty($filters['disposition']) && is_string($filters['disposition'])) {
+            return false;
+        }
+        return true;
+    }
+
+    /** @param list<int> $ids */
+    private function deleteIdsFast(array $ids): int
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn ($i) => $i > 0)));
+        if ($ids === []) {
+            return 0;
+        }
+        $ph = implode(',', array_fill(0, count($ids), '?'));
+        try {
+            $this->pdo->prepare("DELETE FROM cdr_attempt_legs WHERE cdr_id IN ({$ph})")->execute($ids);
+        } catch (\Throwable) {
+        }
+        try {
+            $this->pdo->prepare("DELETE FROM cdr_summary_applied WHERE cdr_id IN ({$ph})")->execute($ids);
+        } catch (\Throwable) {
+        }
+        try {
+            $this->pdo->prepare("DELETE FROM recording_link_queue WHERE cdr_id IN ({$ph})")->execute($ids);
+        } catch (\Throwable) {
+        }
+        try {
+            $this->pdo->prepare("DELETE FROM recordings WHERE cdr_id IN ({$ph})")->execute($ids);
+        } catch (\Throwable) {
+        }
+        try {
+            $this->pdo->prepare("DELETE FROM cdr_ingest_queue WHERE cdr_id IN ({$ph})")->execute($ids);
+        } catch (\Throwable) {
+        }
+        $st = $this->pdo->prepare("DELETE FROM cdrs WHERE id IN ({$ph})");
+        $st->execute($ids);
+        $n = $st->rowCount();
+        return $n > 0 ? $n : count($ids);
+    }
+
+    private function purgeOpensipsAccUtcRange(string $fromUtc, string $toUtc): void
+    {
+        try {
+            $os = \Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig()->pdo();
+            if ($os === null) {
+                $os = $this->opensipsPdoFallback();
+            }
+            if ($os === null) {
+                return;
+            }
+            try {
+                $os->prepare('DELETE FROM acc WHERE time >= ? AND time < ?')->execute([$fromUtc, $toUtc]);
+            } catch (\Throwable $e) {
+                error_log('[onswitchopensips] bulk ACC purge: ' . $e->getMessage());
+            }
+            try {
+                $os->prepare('DELETE FROM missed_calls WHERE time >= ? AND time < ?')->execute([$fromUtc, $toUtc]);
+            } catch (\Throwable $e) {
+                error_log('[onswitchopensips] bulk missed_calls purge: ' . $e->getMessage());
+            }
+        } catch (\Throwable $e) {
+            error_log('[onswitchopensips] bulk OpenSIPS ACC purge: ' . $e->getMessage());
+        }
+    }
+
+    private function purgeIngestQueueUtcRange(string $fromUtc, string $toUtc): void
+    {
+        try {
+            $this->pdo->prepare('DELETE FROM cdr_ingest_queue WHERE created_at >= ? AND created_at < ?')->execute([$fromUtc, $toUtc]);
+        } catch (\Throwable) {
+        }
     }
 
     public function find(TenantScope $scope, int $id): ?array

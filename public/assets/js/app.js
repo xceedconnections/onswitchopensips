@@ -2334,7 +2334,7 @@
                             phase: 'delete',
                             total: total,
                             deleted_so_far: deletedSoFar,
-                            batch: 10000,
+                            batch: 25000,
                             'ids[]': remainingIds
                         }).then(function (res) {
                             if (mode === 'selected' && Array.isArray(res.next_ids)) {

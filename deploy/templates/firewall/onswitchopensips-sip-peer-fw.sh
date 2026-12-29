@@ -6,6 +6,7 @@
 #   onswitchopensips-sip-peer-fw sync-trunk <trunk_id> <ip[,ip2,...]> <sip_port>
 #   onswitchopensips-sip-peer-fw remove-trunk <trunk_id>
 #   onswitchopensips-sip-peer-fw ensure-mode <open|locked>
+#   onswitchopensips-sip-peer-fw purge-legacy
 #   onswitchopensips-sip-peer-fw list
 #
 # locked = deny world SIP; only peer/trunk allow rules
@@ -382,6 +383,24 @@ cmd_ensure_mode() {
   esac
 }
 
+cmd_purge_legacy() {
+  local be
+  be="$(backend)"
+  case "$be" in
+    ufw)
+      ufw_delete_comment "ownswitch-peer:"
+      ufw_delete_comment "ownswitch-trunk:"
+      echo "OK ufw purged legacy ownswitch peer/trunk comments"
+      ;;
+    firewalld)
+      echo "OK firewalld legacy purge skipped"
+      ;;
+    *)
+      echo "OK no firewall backend"
+      ;;
+  esac
+}
+
 cmd_list() {
   local f base
   echo "backend=$(backend)"
@@ -409,9 +428,10 @@ case "${1:-}" in
   sync-trunk)   shift; cmd_sync_trunk "$@" ;;
   remove-trunk) shift; cmd_remove_trunk "$@" ;;
   ensure-mode)  shift; cmd_ensure_mode "$@" ;;
+  purge-legacy) shift; cmd_purge_legacy "$@" ;;
   list)         shift; cmd_list "$@" ;;
   *)
-    echo "usage: $0 {sync|remove|sync-trunk|remove-trunk|ensure-mode|list}" >&2
+    echo "usage: $0 {sync|remove|sync-trunk|remove-trunk|ensure-mode|purge-legacy|list}" >&2
     exit 2
     ;;
 esac

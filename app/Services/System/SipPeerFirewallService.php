@@ -113,6 +113,33 @@ final class SipPeerFirewallService
         return $this->run(['ensure-mode', $mode]);
     }
 
+    /** Drop leftover installer UFW comments that are no longer managed here. */
+    public function purgeLegacy(): array
+    {
+        return $this->run(['purge-legacy']);
+    }
+
+    /** @return list<string> */
+    public function listUsers(): array
+    {
+        if (!$this->available()) {
+            return [];
+        }
+        $out = [];
+        $code = 0;
+        exec('sudo -n ' . escapeshellarg(self::HELPER) . ' list 2>/dev/null', $out, $code);
+        if ($code !== 0) {
+            return [];
+        }
+        $users = [];
+        foreach ($out as $line) {
+            if (preg_match('/^user=(\S+)/', trim((string) $line), $m)) {
+                $users[] = $m[1];
+            }
+        }
+        return $users;
+    }
+
     /**
      * @param list<string> $args
      * @return array{ok:bool,detail:string}

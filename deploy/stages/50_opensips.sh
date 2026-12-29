@@ -685,7 +685,8 @@ source "${_dial_helpers}"
 # Fail2ban feed: copy digest-auth failure lines into /var/log/opensips/auth.log
 install -d -m 0755 /var/log/opensips
 touch /var/log/opensips/auth.log
-chown opensips:opensips /var/log/opensips/auth.log 2>/dev/null || true
+# rsyslog runs as syslog; opensips:opensips 640 left the fail2ban feed empty.
+chown syslog:opensips /var/log/opensips/auth.log 2>/dev/null || true
 chmod 640 /var/log/opensips/auth.log || true
 if [[ -f "${TEMPLATE_DIR}/rsyslog-opensips-auth.conf" ]]; then
   install -m 0644 "${TEMPLATE_DIR}/rsyslog-opensips-auth.conf" /etc/rsyslog.d/30-opensips-auth.conf

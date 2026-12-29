@@ -123,6 +123,10 @@ $flushCommitChunk = static function (array $chunk) use ($ingest, $pdo): int {
 
 $cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $spool, $accImporter, $commitBatch, $flushCommitChunk, $importOnly): int {
     $done = 0;
+    // Portal date-range delete writes this lock so ingest cannot recreate rows mid-purge.
+    if (\Onswitchopensips\Services\Cdr\CdrSearchService::bulkDeletePaused()) {
+        return 0;
+    }
     // Reservations expire rarely — every ~15s in loop mode, not every tick.
     if ($cycleNum % 8 === 0) {
         $prepaid->expireStale();
