@@ -394,7 +394,7 @@ ipt_clear_deny_disabled() {
   for bin in iptables ip6tables; do
     command -v "$bin" >/dev/null 2>&1 || continue
     while true; do
-      spec="$("$bin" -S INPUT 2>/dev/null | grep -F 'comment "onswitchopensips-deny-disabled"' | head -1 || true)"
+      spec="$("$bin" -S INPUT 2>/dev/null | grep -F 'onswitchopensips-deny-disabled' | head -1 || true)"
       [[ -n "$spec" ]] || break
       # shellcheck disable=SC2086
       eval "$bin -D ${spec#-A }" >/dev/null 2>&1 || break
