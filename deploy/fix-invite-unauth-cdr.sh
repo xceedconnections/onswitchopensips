@@ -15,15 +15,20 @@ changed="$(python3 - "$CFG" <<'PY'
 import sys
 path = sys.argv[1]
 text = open(path, encoding="utf-8", errors="replace").read()
-needle = 'acc_db_request("401 Unauthorized", "acc");'
-if needle in text:
-    print("already")
-    raise SystemExit(0)
-
+orig = text
+block = '''\t\t\txlog("L_WARN", "INVITE unauthorized from=$si\\n");
+\t\t\t$acc_extra(src) = $fU;
+\t\t\t$acc_extra(dst) = $rU;
+\t\t\t$acc_extra(cli) = $fU;
+\t\t\t$acc_extra(ip) = $si;
+\t\t\t$acc_extra(talk) = 0;
+\t\t\tacc_db_request("401 Unauthorized", "acc");
+\t\t\tproxy_challenge("", "auth");
+'''
 old = '''\t\t\txlog("L_WARN", "INVITE unauthorized from=$si\\n");
 \t\t\tproxy_challenge("", "auth");
 '''
-new = '''\t\t\txlog("L_WARN", "INVITE unauthorized from=$si\\n");
+partial = '''\t\t\txlog("L_WARN", "INVITE unauthorized from=$si\\n");
 \t\t\t$acc_extra(src) = $fU;
 \t\t\t$acc_extra(dst) = $rU;
 \t\t\t$acc_extra(cli) = $fU;
@@ -31,11 +36,17 @@ new = '''\t\t\txlog("L_WARN", "INVITE unauthorized from=$si\\n");
 \t\t\tacc_db_request("401 Unauthorized", "acc");
 \t\t\tproxy_challenge("", "auth");
 '''
-if old not in text:
+if block in text:
+    print("already")
+    raise SystemExit(0)
+if partial in text:
+    text = text.replace(partial, block, 1)
+elif old in text:
+    text = text.replace(old, block, 1)
+else:
     marker = 'xlog("L_WARN", "INVITE unauthorized from=$si\\n");'
-    idx = text.find(marker)
-    if idx < 0:
-        print("missing", file=sys.stderr)
+    if marker not in text:
+        print("missing")
         raise SystemExit(0)
     insert = (
         marker + "\n"
@@ -43,12 +54,14 @@ if old not in text:
         '\t\t\t$acc_extra(dst) = $rU;\n'
         '\t\t\t$acc_extra(cli) = $fU;\n'
         '\t\t\t$acc_extra(ip) = $si;\n'
+        '\t\t\t$acc_extra(talk) = 0;\n'
         '\t\t\tacc_db_request("401 Unauthorized", "acc");'
     )
     text = text.replace(marker, insert, 1)
-else:
-    text = text.replace(old, new, 1)
 
+if text == orig:
+    print("already")
+    raise SystemExit(0)
 open(path, "w", encoding="utf-8").write(text)
 print("patched")
 PY
