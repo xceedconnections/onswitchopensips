@@ -16,18 +16,29 @@ use Onswitchopensips\Services\System\SystemToolsService;
 
 final class SystemToolsController extends BaseController
 {
-    private const TABS = ['disk', 'restart', 'api', 'cron', 'firewall', 'wipe', 'admin-sip', 'attention', 'asr-cooldown'];
+    private const TABS = ['disk', 'restart', 'api', 'cron', 'wipe', 'admin-sip', 'attention', 'asr-cooldown'];
 
     public function index(Request $r, array $p = []): Response
     {
         $features = new FeatureVisibilityService($this->db());
         $user = $this->user($r);
+        $tab = strtolower(trim((string) $r->query('tab', '')));
+        if ($tab === 'firewall') {
+            $qs = [];
+            $q = trim((string) $r->query('q', ''));
+            $page = (int) $r->query('page', 1);
+            if ($q !== '') {
+                $qs['q'] = $q;
+            }
+            if ($page > 1) {
+                $qs['page'] = (string) $page;
+            }
+            return $this->redirect($r, '/settings/firewall' . ($qs !== [] ? ('?' . http_build_query($qs)) : ''));
+        }
         $allowedTabs = $features->allowedSystemToolsTabs($user);
         if ($allowedTabs === []) {
             return $this->forbidden('403 Forbidden — System Tools is disabled for your account.');
         }
-
-        $tab = strtolower(trim((string) $r->query('tab', '')));
         if ($tab === '' || !in_array($tab, self::TABS, true) || !in_array($tab, $allowedTabs, true)) {
             $fallback = $allowedTabs[0];
             if ($tab !== '' && $tab !== $fallback) {
@@ -54,10 +65,6 @@ final class SystemToolsController extends BaseController
             } catch (\Throwable) {
                 $wipeStatus = [];
             }
-        }
-        $firewall = [];
-        if ($tab === 'firewall') {
-            $firewall = (new FirewallController())->tabData($r);
         }
         $adminSip = [];
         $adminSipPlain = '';
@@ -110,7 +117,6 @@ final class SystemToolsController extends BaseController
             'apiEnabled' => $apiEnabled,
             'wipeStatus' => $wipeStatus,
             'wipeJustDone' => (string) $r->query('wiped', '') === '1',
-            'firewall' => $firewall,
             'adminSip' => $adminSip,
             'adminSipPlain' => $adminSipPlain,
             'adminSipUserShown' => $adminSipUserShown,
@@ -154,7 +160,7 @@ final class SystemToolsController extends BaseController
         $features = new FeatureVisibilityService($this->db());
         $user = $this->user($r);
         $tabs = $features->allowedSystemToolsTabs($user);
-        if (!in_array('asr-cooldown', $tabs, true) && !in_array('firewall', $tabs, true)) {
+        if (!in_array('asr-cooldown', $tabs, true) && !$features->canSee($user, 'menu.settings.system_tools.firewall')) {
             return Response::json(['ok' => false, 'error' => 'forbidden'], 403);
         }
         $svc = new \Onswitchopensips\Services\Dial\AsrCooldownService($this->db());
@@ -217,7 +223,7 @@ final class SystemToolsController extends BaseController
         $wantJson = str_contains(strtolower((string) ($r->header('Accept') ?? '')), 'application/json')
             || strtolower((string) $r->input('ajax', '')) === '1';
         if (!in_array('asr-cooldown', $features->allowedSystemToolsTabs($user), true)
-            && !in_array('firewall', $features->allowedSystemToolsTabs($user), true)) {
+            && !$features->canSee($user, 'menu.settings.system_tools.firewall')) {
             if ($wantJson) {
                 return Response::json(['ok' => false, 'error' => 'forbidden'], 403);
             }
@@ -246,12 +252,12 @@ final class SystemToolsController extends BaseController
             ]);
         }
         $tab = strtolower(trim((string) $r->input('return_tab', 'asr-cooldown')));
-        if (!in_array($tab, ['asr-cooldown', 'firewall'], true)) {
-            $tab = 'asr-cooldown';
-        }
+        $dest = $tab === 'firewall'
+            ? '/settings/firewall?unblocked=1'
+            : '/settings/system-tools?tab=asr-cooldown&unblocked=1';
         return $this->redirect(
             $r,
-            '/settings/system-tools?tab=' . $tab . '&unblocked=1',
+            $dest,
             'Unblocked ' . $sipUser . ' (cool-down + firewall).'
         );
     }

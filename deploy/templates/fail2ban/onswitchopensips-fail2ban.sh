@@ -16,6 +16,7 @@
 #   onswitchopensips-fail2ban allow-list
 #   onswitchopensips-fail2ban allow-add <ip>
 #   onswitchopensips-fail2ban allow-remove <ip>
+#   onswitchopensips-fail2ban inventory
 set -euo pipefail
 
 SIP_JAIL=opensips-auth
@@ -83,6 +84,16 @@ to_seconds() {
   return 1
 }
 
+# Full ban list (status output truncates long lists).
+jail_banned_ips() {
+  local jail="$1" raw
+  raw="$(fail2ban-client get "$jail" banip 2>/dev/null || true)"
+  if [[ -z "${raw//[[:space:]]/}" ]]; then
+    raw="$(fail2ban-client status "$jail" 2>/dev/null | sed -n 's/.*Banned IP list:\s*//p' | head -1 || true)"
+  fi
+  echo "$raw" | tr ',	' '  ' | xargs || true
+}
+
 emit_jail_status() {
   local jail="$1"
   local raw currently currently_list total
@@ -100,7 +111,7 @@ emit_jail_status() {
   raw="$(fail2ban-client status "$jail" 2>/dev/null || true)"
   currently="$(echo "$raw" | sed -n 's/.*Currently banned:\s*//p' | head -1 | tr -d '[:space:]')"
   total="$(echo "$raw" | sed -n 's/.*Total banned:\s*//p' | head -1 | tr -d '[:space:]')"
-  currently_list="$(echo "$raw" | sed -n 's/.*Banned IP list:\s*//p' | head -1 | xargs || true)"
+  currently_list="$(jail_banned_ips "$jail")"
   echo "enabled=1"
   echo "currently_banned=${currently:-0}"
   echo "total_banned=${total:-0}"
@@ -128,24 +139,15 @@ cmd_status_all() {
 cmd_banned() {
   need_f2b
   local jail="${1:-}"
-  local j
+  local j ip
   if [[ -n "$jail" ]]; then
-    fail2ban-client status "$jail" 2>/dev/null \
-      | sed -n 's/.*Banned IP list:\s*//p' \
-      | head -1 \
-      | tr ' ' '\n' \
-      | sed '/^$/d' || true
+    jail_banned_ips "$jail" | tr ' ' '\n' | sed '/^$/d' || true
     return 0
   fi
   for j in $(known_jails); do
-    fail2ban-client status "$j" 2>/dev/null \
-      | sed -n 's/.*Banned IP list:\s*//p' \
-      | head -1 \
-      | tr ' ' '\n' \
-      | sed '/^$/d' \
-      | while read -r ip; do
-          [[ -n "$ip" ]] && echo "${ip}|${j}"
-        done || true
+    for ip in $(jail_banned_ips "$j"); do
+      [[ -n "$ip" ]] && echo "${ip}|${j}"
+    done
   done
 }
 
@@ -293,7 +295,7 @@ ensure_allow_file() {
     cat >"$ALLOW_FILE" <<'EOF'
 # Onswitchopensips permanent firewall allowlist (fail2ban ignoreip).
 # One IPv4/IPv6 per line. These IPs are never auto-banned for SIP or portal.
-# Remove a line (or use portal → System Tools → Firewall) to restore normal bans.
+# Remove a line (or use portal → Settings → Firewall) to restore normal bans.
 EOF
     chmod 0644 "$ALLOW_FILE"
   fi
@@ -375,6 +377,77 @@ rewrite_jails_with_allowlist() {
     write_portal_jail "$maxretry" "$findtime" "$bantime" "$enabled"
   fi
   fail2ban-client reload >/dev/null 2>&1 || systemctl reload fail2ban >/dev/null 2>&1 || true
+}
+
+emit_inv() {
+  local kind="$1" ip="$2" source="$3" label="$4"
+  [[ -n "$ip" ]] || return 0
+  echo "kind=${kind}"
+  echo "ip=${ip}"
+  echo "source=${source}"
+  echo "label=${label}"
+  echo "---"
+}
+
+cmd_inventory() {
+  local ip jail src f base ips line host
+  echo "detail=ok"
+  echo "---"
+  for ip in $(permanent_allow_ips); do
+    emit_inv allow "$ip" permanent "Permanent allow"
+  done
+  for ip in $(sip_ignore_ips); do
+    case "$ip" in
+      127.0.0.1/8|::1|127.0.0.1) continue ;;
+    esac
+    emit_inv allow "$ip" ignoreip "Never auto-banned"
+  done
+  if [[ -x /usr/local/sbin/onswitchopensips-sip-peer-fw ]]; then
+    while IFS= read -r line; do
+      case "$line" in
+        user=*)
+          base="${line#user=}"
+          base="${base%% ips=*}"
+          ips="${line##* ips=}"
+          ips="${ips%% ports=*}"
+          for ip in ${ips//,/ }; do
+            emit_inv allow "$ip" "peer:${base}" "SIP peer ${base}"
+          done
+          ;;
+        trunk=*)
+          base="${line#trunk=}"
+          base="${base%% ips=*}"
+          ips="${line##* ips=}"
+          ips="${ips%% ports=*}"
+          for ip in ${ips//,/ }; do
+            emit_inv allow "$ip" "trunk:${base}" "SIP trunk ${base}"
+          done
+          ;;
+      esac
+    done < <(/usr/local/sbin/onswitchopensips-sip-peer-fw list 2>/dev/null || true)
+  fi
+  if command -v ufw >/dev/null 2>&1; then
+    while IFS= read -r line; do
+      if [[ "$line" =~ 5060.*(ALLOW|DENY)[[:space:]]+IN[[:space:]]+([0-9a-fA-F:.]+) ]]; then
+        ip="${BASH_REMATCH[2]}"
+        if [[ "${BASH_REMATCH[1]}" == "ALLOW" ]]; then
+          emit_inv allow "$ip" ufw "UFW SIP allow"
+        else
+          emit_inv block "$ip" ufw "UFW SIP deny"
+        fi
+      fi
+    done < <(ufw status 2>/dev/null || true)
+  fi
+  if command -v iptables >/dev/null 2>&1; then
+    while read -r ip; do
+      [[ -n "$ip" ]] && emit_inv block "$ip" asr "ASR cool-down DENY"
+    done < <(iptables -L INPUT -n 2>/dev/null | awk '/DROP|REJECT/ && /5060/ {print $4}' | grep -E '^[0-9]' || true)
+  fi
+  for jail in $(known_jails); do
+    for ip in $(jail_banned_ips "$jail"); do
+      emit_inv block "$ip" "fail2ban:${jail}" "$(jail_label "$jail")"
+    done
+  done
 }
 
 cmd_allow_list() {
@@ -661,8 +734,9 @@ case "${1:-}" in
   allow-list) shift; cmd_allow_list "$@" ;;
   allow-add)  shift; cmd_allow_add "$@" ;;
   allow-remove) shift; cmd_allow_remove "$@" ;;
+  inventory)  shift; cmd_inventory "$@" ;;
   *)
-    echo "usage: $0 {status-all|status|banned|unban|ban|ban-many|unban-many|config|set-config|reload|ensure-sip|ip-log|geo|allow-list|allow-add|allow-remove}" >&2
+    echo "usage: $0 {status-all|status|banned|unban|ban|ban-many|unban-many|config|set-config|reload|ensure-sip|ip-log|geo|allow-list|allow-add|allow-remove|inventory}" >&2
     exit 2
     ;;
 esac

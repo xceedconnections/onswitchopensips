@@ -50,7 +50,7 @@ $cols = $showSip ? 9 : 8;
                         <span class="text-muted">—</span>
                     <?php endif; ?>
                 </td>
-                <td><?= e((string) ($c['setup_at'] ?? '')) ?></td>
+                <td><?= e(fmt_local((string) ($c['setup_at'] ?? ''))) ?></td>
                 <?php if ($showSip): ?>
                     <td class="os-mono small"><?= $sip !== '' ? e($sip) : '<span class="text-muted">—</span>' ?></td>
                 <?php endif; ?>

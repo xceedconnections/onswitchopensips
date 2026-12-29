@@ -963,7 +963,16 @@ final class CdrIngestService
             return null;
         }
         try {
-            return (new \DateTimeImmutable((string) $v))->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.v');
+            $raw = trim((string) $v);
+            // Naive ACC/CDR datetimes are stored UTC. Do not let PHP default TZ shift them.
+            if (preg_match('/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}/', $raw) === 1
+                && !preg_match('/(Z|[+-]\d{2}:?\d{2})$/', $raw)) {
+                $raw = str_replace('T', ' ', $raw);
+                $dt = new \DateTimeImmutable(substr($raw, 0, 26), new \DateTimeZone('UTC'));
+            } else {
+                $dt = new \DateTimeImmutable($raw);
+            }
+            return $dt->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:s.v');
         } catch (\Throwable) {
             return null;
         }

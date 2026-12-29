@@ -40,7 +40,6 @@ final class FeatureVisibilityService
         'restart' => 'menu.settings.system_tools.restart',
         'api' => 'menu.settings.system_tools.api',
         'cron' => 'menu.settings.system_tools.cron',
-        'firewall' => 'menu.settings.system_tools.firewall',
         'wipe' => 'menu.settings.system_tools.wipe',
         'admin-sip' => 'menu.settings.system_tools.admin_sip',
         'attention' => 'menu.settings.system_tools.attention',
@@ -127,7 +126,7 @@ final class FeatureVisibilityService
             'menu.settings.system_tools.restart' => ['Restart', 'admin', '/settings/system-tools?tab=restart', 'Settings', 'menu.settings.system_tools'],
             'menu.settings.system_tools.api' => ['API', 'admin', '/settings/system-tools?tab=api', 'Settings', 'menu.settings.system_tools'],
             'menu.settings.system_tools.cron' => ['Cron', 'admin', '/settings/system-tools?tab=cron', 'Settings', 'menu.settings.system_tools'],
-            'menu.settings.system_tools.firewall' => ['Firewall', 'admin', '/settings/system-tools?tab=firewall', 'Settings', 'menu.settings.system_tools'],
+            'menu.settings.system_tools.firewall' => ['Firewall', 'admin', '/settings/firewall', 'Settings'],
             'menu.settings.system_tools.wipe' => ['Wipe Reports', 'admin', '/settings/system-tools?tab=wipe', 'Settings', 'menu.settings.system_tools'],
             'menu.settings.system_tools.admin_sip' => ['Admin SIP', 'admin', '/settings/system-tools?tab=admin-sip', 'Settings', 'menu.settings.system_tools'],
             'menu.settings.system_tools.attention' => ['Attention', 'admin', '/settings/system-tools?tab=attention', 'Settings', 'menu.settings.system_tools'],
@@ -722,6 +721,9 @@ final class FeatureVisibilityService
         if ($key === '') {
             return $this->canSee($user, 'menu.settings.system_tools')
                 && $this->firstAllowedSystemToolsTab($user) !== null;
+        }
+        if ($key === 'menu.settings.system_tools.firewall') {
+            return $this->canSee($user, $key);
         }
         if (str_starts_with($key, 'menu.settings.system_tools.')) {
             return $this->canSee($user, 'menu.settings.system_tools') && $this->canSee($user, $key);

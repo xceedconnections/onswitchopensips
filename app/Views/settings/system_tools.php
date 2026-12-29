@@ -1,11 +1,10 @@
 <?php
 /** @var string $tab @var bool $helper @var array $diskStatus @var bool $diskJustCleaned @var string $diskFreed @var array $cron @var array $restartStatus @var bool $apiEnabled */
-$tab = in_array(($tab ?? 'disk'), ['disk', 'restart', 'api', 'cron', 'firewall', 'wipe', 'admin-sip', 'attention', 'asr-cooldown'], true) ? $tab : 'disk';
+$tab = in_array(($tab ?? 'disk'), ['disk', 'restart', 'api', 'cron', 'wipe', 'admin-sip', 'attention', 'asr-cooldown'], true) ? $tab : 'disk';
 $attentionCatalog = is_array($attentionCatalog ?? null) ? $attentionCatalog : [];
 $attentionSaved = !empty($attentionSaved);
 $asrCooldown = is_array($asrCooldown ?? null) ? $asrCooldown : [];
 $asrCooldownSaved = !empty($asrCooldownSaved);
-$firewall = is_array($firewall ?? null) ? $firewall : [];
 $wipeStatus = is_array($wipeStatus ?? null) ? $wipeStatus : [];
 $wipeJustDone = !empty($wipeJustDone);
 $s = is_array($diskStatus ?? null) ? $diskStatus : [];
@@ -71,7 +70,7 @@ if (!isset($reportIntervals[$reportIntervalMin])) {
 <div class="os-page-head">
     <div>
         <h1 class="os-page-title">System Tools</h1>
-        <p class="os-page-sub">Disk cleanup, restarts, API gate, cron, firewall, Admin SIP, attention alerts, ASR cool-down, and scheduled jobs</p>
+        <p class="os-page-sub">Disk cleanup, restarts, API gate, cron, Admin SIP, attention alerts, ASR cool-down, and scheduled jobs</p>
     </div>
     <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('/settings')) ?>"><i class="bi bi-gear me-1"></i>Settings</a>
 </div>
@@ -92,7 +91,6 @@ sudo bash /opt/onswitchopensips-src/deploy/install-disk-clean-helper.sh</pre>
         'restart' => ['Restart', 'bi-arrow-repeat'],
         'api' => ['API', 'bi-plugin'],
         'cron' => ['Cron', 'bi-clock-history'],
-        'firewall' => ['Firewall', 'bi-bricks'],
         'wipe' => ['Wipe Reports', 'bi-eraser'],
         'admin-sip' => ['Admin SIP', 'bi-headset'],
         'attention' => ['Attention', 'bi-exclamation-triangle'],
@@ -682,21 +680,6 @@ sudo bash /opt/onswitchopensips-src/deploy/install-disk-clean-helper.sh</pre>
             <?php endif; ?>
         </table>
     </div>
-
-<?php elseif ($tab === 'firewall'): ?>
-    <?php
-    $status = $firewall['status'] ?? [];
-    $available = !empty($firewall['available']);
-    $helperPath = (string) ($firewall['helperPath'] ?? '/usr/local/sbin/onswitchopensips-fail2ban');
-    $q = (string) ($firewall['q'] ?? '');
-    $query = is_array($firewall['query'] ?? null) ? $firewall['query'] : ['tab' => 'firewall'];
-    $result = is_array($firewall['result'] ?? null) ? $firewall['result'] : ['total' => 0, 'page' => 1, 'pages' => 1, 'perPage' => 10];
-    $allowList = is_array($firewall['allowList'] ?? null) ? $firewall['allowList'] : [];
-    $asrCooldownBlocks = is_array($firewall['asrCooldownBlocks'] ?? null) ? $firewall['asrCooldownBlocks'] : [];
-    $embedded = true;
-    $firewallBase = '/settings/system-tools?tab=firewall';
-    include __DIR__ . '/firewall.php';
-    ?>
 
 <?php elseif ($tab === 'wipe'): ?>
     <?php if ($wipeJustDone): ?>

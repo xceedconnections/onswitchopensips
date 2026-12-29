@@ -8,34 +8,24 @@ use Onswitchopensips\Http\Request;
 use Onswitchopensips\Http\Response;
 use Onswitchopensips\Services\System\Fail2banService;
 
-/** Settings → System Tools → Firewall: SIP + portal fail2ban bans + permanent allowlist. */
+/** Settings → Firewall: SIP + portal fail2ban bans, allowlists, and ASR blocks. */
 final class FirewallController extends BaseController
 {
-    private const PER_PAGE = 10;
-    private const BASE = '/settings/system-tools?tab=firewall';
+    private const PER_PAGE = 100;
+    private const BASE = '/settings/firewall';
 
     public function index(Request $r, array $p = []): Response
     {
-        // Firewall lives under System Tools as a tab.
-        $qs = [];
-        $q = trim((string) $r->query('q', ''));
-        $page = (int) $r->query('page', 1);
-        if ($q !== '') {
-            $qs['q'] = $q;
-        }
-        if ($page > 1) {
-            $qs['page'] = (string) $page;
-        }
-        $url = self::BASE . ($qs !== [] ? '&' . http_build_query($qs) : '');
-        return $this->redirect($r, $url);
+        $data = $this->pageData($r);
+        $data['title'] = 'Firewall';
+        $data['embedded'] = false;
+        return $this->view('settings/firewall', $data);
     }
 
     /**
-     * Data payload for System Tools → Firewall tab (and legacy embeds).
-     *
      * @return array<string,mixed>
      */
-    public function tabData(Request $r): array
+    public function pageData(Request $r): array
     {
         $svc = new Fail2banService();
         $status = $svc->status(false);
@@ -68,7 +58,7 @@ final class FirewallController extends BaseController
         $status['ban_entries'] = $slice;
         $status['ban_details'] = $details;
 
-        $query = ['tab' => 'firewall'];
+        $query = [];
         if ($q !== '') {
             $query['q'] = $q;
         }
@@ -80,14 +70,29 @@ final class FirewallController extends BaseController
             $asrBlocks = [];
         }
 
+        $inventory = $svc->inventory();
+        $allowed = $inventory['allowed'];
+        $blockedExtra = $inventory['blocked'];
+        if ($q !== '') {
+            $needle = strtolower($q);
+            $allowed = array_values(array_filter(
+                $allowed,
+                static fn (array $e): bool => str_contains(strtolower((string) ($e['ip'] ?? '')), $needle)
+                    || str_contains(strtolower((string) ($e['label'] ?? '')), $needle)
+                    || str_contains(strtolower((string) ($e['source'] ?? '')), $needle)
+            ));
+        }
+
         return [
-            'title' => 'System Tools',
+            'title' => 'Firewall',
             'status' => $status,
             'available' => $svc->available(),
             'helperPath' => '/usr/local/sbin/onswitchopensips-fail2ban',
             'q' => $q,
             'query' => $query,
             'allowList' => $svc->allowList(),
+            'allowedIps' => $allowed,
+            'blockedExtra' => $blockedExtra,
             'asrCooldownBlocks' => $asrBlocks,
             'asrUnblockUrl' => url('/settings/system-tools/asr-cooldown/unblock'),
             'result' => [
@@ -98,8 +103,14 @@ final class FirewallController extends BaseController
                 'pages' => $pages,
             ],
             'firewallBase' => self::BASE,
-            'embedded' => true,
+            'embedded' => false,
         ];
+    }
+
+    /** @deprecated Use pageData(); kept so any leftover embed still compiles. */
+    public function tabData(Request $r): array
+    {
+        return $this->pageData($r);
     }
 
     public function unban(Request $r, array $p = []): Response
@@ -202,7 +213,7 @@ final class FirewallController extends BaseController
 
     private function firewallReturnPath(Request $r): string
     {
-        $q = ['tab' => 'firewall'];
+        $q = [];
         $search = trim((string) $r->input('return_q', $r->query('q', '')));
         $page = (int) $r->input('return_page', $r->query('page', 1));
         if ($search !== '') {
@@ -211,7 +222,7 @@ final class FirewallController extends BaseController
         if ($page > 1) {
             $q['page'] = (string) $page;
         }
-        return '/settings/system-tools?' . http_build_query($q);
+        return self::BASE . ($q !== [] ? ('?' . http_build_query($q)) : '');
     }
 
     /** Prefer uploaded .txt/.csv; fall back to textarea body. */

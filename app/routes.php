@@ -443,7 +443,7 @@ $router->group('', ['auth', 'tenant', 'features', 'csrf'], function (Router $r) 
     $r->post('/settings/webrtc', [$webrtc, 'enable'], [$STAFF]);
     $r->post('/settings/webrtc/stop', [$webrtc, 'disable'], [$STAFF]);
     $fw = new FirewallController();
-    $r->get('/settings/firewall', [$fw, 'index'], [$STAFF]); // redirects → System Tools → Firewall
+    $r->get('/settings/firewall', [$fw, 'index'], [$STAFF]);
     $r->get('/settings/firewall/export', [$fw, 'export'], [$STAFF]);
     $r->post('/settings/firewall/unban', [$fw, 'unban'], [$STAFF]);
     $r->post('/settings/firewall/ban', [$fw, 'ban'], [$STAFF]);

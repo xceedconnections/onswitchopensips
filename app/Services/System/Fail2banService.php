@@ -461,6 +461,127 @@ final class Fail2banService
     }
 
     /**
+     * Live allow + extra block inventory (peers, trunks, ignoreip, UFW, ASR).
+     *
+     * @return array{
+     *   allowed:list<array{ip:string,source:string,label:string}>,
+     *   blocked:list<array{ip:string,source:string,label:string}>
+     * }
+     */
+    public function inventory(): array
+    {
+        $allowed = [];
+        $blocked = [];
+        if ($this->available()) {
+            [$code, $out] = $this->run(['inventory']);
+            if ($code === 0 && str_contains($out, 'kind=')) {
+                foreach (preg_split('/^---\s*$/m', $out) ?: [] as $block) {
+                    $kv = $this->parseKv($block);
+                    $kind = strtolower((string) ($kv['kind'] ?? ''));
+                    $ip = trim((string) ($kv['ip'] ?? ''));
+                    if ($ip === '' || !self::looksLikeIpOrCidr($ip)) {
+                        continue;
+                    }
+                    $row = [
+                        'ip' => $ip,
+                        'source' => (string) ($kv['source'] ?? ''),
+                        'label' => (string) ($kv['label'] ?? ''),
+                    ];
+                    if ($kind === 'allow') {
+                        $allowed[] = $row;
+                    } elseif ($kind === 'block') {
+                        $blocked[] = $row;
+                    }
+                }
+            }
+        }
+        if ($allowed === []) {
+            foreach ($this->allowList() as $ip) {
+                $allowed[] = ['ip' => $ip, 'source' => 'permanent', 'label' => 'Permanent allow'];
+            }
+            foreach ($this->sipPeerFwRows() as $row) {
+                $allowed[] = $row;
+            }
+        }
+        return [
+            'allowed' => self::dedupeIpRows($allowed),
+            'blocked' => self::dedupeIpRows($blocked),
+        ];
+    }
+
+    /**
+     * @return list<array{ip:string,source:string,label:string}>
+     */
+    private function sipPeerFwRows(): array
+    {
+        $helper = '/usr/local/sbin/onswitchopensips-sip-peer-fw';
+        if (!is_file($helper)) {
+            return [];
+        }
+        $out = [];
+        $code = 0;
+        exec('sudo -n ' . escapeshellarg($helper) . ' list 2>&1', $out, $code);
+        if ($code !== 0) {
+            return [];
+        }
+        $rows = [];
+        foreach ($out as $line) {
+            $line = trim((string) $line);
+            if (preg_match('/^user=(\S+)\s+ips=(\S+)/', $line, $m)) {
+                foreach (explode(',', $m[2]) as $ip) {
+                    $ip = trim($ip);
+                    if (self::looksLikeIpOrCidr($ip)) {
+                        $rows[] = ['ip' => $ip, 'source' => 'peer:' . $m[1], 'label' => 'SIP peer ' . $m[1]];
+                    }
+                }
+            } elseif (preg_match('/^trunk=(\S+)\s+ips=(\S+)/', $line, $m)) {
+                foreach (explode(',', $m[2]) as $ip) {
+                    $ip = trim($ip);
+                    if (self::looksLikeIpOrCidr($ip)) {
+                        $rows[] = ['ip' => $ip, 'source' => 'trunk:' . $m[1], 'label' => 'SIP trunk ' . $m[1]];
+                    }
+                }
+            }
+        }
+        return $rows;
+    }
+
+    public static function looksLikeIpOrCidr(string $ip): bool
+    {
+        if (filter_var($ip, FILTER_VALIDATE_IP)) {
+            return true;
+        }
+        return (bool) preg_match('#^[0-9a-fA-F:.]+/\d{1,3}$#', $ip);
+    }
+
+    /**
+     * @param list<array{ip:string,source:string,label:string}> $rows
+     * @return list<array{ip:string,source:string,label:string}>
+     */
+    private static function dedupeIpRows(array $rows): array
+    {
+        $seen = [];
+        $out = [];
+        foreach ($rows as $row) {
+            $ip = (string) ($row['ip'] ?? '');
+            if ($ip === '' || isset($seen[$ip])) {
+                if ($ip !== '' && isset($seen[$ip])) {
+                    $idx = $seen[$ip];
+                    $label = trim((string) ($row['label'] ?? ''));
+                    if ($label !== '' && !str_contains((string) $out[$idx]['label'], $label)) {
+                        $out[$idx]['label'] = trim($out[$idx]['label'] . ' · ' . $label, ' ·');
+                    }
+                }
+                continue;
+            }
+            $seen[$ip] = count($out);
+            $out[] = $row;
+        }
+        usort($out, static fn (array $a, array $b): int => strnatcasecmp($a['ip'], $b['ip']));
+        return $out;
+    }
+
+    /**
      * Permanent allowlist (fail2ban ignoreip) — never auto-banned until removed.
      *
      * @return list<string>

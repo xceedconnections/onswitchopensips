@@ -205,6 +205,7 @@ if ($user) {
         '/callerid-groups' => 'bi-person-vcard',
         '/dnc' => 'bi-slash-circle',
         '/settings/system-tools' => 'bi-tools',
+        '/settings/firewall' => 'bi-bricks',
         '/settings/backup' => 'bi-cloud-arrow-down',
         '/settings/payments' => 'bi-credit-card-2-front',
         '/settings/chatbox' => 'bi-chat-dots',

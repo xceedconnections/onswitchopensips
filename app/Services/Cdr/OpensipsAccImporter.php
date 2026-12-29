@@ -238,15 +238,28 @@ final class OpensipsAccImporter
                 }
                 continue;
             }
-            try {
-                $ins->execute([json_encode($payload, JSON_THROW_ON_ERROR), 'opensips_' . $table]);
-                $this->recordAttemptLeg($payload);
-                $n++;
-                if ($id > $maxId) {
-                    $maxId = $id;
+            $queuedOk = false;
+            $lastErr = '';
+            for ($attempt = 0; $attempt < 4; $attempt++) {
+                try {
+                    $ins->execute([json_encode($payload, JSON_THROW_ON_ERROR), 'opensips_' . $table]);
+                    $this->recordAttemptLeg($payload);
+                    $n++;
+                    if ($id > $maxId) {
+                        $maxId = $id;
+                    }
+                    $queuedOk = true;
+                    break;
+                } catch (\Throwable $e) {
+                    $lastErr = $e->getMessage();
+                    if (!str_contains($lastErr, '1213') && !str_contains($lastErr, 'Deadlock')) {
+                        break;
+                    }
+                    usleep(40_000 * ($attempt + 1));
                 }
-            } catch (\Throwable $e) {
-                error_log('[onswitchopensips] opensips acc queue: ' . $e->getMessage());
+            }
+            if (!$queuedOk) {
+                error_log('[onswitchopensips] opensips acc queue: ' . $lastErr);
                 break;
             }
         }
@@ -322,12 +335,25 @@ final class OpensipsAccImporter
                 if ($this->isDisabledSipPayload($payload)) {
                     continue;
                 }
-                try {
-                    $ins->execute([json_encode($payload, JSON_THROW_ON_ERROR), 'opensips_' . $table]);
-                    $this->recordAttemptLeg($payload);
-                    $queued++;
-                } catch (\Throwable $e) {
-                    error_log('[onswitchopensips] opensips 401 queue: ' . $e->getMessage());
+                $queuedOk = false;
+                $lastErr = '';
+                for ($attempt = 0; $attempt < 4; $attempt++) {
+                    try {
+                        $ins->execute([json_encode($payload, JSON_THROW_ON_ERROR), 'opensips_' . $table]);
+                        $this->recordAttemptLeg($payload);
+                        $queued++;
+                        $queuedOk = true;
+                        break;
+                    } catch (\Throwable $e) {
+                        $lastErr = $e->getMessage();
+                        if (!str_contains($lastErr, '1213') && !str_contains($lastErr, 'Deadlock')) {
+                            break;
+                        }
+                        usleep(40_000 * ($attempt + 1));
+                    }
+                }
+                if (!$queuedOk) {
+                    error_log('[onswitchopensips] opensips 401 queue: ' . $lastErr);
                     break;
                 }
             }

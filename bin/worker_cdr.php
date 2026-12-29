@@ -133,7 +133,7 @@ $cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $
     if ($accImporter !== null) {
         try {
             $pulledTotal = 0;
-            for ($round = 0; $round < 5; $round++) {
+            for ($round = 0; $round < 25; $round++) {
                 $pulled = $accImporter->import($limit);
                 $pulledTotal += $pulled;
                 if ($pulled <= 0) {

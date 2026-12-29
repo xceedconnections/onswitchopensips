@@ -81,7 +81,7 @@ $action = $isEdit
 
     <?php if ($showFeatureGrants): ?>
     <div class="os-form-section-kicker mb-2">Allowed menus</div>
-    <p class="small text-muted mb-3">Only features you can use (and that Access has enabled) appear here. Nested tab rows (e.g. System Tools → Firewall) can be granted individually. Unchecked items are hidden and blocked by URL.</p>
+    <p class="small text-muted mb-3">Only features you can use (and that Access has enabled) appear here. Nested tab rows (e.g. System Tools → Disk Clean) can be granted individually. Unchecked items are hidden and blocked by URL.</p>
 
     <?php if ($featureGroups === []): ?>
         <div class="alert alert-warning">No assignable menus are available. Ask the vendor to enable features under Settings → Access.</div>

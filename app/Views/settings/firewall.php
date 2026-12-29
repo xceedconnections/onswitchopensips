@@ -2,15 +2,19 @@
 /** @var array $status @var bool $available @var string $helperPath @var string $q @var array $result @var array $query */
 /** @var list<string> $allowList @var bool $embedded @var string $firewallBase */
 /** @var list<array<string,mixed>> $asrCooldownBlocks */
+/** @var list<array{ip:string,source:string,label:string}> $allowedIps */
+/** @var list<array{ip:string,source:string,label:string}> $blockedExtra */
 $s = $status ?? [];
 $available = !empty($available);
 $q = (string) ($q ?? '');
-$result = $result ?? ['total' => 0, 'page' => 1, 'pages' => 1, 'perPage' => 10];
+$result = $result ?? ['total' => 0, 'page' => 1, 'pages' => 1, 'perPage' => 100];
 $query = $query ?? [];
 $allowList = is_array($allowList ?? null) ? $allowList : [];
+$allowedIps = is_array($allowedIps ?? null) ? $allowedIps : [];
+$blockedExtra = is_array($blockedExtra ?? null) ? $blockedExtra : [];
 $asrCooldownBlocks = is_array($asrCooldownBlocks ?? null) ? $asrCooldownBlocks : [];
 $embedded = !empty($embedded);
-$firewallBase = (string) ($firewallBase ?? url('/settings/system-tools?tab=firewall'));
+$firewallBase = (string) ($firewallBase ?? url('/settings/firewall'));
 $jails = $s['jails'] ?? [];
 $sip = $jails['opensips-auth'] ?? [
     'label' => 'SIP auth', 'enabled' => !empty($s['enabled']), 'maxretry' => $s['maxretry'] ?? '5',
@@ -25,8 +29,15 @@ $portal = $jails['onswitchopensips-portal'] ?? [
 $entries = $s['ban_entries'] ?? [];
 $details = $s['ban_details'] ?? [];
 $bannedTotal = (int) ($result['total'] ?? count($entries));
-$refreshQs = $query !== [] ? ('?' . http_build_query($query)) : '?tab=firewall';
-$listUrl = url('/settings/system-tools' . $refreshQs);
+$refreshQs = $query !== [] ? ('?' . http_build_query($query)) : '';
+$listUrl = url('/settings/firewall' . $refreshQs);
+$asrIpCount = 0;
+foreach ($asrCooldownBlocks as $b) {
+    if (trim((string) ($b['blocked_ip'] ?? '')) !== '') {
+        $asrIpCount++;
+    }
+}
+$blockedNow = (int) ($s['currently_banned'] ?? count($entries)) + $asrIpCount;
 ?>
 <?php if (!$embedded): ?>
 <div class="os-page-head">
@@ -62,8 +73,8 @@ $listUrl = url('/settings/system-tools' . $refreshQs);
     <div class="os-dash-grid os-dash-kpis mb-3">
         <div class="os-kpi os-kpi--teal"><div class="lbl">SIP jail</div><div class="val"><?= !empty($sip['enabled']) ? 'On' : 'Off' ?></div><div class="sub">OpenSIPS · UDP/TCP <?= e((string) ($sip['sip_port'] ?? '5060')) ?></div></div>
         <div class="os-kpi os-kpi--blue"><div class="lbl">Portal jail</div><div class="val"><?= !empty($portal['enabled']) ? 'On' : 'Off' ?></div><div class="sub">onswitchopensips-portal · HTTP/S</div></div>
-        <div class="os-kpi os-kpi--amber"><div class="lbl">Banned now</div><div class="val"><?= e((string) ($s['currently_banned'] ?? count($entries))) ?></div><div class="sub">active blocks</div></div>
-        <div class="os-kpi os-kpi--violet"><div class="lbl">Permanent allow</div><div class="val"><?= e((string) count($allowList)) ?></div><div class="sub">never auto-banned</div></div>
+        <div class="os-kpi os-kpi--amber"><div class="lbl">Blocked now</div><div class="val"><?= e((string) $blockedNow) ?></div><div class="sub">fail2ban + ASR DENY</div></div>
+        <div class="os-kpi os-kpi--violet"><div class="lbl">Allowed IPs</div><div class="val"><?= e((string) count($allowedIps)) ?></div><div class="sub"><?= e((string) count($allowList)) ?> permanent · peers/trunks/server</div></div>
     </div>
 <?php endif; ?>
 
@@ -167,7 +178,7 @@ $listUrl = url('/settings/system-tools' . $refreshQs);
                 </div>
             </form>
             <?php if ($allowList === []): ?>
-                <div class="small text-muted">No permanent allow IPs yet.</div>
+                <div class="small text-muted mb-3">No permanent allow IPs yet.</div>
             <?php else: ?>
                 <ul class="list-group list-group-flush">
                     <?php foreach ($allowList as $aip): ?>
@@ -181,6 +192,35 @@ $listUrl = url('/settings/system-tools' . $refreshQs);
                         </li>
                     <?php endforeach; ?>
                 </ul>
+            <?php endif; ?>
+        </div>
+
+        <div class="os-panel p-3 mb-3">
+            <h2 class="h6 mb-1">Allowed SIP / system IPs</h2>
+            <p class="small text-muted mb-3">
+                Live allow list from fail2ban ignore, SIP peers, trunks, and UFW. These IPs are permitted on the switch even when they are not on the permanent list.
+            </p>
+            <?php if ($allowedIps === []): ?>
+                <div class="small text-muted">No allowed SIP or system IPs found.</div>
+            <?php else: ?>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead>
+                        <tr>
+                            <th>IP</th>
+                            <th>Why allowed</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <?php foreach ($allowedIps as $arow): ?>
+                            <tr>
+                                <td class="os-mono"><?= e((string) ($arow['ip'] ?? '')) ?></td>
+                                <td class="small"><?= e((string) ($arow['label'] ?? $arow['source'] ?? '')) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
             <?php endif; ?>
         </div>
 
@@ -267,8 +307,7 @@ $listUrl = url('/settings/system-tools' . $refreshQs);
                     <span class="fw-semibold">Currently banned <span class="text-muted fw-normal">(<?= e((string) $bannedTotal) ?>)</span></span>
                     <a class="btn btn-outline-secondary btn-sm" href="<?= e($listUrl) ?>"><i class="bi bi-arrow-clockwise"></i></a>
                 </div>
-                <form method="get" action="<?= e(url('/settings/system-tools')) ?>" class="row g-2 align-items-end">
-                    <input type="hidden" name="tab" value="firewall">
+                <form method="get" action="<?= e(url('/settings/firewall')) ?>" class="row g-2 align-items-end">
                     <div class="col">
                         <label class="form-label small mb-0" for="ban_q">Search IP</label>
                         <input class="form-control form-control-sm" type="search" id="ban_q" name="q" value="<?= e($q) ?>" placeholder="e.g. 1.2.3.4" autocomplete="off">
@@ -276,7 +315,7 @@ $listUrl = url('/settings/system-tools' . $refreshQs);
                     <div class="col-auto">
                         <button type="submit" class="btn btn-outline-secondary btn-sm">Search</button>
                         <?php if ($q !== ''): ?>
-                            <a class="btn btn-link btn-sm" href="<?= e(url('/settings/system-tools?tab=firewall')) ?>">Clear</a>
+                            <a class="btn btn-link btn-sm" href="<?= e(url('/settings/firewall')) ?>">Clear</a>
                         <?php endif; ?>
                     </div>
                 </form>
@@ -346,11 +385,46 @@ $listUrl = url('/settings/system-tools' . $refreshQs);
                     <?php endforeach; ?>
                 </div>
                 <?php
-                $listBase = '/settings/system-tools';
+                $listBase = '/settings/firewall';
                 include __DIR__ . '/../partials/pagination.php';
                 ?>
             <?php endif; ?>
         </div>
+        <?php
+        $extraBlocks = [];
+        $seenBan = [];
+        foreach ($entries as $be) {
+            $seenBan[(string) ($be['ip'] ?? '')] = true;
+        }
+        foreach ($blockedExtra as $bx) {
+            $bip = (string) ($bx['ip'] ?? '');
+            if ($bip === '' || isset($seenBan[$bip])) {
+                continue;
+            }
+            if (str_starts_with((string) ($bx['source'] ?? ''), 'fail2ban:')) {
+                continue;
+            }
+            $extraBlocks[] = $bx;
+        }
+        ?>
+        <?php if ($extraBlocks !== []): ?>
+            <div class="os-panel overflow-hidden mt-3">
+                <div class="px-3 py-2 border-bottom fw-semibold">Other blocked IPs <span class="text-muted fw-normal">(<?= e((string) count($extraBlocks)) ?>)</span></div>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead><tr><th>IP</th><th>Reason</th></tr></thead>
+                        <tbody>
+                        <?php foreach ($extraBlocks as $bx): ?>
+                            <tr>
+                                <td class="os-mono"><?= e((string) ($bx['ip'] ?? '')) ?></td>
+                                <td class="small"><?= e((string) ($bx['label'] ?? $bx['source'] ?? '')) ?></td>
+                            </tr>
+                        <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        <?php endif; ?>
         <p class="small text-muted mt-2 mb-0">Helper: <code><?= e($helperPath) ?></code> · CAPTCHA + fail2ban protect portal login; SIP digest failures ban on 5060</p>
     </div>
 </div>
