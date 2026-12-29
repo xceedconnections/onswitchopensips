@@ -38,7 +38,7 @@ $loop = in_array('--loop', $argv, true);
 $noImport = in_array('--no-import', $argv, true);
 $importOnly = in_array('--import-only', $argv, true);
 // Keep ingest ahead of live INVITE rate so every switch call lands in portal CDRs.
-$limit = 400;
+$limit = 800;
 foreach ($argv as $a) {
     if (preg_match('/^--limit=(\d{1,5})$/', $a, $m)) {
         $limit = max(1, (int) $m[1]);

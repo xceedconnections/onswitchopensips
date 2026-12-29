@@ -28,6 +28,10 @@ final class OpensipsProvisioner
     /** True when dlg_list returned an explicit empty dialog set (safe to wipe DB zombies). */
     private bool $miDialogsEmptyConfirmed = false;
 
+    /** @var array<string,array<string,mixed>>|null */
+    private ?array $registeredContactsCache = null;
+    private int $registeredContactsCacheAt = 0;
+
     public function __construct(
         private ?PDO $osDb,
         private string $miUrl = '',
@@ -2498,6 +2502,9 @@ final class OpensipsProvisioner
      */
     public function registeredContacts(): array
     {
+        if ($this->registeredContactsCache !== null && (time() - $this->registeredContactsCacheAt) < 5) {
+            return $this->registeredContactsCache;
+        }
         $fromMi = $this->registeredContactsFromMi();
         $fromSql = $this->registeredContactsFromSql();
         // Union of SQL write-through + live MI — either source with a future expiry counts.
@@ -2514,6 +2521,8 @@ final class OpensipsProvisioner
                 $out[$u]['latency_ms'] = (int) $info['latency_ms'];
             }
         }
+        $this->registeredContactsCache = $out;
+        $this->registeredContactsCacheAt = time();
         return $out;
     }
 

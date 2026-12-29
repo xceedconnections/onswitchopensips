@@ -18,6 +18,12 @@ final class OpensipsAccImporter
     private static bool $attemptLegsReady = false;
     /** @var array<string, list<string>> */
     private static array $tableColumns = [];
+    /** @var array<string, ?string> */
+    private array $ipUserCache = [];
+    /** @var array<string, bool> */
+    private array $sipExistsCache = [];
+    /** @var array<string, bool> */
+    private array $sipDisabledCache = [];
 
     public function __construct(
         private PDO $portalDb,
@@ -553,7 +559,7 @@ final class OpensipsAccImporter
         }
         // ViciDial / IP ACL: From=CallerID and src_user empty or phone → resolve via REGISTER contact IP
         if ($username === null || (self::looksLikePhone((string) $username) && !$this->sipUsernameExists((string) $username))) {
-            $byIp = $sourceIp !== '' ? $this->opensips->usernameBySourceIp($sourceIp) : null;
+            $byIp = $sourceIp !== '' ? $this->usernameBySourceIpCached($sourceIp) : null;
             if ($byIp !== null && $byIp !== '') {
                 $username = $byIp;
             }
@@ -906,15 +912,28 @@ final class OpensipsAccImporter
         }
     }
 
+    private function usernameBySourceIpCached(string $ip): ?string
+    {
+        if (!array_key_exists($ip, $this->ipUserCache)) {
+            $this->ipUserCache[$ip] = $this->opensips->usernameBySourceIp($ip);
+        }
+        return $this->ipUserCache[$ip];
+    }
+
     private function sipUsernameExists(string $username): bool
     {
+        if (array_key_exists($username, $this->sipExistsCache)) {
+            return $this->sipExistsCache[$username];
+        }
         try {
             $st = $this->portalDb->prepare('SELECT 1 FROM sip_accounts WHERE username = ? LIMIT 1');
             $st->execute([$username]);
-            return (bool) $st->fetchColumn();
+            $ok = (bool) $st->fetchColumn();
         } catch (\Throwable) {
-            return false;
+            $ok = false;
         }
+        $this->sipExistsCache[$username] = $ok;
+        return $ok;
     }
 
     /** @param array<string,mixed> $payload */
@@ -927,14 +946,19 @@ final class OpensipsAccImporter
         if ($u === '') {
             return false;
         }
+        if (array_key_exists($u, $this->sipDisabledCache)) {
+            return $this->sipDisabledCache[$u];
+        }
         try {
             $st = $this->portalDb->prepare("SELECT status FROM sip_accounts WHERE username = ? LIMIT 1");
             $st->execute([$u]);
             $status = $st->fetchColumn();
-            return $status !== false && strtolower((string) $status) !== 'active';
+            $disabled = $status !== false && strtolower((string) $status) !== 'active';
         } catch (\Throwable) {
-            return false;
+            $disabled = false;
         }
+        $this->sipDisabledCache[$u] = $disabled;
+        return $disabled;
     }
 
     private function soleActiveSipUsername(): ?string
