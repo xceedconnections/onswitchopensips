@@ -71,6 +71,12 @@ backend() {
 mkdir -p "$STATE_DIR" "$TRUNK_STATE_DIR"
 chmod 0750 "$STATE_DIR" "$TRUNK_STATE_DIR" 2>/dev/null || true
 
+# Serialize UFW numbered deletes so a portal save cannot race the 1-minute cron.
+LOCK_FILE=/var/lock/onswitchopensips-sip-peer-fw.lock
+mkdir -p /var/lock
+exec 9>"$LOCK_FILE"
+flock -w 45 9 || die "firewall helper busy"
+
 state_file() { echo "$STATE_DIR/$(safe_user "$1").env"; }
 trunk_state_file() { echo "$TRUNK_STATE_DIR/$(safe_trunk "$1").env"; }
 
