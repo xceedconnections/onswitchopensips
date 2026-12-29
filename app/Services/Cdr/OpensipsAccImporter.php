@@ -55,6 +55,30 @@ final class OpensipsAccImporter
         return $queued;
     }
 
+    /** True when OpenSIPS has written ACC / missed_calls rows the importer has not consumed yet. */
+    public function hasNewAccountingRows(): bool
+    {
+        if (!$this->opensips->enabled()) {
+            return false;
+        }
+        $os = $this->opensips->pdo();
+        if ($os === null) {
+            return false;
+        }
+        $this->ensureStateTable();
+        foreach (['acc', 'missed_calls'] as $table) {
+            try {
+                $max = (int) $os->query('SELECT MAX(id) FROM `' . $table . '`')->fetchColumn();
+                if ($max > $this->lastId($table)) {
+                    return true;
+                }
+            } catch (\Throwable) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Queue INVITEs that stopped at digest 401 with no later ACC/missed response.
      * Run once per worker cycle — the scan used to sit inside every import round and stall catch-up.

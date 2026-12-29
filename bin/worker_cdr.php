@@ -12,7 +12,7 @@ declare(strict_types=1);
  * Same maths as single ingest. Set system_settings cdr_ingest_commit_batch=1 to disable batching.
  *
  *   php bin/worker_cdr.php            process once and exit (use Windows Task Scheduler / cron)
- *   php bin/worker_cdr.php --loop     poll every 2 seconds
+ *   php bin/worker_cdr.php --loop     import as soon as OpenSIPS writes acc / missed_calls
  *   php bin/worker_cdr.php --limit=400
  *   php bin/worker_cdr.php --loop --no-import     drain queue only
  *   php bin/worker_cdr.php --loop --import-only   ACC → queue only
@@ -121,32 +121,58 @@ $flushCommitChunk = static function (array $chunk) use ($ingest, $pdo): int {
     }
 };
 
-$cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $spool, $accImporter, $commitBatch, $flushCommitChunk, $importOnly): int {
+$lastChallengeAt = 0;
+$lastReclaimAt = 0;
+$lastExpireAt = 0;
+$lastPurgeAt = 0;
+$cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $spool, $accImporter, $commitBatch, $flushCommitChunk, $importOnly, &$lastChallengeAt, &$lastReclaimAt, &$lastExpireAt, &$lastPurgeAt): int {
     $done = 0;
     // Portal date-range delete writes this lock so ingest cannot recreate rows mid-purge.
     if (\Onswitchopensips\Services\Cdr\CdrSearchService::bulkDeletePaused()) {
         return 0;
     }
-    // Reservations expire rarely — every ~15s in loop mode, not every tick.
-    if ($cycleNum % 8 === 0) {
+    $now = time();
+    // Reservations expire rarely — not on every ACC poll.
+    if ($now - $lastExpireAt >= 15) {
         $prepaid->expireStale();
+        $lastExpireAt = $now;
+    }
+
+    $hasSpool = (glob($spool . '/*.json') ?: []) !== [];
+    $hasQueue = false;
+    try {
+        $hasQueue = (bool) $pdo->query("SELECT 1 FROM cdr_ingest_queue WHERE status IN ('pending','processing') LIMIT 1")->fetchColumn();
+    } catch (\Throwable) {
+        $hasQueue = true;
+    }
+    $hasNewAcc = $accImporter !== null && $accImporter->hasNewAccountingRows();
+    $needChallenge = $accImporter !== null && ($now - $lastChallengeAt >= 1);
+    // Idle fast-path: nothing new in ACC, queue, or spool — wait for the next INSERT.
+    if (!$hasSpool && !$hasQueue && !$hasNewAcc && !$needChallenge) {
+        return 0;
     }
 
     // Import OpenSIPS accounting rows into the portal CDR queue when the opensips DB is configured.
     // Several pull rounds per cycle so a busy switch does not leave CDRs hours behind.
-    if ($accImporter !== null) {
+    if ($accImporter !== null && ($hasNewAcc || $needChallenge)) {
         try {
             $pulledTotal = 0;
-            for ($round = 0; $round < 25; $round++) {
-                $pulled = $accImporter->import($limit);
-                $pulledTotal += $pulled;
-                if ($pulled <= 0) {
-                    break;
+            if ($hasNewAcc) {
+                for ($round = 0; $round < 25; $round++) {
+                    $pulled = $accImporter->import($limit);
+                    $pulledTotal += $pulled;
+                    if ($pulled <= 0) {
+                        break;
+                    }
                 }
             }
-            $pulledTotal += $accImporter->importHeldChallenges(min(400, max(80, $limit)));
+            if ($needChallenge) {
+                $pulledTotal += $accImporter->importHeldChallenges(min(400, max(80, $limit)));
+                $lastChallengeAt = $now;
+            }
             if ($pulledTotal > 0) {
                 echo gmdate('c') . " queued {$pulledTotal} OpenSIPS acc row(s)\n";
+                $hasQueue = true;
             }
         } catch (\Throwable $e) {
             fwrite(STDERR, 'opensips acc import: ' . $e->getMessage() . "\n");
@@ -159,15 +185,22 @@ $cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $
 
     $processLimit = min(2000, max($limit, $limit * 5));
     // Claim rows so a second drain worker cannot ingest the same queue id.
-    $staleBefore = time() - 20;
-    $pdo->exec(
-        "UPDATE cdr_ingest_queue SET status = 'pending', last_error = NULL
-         WHERE status = 'processing' AND (
-            last_error IS NULL
-            OR last_error NOT LIKE 'claim:%'
-            OR CAST(SUBSTRING(last_error, 7) AS UNSIGNED) < " . (int) $staleBefore . '
-         )'
-    );
+    if ($now - $lastReclaimAt >= 2) {
+        $staleBefore = $now - 20;
+        $pdo->exec(
+            "UPDATE cdr_ingest_queue SET status = 'pending', last_error = NULL
+             WHERE status = 'processing' AND (
+                last_error IS NULL
+                OR last_error NOT LIKE 'claim:%'
+                OR CAST(SUBSTRING(last_error, 7) AS UNSIGNED) < " . (int) $staleBefore . '
+             )'
+        );
+        $lastReclaimAt = $now;
+        $hasQueue = true;
+    }
+    if (!$hasQueue && !$hasSpool) {
+        return $done;
+    }
     $claimStamp = 'claim:' . time();
     $pdo->beginTransaction();
     try {
@@ -238,7 +271,8 @@ $cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $
     }
 
     // Legacy done/failed purge — rare; empty DELETE every tick still burns InnoDB.
-    if ($cycleNum % 30 === 0) {
+    if ($now - $lastPurgeAt >= 30) {
+        $lastPurgeAt = $now;
         try {
             $purged = $pdo->exec(
                 "DELETE FROM cdr_ingest_queue WHERE status IN ('done','failed') ORDER BY id ASC LIMIT 2000"
@@ -296,16 +330,20 @@ $cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $
 };
 
 $cycleNum = 0;
+$lastIdleLogAt = 0;
 do {
     $n = $cycle($cycleNum);
-    echo gmdate('c') . " processed {$n} CDR(s) (commit_batch={$commitBatch})\n";
     $cycleNum++;
+    if ($n > 0) {
+        echo gmdate('c') . " processed {$n} CDR(s) (commit_batch={$commitBatch})\n";
+    } elseif (time() - $lastIdleLogAt >= 30) {
+        echo gmdate('c') . " processed 0 CDR(s) (commit_batch={$commitBatch})\n";
+        $lastIdleLogAt = time();
+    }
     if ($loop) {
-        // Poll quickly so a new ACC row is in portal CDR within a second of the INVITE.
-        if ($n > 0) {
-            usleep(40_000); // 40ms
-        } else {
-            usleep(200_000); // 200ms
+        // New ACC rows are imported on the next 15ms poll; if this cycle wrote CDRs, loop immediately.
+        if ($n <= 0) {
+            usleep(15_000);
         }
     }
 } while ($loop);
