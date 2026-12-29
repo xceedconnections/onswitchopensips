@@ -13,7 +13,7 @@ declare(strict_types=1);
  *
  *   php bin/worker_cdr.php            process once and exit (use Windows Task Scheduler / cron)
  *   php bin/worker_cdr.php --loop     poll every 2 seconds
- *   php bin/worker_cdr.php --limit=240
+ *   php bin/worker_cdr.php --limit=400
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -34,7 +34,7 @@ use Onswitchopensips\Services\Settings\SettingsService;
 
 $loop = in_array('--loop', $argv, true);
 // Keep ingest ahead of live INVITE rate so every switch call lands in portal CDRs.
-$limit = 240;
+$limit = 400;
 foreach ($argv as $a) {
     if (preg_match('/^--limit=(\d{1,5})$/', $a, $m)) {
         $limit = max(1, (int) $m[1]);
@@ -130,7 +130,7 @@ $cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $
         }
     }
 
-    $processLimit = min(500, max($limit, $limit * 2));
+    $processLimit = min(800, max($limit, $limit * 2));
     $rows = $pdo->query("SELECT id, payload, source FROM cdr_ingest_queue WHERE status = 'pending' ORDER BY id LIMIT " . (int) $processLimit)->fetchAll();
     /** @var list<array{queue_id:?int,plan:array<string,mixed>}> $chunk */
     $chunk = [];

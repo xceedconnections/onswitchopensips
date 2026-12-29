@@ -203,6 +203,16 @@ final class OpensipsAccImporter
         $n = 0;
         foreach ($rows as $row) {
             $id = (int) ($row['id'] ?? 0);
+            $rawCallid = trim((string) ($row['callid'] ?? ''));
+            $rawCode = (int) ($row['sip_code'] ?? $row['sip_status'] ?? 0);
+            $age = $this->rowAgeSeconds($row, $now);
+            // Decide from ACC columns first so 401/missed copies skip the expensive mapRow lookups.
+            if ($rawCallid !== '' && !self::shouldQueueAccountingRow($table, $rawCode, $rawCallid, $age, $finalCallIds, $accCallIds)) {
+                if ($id > $maxId) {
+                    $maxId = $id;
+                }
+                continue;
+            }
             $payload = $this->mapRow($row, $table);
             if ($payload === null) {
                 // Skip non-INVITE / closed / empty Call-ID rows so later INVITEs still import.
@@ -214,9 +224,7 @@ final class OpensipsAccImporter
             }
             $sipCode = (int) ($payload['sip_response'] ?? 0);
             $callid = (string) ($payload['sip_call_id'] ?? '');
-            $age = $this->rowAgeSeconds($row, $now);
             if (!self::shouldQueueAccountingRow($table, $sipCode, $callid, $age, $finalCallIds, $accCallIds)) {
-                $this->recordAttemptLeg($payload);
                 if ($id > $maxId) {
                     $maxId = $id;
                 }
