@@ -47,8 +47,17 @@ final class HostMetricsService
             'net_rx_mbps' => $rxMbps,
             'net_tx_mbps' => $txMbps,
             'net_iface' => $iface,
-            'sampled_at' => gmdate('Y-m-d H:i:s') . ' UTC',
+            'sampled_at' => self::viewerClock(),
         ];
+    }
+
+    /** Current instant in the signed-in user's timezone (storage remains UTC). */
+    public static function viewerClock(): string
+    {
+        $tz = function_exists('user_timezone') ? user_timezone() : 'UTC';
+        $utc = gmdate('Y-m-d H:i:s');
+        return \Onswitchopensips\Support\Timezone::format($utc, $tz)
+            . ' (' . \Onswitchopensips\Support\Timezone::label($tz) . ')';
     }
 
     private function cpuPercent(int $cores): float

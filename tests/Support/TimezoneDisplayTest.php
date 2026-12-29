@@ -21,4 +21,9 @@ final class TimezoneDisplayTest extends TestCase
     {
         $this->assertSame('Asia/Karachi', Timezone::fromUser(['timezone' => 'Asia/Karachi']));
     }
+
+    public function test_karachi_clock_label(): void
+    {
+        $this->assertSame('Karachi (Pakistan)', Timezone::label('Asia/Karachi'));
+    }
 }

@@ -29,7 +29,7 @@ final class SystemController extends BaseController
             'checks' => $checks,
             'counts' => $counts,
             'php' => PHP_VERSION,
-            'time' => gmdate('Y-m-d H:i:s') . ' UTC',
+            'time' => \Onswitchopensips\Services\System\HostMetricsService::viewerClock(),
             'sipTip' => $sipTip,
         ]);
     }
