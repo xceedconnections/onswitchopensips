@@ -89,6 +89,10 @@ final class IpAuthController extends CrudController
                 App::session()->flash('warning', 'Saved, but OpenSIPS provisioning failed.');
             }
         }
+        try {
+            (new \Onswitchopensips\Services\System\SipFirewallPolicyService($this->db()))->ensure();
+        } catch (\Throwable) {
+        }
         return null;
     }
 
@@ -102,6 +106,10 @@ final class IpAuthController extends CrudController
             } catch (\Throwable) {
                 App::session()->flash('warning', 'Deleted locally, but OpenSIPS deprovisioning failed.');
             }
+        }
+        try {
+            (new \Onswitchopensips\Services\System\SipFirewallPolicyService($this->db()))->ensure();
+        } catch (\Throwable) {
         }
     }
 }

@@ -204,7 +204,7 @@ final class SipUserController extends CrudController
                 'options' => ['active' => 'Active', 'disabled' => 'Inactive'],
                 'list' => true,
                 'default' => 'active',
-                'help' => 'Inactive SIP users cannot register or place calls. Active users follow balance and routing rules.',
+                'help' => 'Inactive SIP users have their IPs blocked at the firewall, so hits never reach the switch and no CDR is recorded. Active users follow balance and routing rules.',
                 'section' => 'Account',
             ],
             [
@@ -921,10 +921,16 @@ final class SipUserController extends CrudController
                 }
             }
 
-            // Firewall: IP peers get allow rules; dynamic (password) opens 5060 world-wide;
-            // IP-only installs lock 5060 to allow-listed peers/trunks + fail2ban.
+            // Firewall: active IP peers are allowed immediately; Inactive SIP users have their IPs denied on 5060.
             try {
-                if ($row['status'] === 'active' && $connMode === 'ip') {
+                $customerOk = true;
+                $cid = (int) ($row['customer_id'] ?? 0);
+                if ($cid > 0) {
+                    $cst = $this->db()->prepare('SELECT status FROM customers WHERE id = ? LIMIT 1');
+                    $cst->execute([$cid]);
+                    $customerOk = \Onswitchopensips\Support\CustomerAccountStatus::allowsDialing((string) $cst->fetchColumn());
+                }
+                if ($row['status'] === 'active' && $customerOk && $connMode === 'ip') {
                     $peerPort = (int) ($row['sip_port'] ?? 5060);
                     $res = $fw->syncMany(
                         (string) $row['username'],

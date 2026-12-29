@@ -92,6 +92,10 @@ final class SignalingFraudService
                         } catch (\Throwable) {
                             // DialInvite still reads live customer.status; allow_calls sync is best-effort.
                         }
+                        try {
+                            (new \Onswitchopensips\Services\System\SipFirewallPolicyService($this->pdo))->ensure();
+                        } catch (\Throwable) {
+                        }
                     }
                 }
             }

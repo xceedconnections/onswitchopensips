@@ -198,7 +198,7 @@ $blockedNow = (int) ($s['currently_banned'] ?? count($entries)) + $asrIpCount;
         <div class="os-panel p-3 mb-3">
             <h2 class="h6 mb-1">Allowed SIP / system IPs</h2>
             <p class="small text-muted mb-3">
-                SIP port 5060 is locked to these IPs: active SIP peers, carrier trunks, live REGISTER contacts, and this server. Unknown sources such as scanners are dropped before OpenSIPS.
+                SIP port 5060 is locked to these IPs: active SIP peers, carrier trunks, live REGISTER contacts, and this server. Inactive users and SIP users have their IPs blocked, so those hits never reach the switch.
             </p>
             <?php if ($allowedIps === []): ?>
                 <div class="small text-muted">No allowed SIP or system IPs found.</div>

@@ -906,6 +906,7 @@ final class DidCatalogService
         }
         try {
             (new SipPeerFirewallService())->remove((string) $account['username']);
+            (new \Onswitchopensips\Services\System\SipFirewallPolicyService($this->pdo))->ensure();
         } catch (\Throwable) {
         }
     }
@@ -1160,16 +1161,7 @@ final class DidCatalogService
             }
         }
         try {
-            $fw = new SipPeerFirewallService();
-            if ($ipMode) {
-                $fw->syncMany(
-                    (string) $row['username'],
-                    SipHosts::parse((string) ($row['sip_host'] ?? '')),
-                    (int) ($row['sip_port'] ?? 5060)
-                );
-            } else {
-                $fw->remove((string) $row['username']);
-            }
+            (new \Onswitchopensips\Services\System\SipFirewallPolicyService($this->pdo))->ensure();
         } catch (\Throwable) {
         }
     }

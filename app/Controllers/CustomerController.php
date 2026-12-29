@@ -83,7 +83,7 @@ final class CustomerController extends CrudController
                 'options' => \Onswitchopensips\Support\CustomerAccountStatus::options(),
                 'list' => true,
                 'default' => 'active',
-                'help' => 'Active = normal dialing. Suspended = reject calls, CDR disposition Suspended. Closed = reject calls with no CDR; portal shows closed lockout.',
+                'help' => 'Active = normal dialing. Suspended or Closed blocks this user’s SIP IPs at the firewall, so hits never reach the switch and no CDR is recorded. Closed also shows the portal lockout.',
                 'section' => 'Billing',
             ],
             ['name' => 'balance', 'label' => 'Balance', 'type' => 'number', 'list' => true, 'list_only' => true, 'section' => 'Billing'],
@@ -735,6 +735,13 @@ final class CustomerController extends CrudController
         }
         // Refresh OpenSIPS allow_calls when prepaid balance / status changes
         OpensipsProvisioner::fromConfig()->refreshAllowCallsForCustomer($id);
+        // Suspended/Closed: drop this customer's SIP IPs from 5060 immediately. Active: put them back.
+        try {
+            (new \Onswitchopensips\Services\System\SipFirewallPolicyService($this->db()))->ensure();
+        } catch (\Throwable $e) {
+            error_log('[onswitchopensips] customer firewall sync: ' . $e->getMessage());
+            App::session()->flash('warning', 'User saved, but SIP firewall update failed.');
+        }
 
         $msg = $res['detail'] . ' Sign in with username or email + portal password.';
         // On create only: Dynamic SIP peer with same username + portal password (admin can edit later).
@@ -1007,6 +1014,14 @@ final class CustomerController extends CrudController
                     $prov->removeSipPeerProfile((string) $s['username']);
                 }
             }
+        } catch (\Throwable) {
+        }
+        try {
+            $fw = new \Onswitchopensips\Services\System\SipPeerFirewallService();
+            foreach ($sipUsers as $s) {
+                $fw->remove((string) ($s['username'] ?? ''));
+            }
+            (new \Onswitchopensips\Services\System\SipFirewallPolicyService($pdo))->ensure();
         } catch (\Throwable) {
         }
 

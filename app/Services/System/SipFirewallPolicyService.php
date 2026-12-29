@@ -6,13 +6,14 @@ namespace Onswitchopensips\Services\System;
 
 use Onswitchopensips\App;
 use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Support\CustomerAccountStatus;
 use Onswitchopensips\Support\SipHosts;
 use PDO;
 
 /**
  * Keep SIP:5060 locked to allow-listed peer/trunk/registered IPs whenever IP peers
- * or carrier trunks exist. Password users are allowed only from their live REGISTER
- * contact IP. World-open 5060 is reserved for password-only installs.
+ * or carrier trunks exist. Inactive SIP users and Suspended/Closed customers have
+ * their IPs removed from the allow list and denied on 5060 immediately.
  */
 final class SipFirewallPolicyService
 {
@@ -25,14 +26,16 @@ final class SipFirewallPolicyService
         return $this->pdo ?? App::db();
     }
 
-    /** True when any active password-based SIP user exists. */
+    /** True when any active password-based SIP user exists on an active customer. */
     public function hasPasswordSipUsers(): bool
     {
         try {
             $n = (int) $this->db()->query(
-                "SELECT COUNT(*) FROM sip_accounts
-                 WHERE status = 'active'
-                   AND LOWER(COALESCE(NULLIF(TRIM(connection_mode), ''), 'dynamic'))
+                "SELECT COUNT(*) FROM sip_accounts s
+                 LEFT JOIN customers c ON c.id = s.customer_id
+                 WHERE s.status = 'active'
+                   AND (c.id IS NULL OR LOWER(COALESCE(c.status, 'active')) = 'active')
+                   AND LOWER(COALESCE(NULLIF(TRIM(s.connection_mode), ''), 'dynamic'))
                        IN ('dynamic', 'password', 'digest')"
             )->fetchColumn();
             return $n > 0;
@@ -41,14 +44,19 @@ final class SipFirewallPolicyService
         }
     }
 
-    /** True when at least one active IP-auth SIP peer is configured. */
+    /** True when at least one signalling-allowed IP-auth SIP peer is configured. */
     public function hasIpAuthPeers(): bool
     {
         try {
             $n = (int) $this->db()->query(
-                "SELECT COUNT(*) FROM sip_accounts
-                 WHERE status = 'active'
-                   AND LOWER(COALESCE(connection_mode, '')) = 'ip'"
+                "SELECT COUNT(*) FROM sip_accounts s
+                 LEFT JOIN customers c ON c.id = s.customer_id
+                 WHERE s.status = 'active'
+                   AND (c.id IS NULL OR LOWER(COALESCE(c.status, 'active')) = 'active')
+                   AND (
+                     LOWER(COALESCE(s.connection_mode, '')) = 'ip'
+                     OR LOWER(TRIM(COALESCE(s.sip_host, 'dynamic'))) NOT IN ('', 'dynamic')
+                   )"
             )->fetchColumn();
             return $n > 0;
         } catch (\Throwable) {
@@ -101,18 +109,41 @@ final class SipFirewallPolicyService
         $fw = new SipPeerFirewallService();
         if ($fw->available()) {
             $fw->purgeLegacy();
+            // Clear old DENY rules first so a re-activated IP can be allowed immediately.
+            $fw->syncDeny([]);
         }
-        $this->reconcilePeers($fw);
+        $keep = [];
+        $deny = [];
+        $this->reconcilePeers($fw, $keep, $deny);
         $trunkIps = $this->reconcileTrunks($fw);
-        $this->reconcileRegistered($fw);
+        foreach ($trunkIps as $ip) {
+            $keep[$ip] = $ip;
+        }
+        $this->reconcileIpEndpoints($fw, $keep, $deny);
+        $this->reconcileRegistered($fw, $keep, $deny);
         $this->pruneCarrierAcl($trunkIps);
+        $denyIps = [];
+        foreach ($deny as $ip) {
+            if ($ip !== '' && !isset($keep[$ip])) {
+                $denyIps[] = $ip;
+            }
+        }
+        if ($fw->available()) {
+            $fw->syncDeny($denyIps);
+        }
     }
 
-    private function reconcilePeers(SipPeerFirewallService $fw): void
+    /**
+     * @param array<string,string> $keep
+     * @param array<string,string> $deny
+     */
+    private function reconcilePeers(SipPeerFirewallService $fw, array &$keep, array &$deny): void
     {
         try {
             $rows = $this->db()->query(
-                'SELECT username, status, sip_host, sip_port, connection_mode FROM sip_accounts'
+                'SELECT s.username, s.status, s.sip_host, s.sip_port, s.connection_mode, c.status AS customer_status
+                 FROM sip_accounts s
+                 LEFT JOIN customers c ON c.id = s.customer_id'
             )->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (\Throwable) {
             return;
@@ -122,14 +153,21 @@ final class SipFirewallPolicyService
             if ($user === '') {
                 continue;
             }
-            $mode = strtolower(trim((string) ($row['connection_mode'] ?? '')));
-            $active = strtolower(trim((string) ($row['status'] ?? ''))) === 'active';
             $ips = SipHosts::parse((string) ($row['sip_host'] ?? ''));
-            if ($active && $mode === 'ip' && $ips !== []) {
+            $mode = strtolower(trim((string) ($row['connection_mode'] ?? '')));
+            $ipPeer = $mode === 'ip' || $ips !== [];
+            $allowed = $this->sipMaySignal($row) && $ipPeer && $ips !== [];
+            if ($allowed) {
                 $port = (int) ($row['sip_port'] ?? 5060);
                 $fw->syncMany($user, $ips, $port > 0 ? $port : 5060);
+                foreach ($ips as $ip) {
+                    $keep[$ip] = $ip;
+                }
             } else {
                 $fw->remove($user);
+                foreach ($ips as $ip) {
+                    $deny[$ip] = $ip;
+                }
             }
         }
     }
@@ -167,15 +205,55 @@ final class SipFirewallPolicyService
         return array_values($all);
     }
 
-    private function reconcileRegistered(SipPeerFirewallService $fw): void
+    /**
+     * @param array<string,string> $keep
+     * @param array<string,string> $deny
+     */
+    private function reconcileIpEndpoints(SipPeerFirewallService $fw, array &$keep, array &$deny): void
     {
-        $keep = [];
+        try {
+            $rows = $this->db()->query(
+                'SELECT e.id, e.ip_address, e.status, c.status AS customer_status
+                 FROM ip_endpoints e
+                 LEFT JOIN customers c ON c.id = e.customer_id'
+            )->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } catch (\Throwable) {
+            return;
+        }
+        foreach ($rows as $row) {
+            $id = (int) ($row['id'] ?? 0);
+            $ip = trim((string) ($row['ip_address'] ?? ''));
+            if ($id <= 0 || !filter_var($ip, FILTER_VALIDATE_IP)) {
+                continue;
+            }
+            $key = 'ipe.' . $id;
+            $endpointActive = strtolower(trim((string) ($row['status'] ?? ''))) === 'active';
+            $customerOk = CustomerAccountStatus::allowsDialing((string) ($row['customer_status'] ?? 'active'));
+            if ($endpointActive && $customerOk) {
+                $fw->syncMany($key, [$ip], 5060);
+                $keep[$ip] = $ip;
+            } else {
+                $fw->remove($key);
+                $deny[$ip] = $ip;
+            }
+        }
+    }
+
+    /**
+     * @param array<string,string> $keep
+     * @param array<string,string> $deny
+     */
+    private function reconcileRegistered(SipPeerFirewallService $fw, array &$keep, array &$deny): void
+    {
+        $keepUsers = [];
+        $allowedUsers = $this->signallingAllowedUsernames();
         try {
             $prov = OpensipsProvisioner::fromConfig();
             $contacts = $prov->enabled() ? $prov->registeredContacts() : [];
         } catch (\Throwable) {
             $contacts = [];
         }
+        $listedIps = $fw->listPeerIps();
         foreach ($contacts as $user => $info) {
             $user = trim((string) $user);
             if ($user === '' || !preg_match('/^[A-Za-z0-9._-]{1,48}$/', $user)) {
@@ -194,15 +272,71 @@ final class SipFirewallPolicyService
             if ($ips === []) {
                 continue;
             }
+            $userKey = strtolower($user);
+            if (empty($allowedUsers[$userKey])) {
+                foreach ($ips as $ip) {
+                    $deny[$ip] = $ip;
+                }
+                $fw->remove('reg.' . $user);
+                continue;
+            }
             $key = 'reg.' . $user;
-            $keep[$key] = true;
+            $keepUsers[$key] = true;
             $fw->syncMany($key, $ips, 5060);
-        }
-        foreach ($fw->listUsers() as $listed) {
-            if (str_starts_with($listed, 'reg.') && empty($keep[$listed])) {
-                $fw->remove($listed);
+            foreach ($ips as $ip) {
+                $keep[$ip] = $ip;
             }
         }
+        foreach ($fw->listUsers() as $listed) {
+            if (!str_starts_with($listed, 'reg.') || !empty($keepUsers[$listed])) {
+                continue;
+            }
+            foreach ($listedIps[$listed] ?? [] as $ip) {
+                $deny[$ip] = $ip;
+            }
+            $fw->remove($listed);
+        }
+    }
+
+    /** @return array<string,true> lowercase usernames that may send SIP */
+    private function signallingAllowedUsernames(): array
+    {
+        $out = [];
+        try {
+            $rows = $this->db()->query(
+                'SELECT s.username, s.status, s.connection_mode, s.sip_host, c.status AS customer_status
+                 FROM sip_accounts s
+                 LEFT JOIN customers c ON c.id = s.customer_id'
+            )->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } catch (\Throwable) {
+            return [];
+        }
+        foreach ($rows as $row) {
+            $user = strtolower(trim((string) ($row['username'] ?? '')));
+            if ($user !== '' && $this->sipMaySignal($row)) {
+                $out[$user] = true;
+            }
+        }
+        return $out;
+    }
+
+    /** @param array<string,mixed> $row */
+    private function sipMaySignal(array $row): bool
+    {
+        if (strtolower(trim((string) ($row['status'] ?? ''))) !== 'active') {
+            return false;
+        }
+        $customerStatus = (string) ($row['customer_status'] ?? 'active');
+        if ($customerStatus !== '' && !CustomerAccountStatus::allowsDialing($customerStatus)) {
+            return false;
+        }
+        $mode = strtolower(trim((string) ($row['connection_mode'] ?? '')));
+        $ips = SipHosts::parse((string) ($row['sip_host'] ?? ''));
+        if ($mode === 'ip' || $ips !== []) {
+            return $ips !== [];
+        }
+        // Password / dynamic users are allowed only after REGISTER adds their contact IP.
+        return true;
     }
 
     /** @param list<string> $trunkIps */

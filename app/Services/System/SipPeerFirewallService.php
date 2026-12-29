@@ -119,8 +119,35 @@ final class SipPeerFirewallService
         return $this->run(['purge-legacy']);
     }
 
+    /**
+     * Replace SIP:5060 DENY rules for inactive user / SIP-user IPs.
+     *
+     * @param list<string> $ips
+     * @return array{ok:bool,detail:string}
+     */
+    public function syncDeny(array $ips): array
+    {
+        $clean = [];
+        foreach ($ips as $ip) {
+            $ip = trim((string) $ip);
+            if (filter_var($ip, FILTER_VALIDATE_IP)) {
+                $clean[] = $ip;
+            }
+        }
+        $clean = array_values(array_unique($clean));
+        return $this->run(['sync-deny', $clean === [] ? '-' : implode(',', $clean)]);
+    }
+
     /** @return list<string> */
     public function listUsers(): array
+    {
+        return array_keys($this->listPeerIps());
+    }
+
+    /**
+     * @return array<string,list<string>> username => IPs
+     */
+    public function listPeerIps(): array
     {
         if (!$this->available()) {
             return [];
@@ -131,13 +158,21 @@ final class SipPeerFirewallService
         if ($code !== 0) {
             return [];
         }
-        $users = [];
+        $peers = [];
         foreach ($out as $line) {
-            if (preg_match('/^user=(\S+)/', trim((string) $line), $m)) {
-                $users[] = $m[1];
+            if (!preg_match('/^user=(\S+)\s+ips=(\S+)/', trim((string) $line), $m)) {
+                continue;
             }
+            $ips = [];
+            foreach (explode(',', $m[2]) as $ip) {
+                $ip = trim($ip);
+                if (filter_var($ip, FILTER_VALIDATE_IP)) {
+                    $ips[] = $ip;
+                }
+            }
+            $peers[$m[1]] = $ips;
         }
-        return $users;
+        return $peers;
     }
 
     /**

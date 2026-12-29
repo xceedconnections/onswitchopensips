@@ -7,6 +7,7 @@
 #   onswitchopensips-sip-peer-fw remove-trunk <trunk_id>
 #   onswitchopensips-sip-peer-fw ensure-mode <open|locked>
 #   onswitchopensips-sip-peer-fw purge-legacy
+#   onswitchopensips-sip-peer-fw sync-deny <ip[,ip2,...]|->
 #   onswitchopensips-sip-peer-fw list
 #
 # locked = deny world SIP; only peer/trunk allow rules
@@ -383,6 +384,31 @@ cmd_ensure_mode() {
   esac
 }
 
+cmd_sync_deny() {
+  local raw="${1:-}" be ip
+  be="$(backend)"
+  case "$be" in
+    ufw)
+      ufw_delete_comment "onswitchopensips-deny-disabled"
+      if [[ -n "$raw" && "$raw" != "-" ]]; then
+        for ip in $(safe_ips "$raw"); do
+          ufw insert 1 deny from "$ip" to any port "$SIP_LISTEN" proto udp comment 'onswitchopensips-deny-disabled' >/dev/null 2>&1 \
+            || ufw deny from "$ip" to any port "$SIP_LISTEN" proto udp comment 'onswitchopensips-deny-disabled' >/dev/null 2>&1 || true
+          ufw insert 1 deny from "$ip" to any port "$SIP_LISTEN" proto tcp comment 'onswitchopensips-deny-disabled' >/dev/null 2>&1 \
+            || ufw deny from "$ip" to any port "$SIP_LISTEN" proto tcp comment 'onswitchopensips-deny-disabled' >/dev/null 2>&1 || true
+        done
+      fi
+      echo "OK ufw deny-disabled sip=${SIP_LISTEN}"
+      ;;
+    firewalld)
+      echo "OK firewalld deny-disabled skipped"
+      ;;
+    *)
+      echo "OK no firewall backend"
+      ;;
+  esac
+}
+
 cmd_purge_legacy() {
   local be
   be="$(backend)"
@@ -429,9 +455,10 @@ case "${1:-}" in
   remove-trunk) shift; cmd_remove_trunk "$@" ;;
   ensure-mode)  shift; cmd_ensure_mode "$@" ;;
   purge-legacy) shift; cmd_purge_legacy "$@" ;;
+  sync-deny)    shift; cmd_sync_deny "$@" ;;
   list)         shift; cmd_list "$@" ;;
   *)
-    echo "usage: $0 {sync|remove|sync-trunk|remove-trunk|ensure-mode|purge-legacy|list}" >&2
+    echo "usage: $0 {sync|remove|sync-trunk|remove-trunk|ensure-mode|purge-legacy|sync-deny|list}" >&2
     exit 2
     ;;
 esac

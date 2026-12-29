@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 /**
- * Cron/CLI: lock SIP:5060 to peer/trunk/registered IPs when IP peers or trunks exist.
- * Password-only installs stay world-open so REGISTER can reach the switch.
+ * Cron/CLI: lock SIP:5060 to active peer/trunk/registered IPs when IP peers or trunks exist.
+ * Inactive users and SIP users have their IPs denied. Password-only installs stay world-open so REGISTER can reach the switch.
  */
 
 $root = dirname(__DIR__);

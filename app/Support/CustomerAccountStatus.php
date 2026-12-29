@@ -49,7 +49,8 @@ final class CustomerAccountStatus
 
     public static function recordsCdrOnBlock(?string $raw): bool
     {
-        // Suspended → CDR with disposition Suspended. Closed → no CDR.
+        // If a packet still reaches OpenSIPS: Suspended → CDR disposition Suspended; Closed → no CDR.
+        // Firewall policy denies Suspended/Closed peer IPs so those hits should not arrive.
         return self::normalize($raw) === self::SUSPENDED;
     }
 
