@@ -42,6 +42,11 @@ final class CdrIngestService
     private array $attributeCache = [];
     private ?CdrIdentityService $identity = null;
     private ?IpEndpointRepository $ipEndpoints = null;
+    private bool $drainPrefetchOn = false;
+    /** @var array<string, ?int> */
+    private array $prefetchKeyIds = [];
+    /** @var array<string, ?array<string,mixed>> */
+    private array $prefetchCallRows = [];
 
     public function __construct(
         private PDO $pdo,
@@ -87,7 +92,7 @@ final class CdrIngestService
             return ['status' => 'invalid', 'errors' => $errors];
         }
         $key = $sourceSystem . ':' . $d['external_key'];
-        $existing = $this->cdrs->findIdByKey($key);
+        $existing = $this->existingIdForKey($key);
         if ($existing !== null) {
             return ['status' => 'duplicate', 'id' => $existing];
         }
@@ -289,13 +294,62 @@ final class CdrIngestService
      */
     private function findCdrByCallId(string $callId): ?array
     {
+        $cid = mb_substr($callId, 0, 190);
+        if ($this->drainPrefetchOn && array_key_exists($cid, $this->prefetchCallRows)) {
+            return $this->prefetchCallRows[$cid];
+        }
         $st = $this->pdo->prepare(
             'SELECT id, disposition, sip_response, customer_charge, carrier_cost, settlement_status
              FROM cdrs WHERE sip_call_id = ? ORDER BY id ASC LIMIT 1'
         );
-        $st->execute([mb_substr($callId, 0, 190)]);
+        $st->execute([$cid]);
         $row = $st->fetch(PDO::FETCH_ASSOC);
         return $row === false ? null : $row;
+    }
+
+    /**
+     * @param array<string,int> $byCallId
+     */
+    private function attachAttemptLegsBatch(array $byCallId, bool $answered): void
+    {
+        if ($byCallId === []) {
+            return;
+        }
+        try {
+            foreach (array_chunk($byCallId, 40, true) as $chunk) {
+                $cases = [];
+                $params = [];
+                $ids = [];
+                foreach ($chunk as $cid => $cdrId) {
+                    $cases[] = 'WHEN ? THEN ?';
+                    $params[] = $cid;
+                    $params[] = $cdrId;
+                    $ids[] = $cid;
+                }
+                $ph = implode(',', array_fill(0, count($ids), '?'));
+                $sql = 'UPDATE cdr_attempt_legs SET cdr_id = CASE sip_call_id ' . implode(' ', $cases)
+                    . ' ELSE cdr_id END WHERE sip_call_id IN (' . $ph . ')';
+                if (!$answered) {
+                    $sql .= ' AND cdr_id IS NULL';
+                }
+                $this->pdo->prepare($sql)->execute([...$params, ...$ids]);
+            }
+        } catch (\Throwable $e) {
+            error_log('[onswitchopensips] attempt leg attach: ' . $e->getMessage());
+            foreach ($byCallId as $cid => $cdrId) {
+                try {
+                    if ($answered) {
+                        $this->pdo->prepare('UPDATE cdr_attempt_legs SET cdr_id = ? WHERE sip_call_id = ?')
+                            ->execute([$cdrId, $cid]);
+                    } else {
+                        $this->pdo->prepare(
+                            'UPDATE cdr_attempt_legs SET cdr_id = ? WHERE sip_call_id = ? AND cdr_id IS NULL'
+                        )->execute([$cdrId, $cid]);
+                    }
+                } catch (\Throwable) {
+                }
+            }
+        }
     }
 
     /**
@@ -505,10 +559,20 @@ final class CdrIngestService
         }
 
         $results = [];
+        $failedLegs = [];
+        $answeredLegs = [];
         foreach ($committed as $item) {
             $plan = $item['plan'];
             $id = (int) $item['id'];
-            $this->afterCommitSideEffects($id, $plan);
+            $this->afterCommitSideEffects($id, $plan, false);
+            $cid = trim((string) ($plan['row']['sip_call_id'] ?? $plan['call_id'] ?? ''));
+            if ($cid !== '') {
+                if (!empty($plan['answered'])) {
+                    $answeredLegs[$cid] = $id;
+                } else {
+                    $failedLegs[$cid] = $id;
+                }
+            }
             $results[] = [
                 'status' => 'ingested',
                 'id' => $id,
@@ -516,7 +580,80 @@ final class CdrIngestService
                 'discrepancy' => (bool) ($plan['discrepancy'] ?? false),
             ];
         }
+        $this->attachAttemptLegsBatch($failedLegs, false);
+        $this->attachAttemptLegsBatch($answeredLegs, true);
         return $results;
+    }
+
+    /**
+     * Prefetch duplicate / Call-ID lookups for a claimed ingest batch.
+     *
+     * @param list<array{payload:array<string,mixed>,source:string}> $items
+     */
+    public function beginDrainPrefetch(array $items): void
+    {
+        $this->drainPrefetchOn = true;
+        $this->prefetchKeyIds = [];
+        $this->prefetchCallRows = [];
+        $keys = [];
+        $callIds = [];
+        foreach ($items as $item) {
+            $raw = $item['payload'];
+            $source = $item['source'];
+            [$d, $errors] = $this->validate($raw);
+            if ($errors) {
+                continue;
+            }
+            $key = $source . ':' . $d['external_key'];
+            $keys[$key] = $key;
+            $this->prefetchKeyIds[$key] = null;
+            $callId = mb_substr(trim((string) ($d['sip_call_id'] ?? '')), 0, 190);
+            if ($callId !== '') {
+                $callIds[$callId] = $callId;
+                $this->prefetchCallRows[$callId] = null;
+            }
+        }
+        try {
+            foreach (array_chunk(array_values($keys), 80) as $chunk) {
+                $ph = implode(',', array_fill(0, count($chunk), '?'));
+                $st = $this->pdo->prepare('SELECT external_cdr_key, id FROM cdrs WHERE external_cdr_key IN (' . $ph . ')');
+                $st->execute($chunk);
+                foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                    $this->prefetchKeyIds[(string) $row['external_cdr_key']] = (int) $row['id'];
+                }
+            }
+            foreach (array_chunk(array_values($callIds), 80) as $chunk) {
+                $ph = implode(',', array_fill(0, count($chunk), '?'));
+                $st = $this->pdo->prepare(
+                    'SELECT id, sip_call_id, disposition, sip_response, customer_charge, carrier_cost, settlement_status
+                     FROM cdrs WHERE sip_call_id IN (' . $ph . ') ORDER BY id ASC'
+                );
+                $st->execute($chunk);
+                foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                    $cid = (string) $row['sip_call_id'];
+                    if (!isset($this->prefetchCallRows[$cid]) || $this->prefetchCallRows[$cid] === null) {
+                        $this->prefetchCallRows[$cid] = $row;
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            $this->drainPrefetchOn = false;
+        }
+    }
+
+    public function endDrainPrefetch(): void
+    {
+        $this->drainPrefetchOn = false;
+        $this->prefetchKeyIds = [];
+        $this->prefetchCallRows = [];
+    }
+
+    private function existingIdForKey(string $key): ?int
+    {
+        if ($this->drainPrefetchOn && array_key_exists($key, $this->prefetchKeyIds)) {
+            return $this->prefetchKeyIds[$key];
+        }
+        return $this->cdrs->findIdByKey($key);
     }
 
     /**
@@ -524,7 +661,7 @@ final class CdrIngestService
      *
      * @param array<string,mixed> $plan
      */
-    private function afterCommitSideEffects(int $id, array $plan): void
+    private function afterCommitSideEffects(int $id, array $plan, bool $attachLegs = true): void
     {
         $row = $plan['row'];
         $customer = $plan['customer'];
@@ -551,21 +688,23 @@ final class CdrIngestService
         }
 
         // Attach failover attempt legs (UNO 401 → Peer 200, etc.) to this CDR by Call-ID.
-        try {
-            $cid = trim((string) ($row['sip_call_id'] ?? $callId ?? ''));
-            if ($cid !== '') {
-                if ($answered) {
-                    // Winning (answered) CDR owns the full attempt path for this Call-ID.
-                    $this->pdo->prepare('UPDATE cdr_attempt_legs SET cdr_id = ? WHERE sip_call_id = ?')
-                        ->execute([$id, $cid]);
-                } else {
-                    $this->pdo->prepare(
-                        'UPDATE cdr_attempt_legs SET cdr_id = ? WHERE sip_call_id = ? AND cdr_id IS NULL'
-                    )->execute([$id, $cid]);
+        if ($attachLegs) {
+            try {
+                $cid = trim((string) ($row['sip_call_id'] ?? $callId ?? ''));
+                if ($cid !== '') {
+                    if ($answered) {
+                        // Winning (answered) CDR owns the full attempt path for this Call-ID.
+                        $this->pdo->prepare('UPDATE cdr_attempt_legs SET cdr_id = ? WHERE sip_call_id = ?')
+                            ->execute([$id, $cid]);
+                    } else {
+                        $this->pdo->prepare(
+                            'UPDATE cdr_attempt_legs SET cdr_id = ? WHERE sip_call_id = ? AND cdr_id IS NULL'
+                        )->execute([$id, $cid]);
+                    }
                 }
+            } catch (\Throwable $e) {
+                error_log('[onswitchopensips] attempt leg attach: ' . $e->getMessage());
             }
-        } catch (\Throwable $e) {
-            error_log('[onswitchopensips] attempt leg attach: ' . $e->getMessage());
         }
 
         // Reports stay off the hangup path. Cron / manual rollup applies CDRs into summaries.

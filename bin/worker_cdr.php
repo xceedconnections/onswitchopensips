@@ -171,8 +171,7 @@ $drainQueue = static function () use ($pdo, $ingest, $processLimit, $commitBatch
             ->execute([$claimStamp]);
     }
     $pdo->commit();
-    /** @var list<array{queue_id:?int,plan:array<string,mixed>}> $chunk */
-    $chunk = [];
+    $prefetch = [];
     foreach ($rows as $row) {
         try {
             $payload = json_decode((string) $row['payload'], true, 16, JSON_THROW_ON_ERROR);
@@ -180,6 +179,19 @@ $drainQueue = static function () use ($pdo, $ingest, $processLimit, $commitBatch
             if ($srcLabel === '') {
                 $srcLabel = 'worker';
             }
+            $prefetch[] = ['payload' => is_array($payload) ? $payload : [], 'source' => $srcLabel];
+        } catch (\Throwable) {
+            $prefetch[] = ['payload' => [], 'source' => 'worker'];
+        }
+    }
+    $ingest->beginDrainPrefetch($prefetch);
+    /** @var list<array{queue_id:?int,plan:array<string,mixed>}> $chunk */
+    $chunk = [];
+    try {
+    foreach ($rows as $i => $row) {
+        try {
+            $payload = $prefetch[$i]['payload'] ?? [];
+            $srcLabel = (string) ($prefetch[$i]['source'] ?? 'worker');
             $prepared = $ingest->prepareIngest(is_array($payload) ? $payload : [], $srcLabel);
             if (($prepared['status'] ?? '') === 'invalid') {
                 throw new \RuntimeException(implode('; ', $prepared['errors'] ?? ['invalid']));
@@ -219,6 +231,9 @@ $drainQueue = static function () use ($pdo, $ingest, $processLimit, $commitBatch
     if ($chunk !== []) {
         $done += $flushCommitChunk($chunk);
         $chunk = [];
+    }
+    } finally {
+        $ingest->endDrainPrefetch();
     }
     return $done;
 };

@@ -267,6 +267,8 @@ final class OpensipsAccImporter
         );
         $maxId = $last;
         $n = 0;
+        $pending = [];
+        $skipIds = [];
         try {
         foreach ($rows as $row) {
             $id = (int) ($row['id'] ?? 0);
@@ -275,59 +277,51 @@ final class OpensipsAccImporter
             $age = $this->rowAgeSeconds($row, $now);
             // Decide from ACC columns first so 401/missed copies skip the expensive mapRow lookups.
             if ($rawCallid !== '' && !self::shouldQueueAccountingRow($table, $rawCode, $rawCallid, $age, $finalCallIds, $accCallIds)) {
-                if ($id > $maxId) {
-                    $maxId = $id;
-                }
+                $skipIds[] = $id;
                 continue;
             }
             $payload = $this->mapRow($row, $table);
             if ($payload === null) {
                 // Skip non-INVITE / closed / empty Call-ID rows so later INVITEs still import.
                 error_log('[onswitchopensips] opensips acc skip id=' . $id . ' table=' . $table);
-                if ($id > $maxId) {
-                    $maxId = $id;
-                }
+                $skipIds[] = $id;
                 continue;
             }
             $sipCode = (int) ($payload['sip_response'] ?? 0);
             $callid = (string) ($payload['sip_call_id'] ?? '');
             if (!self::shouldQueueAccountingRow($table, $sipCode, $callid, $age, $finalCallIds, $accCallIds)) {
-                if ($id > $maxId) {
-                    $maxId = $id;
-                }
+                $skipIds[] = $id;
                 continue;
             }
             // Disabled SIP: consume ACC row but do not create portal CDR / reports.
             // Keep 402 No Balance / Reserve Restricted (and CAP/CLI) so Result filters can show N-B / R-R / UCAP / TCAP.
             if ($this->isDisabledSipPayload($payload)) {
+                $skipIds[] = $id;
+                continue;
+            }
+            $pending[] = ['id' => $id, 'payload' => $payload];
+        }
+        $queuedItems = $pending === [] ? [] : $this->queueImportedRows($pending, 'opensips_' . $table, $ins);
+        foreach ($queuedItems as $item) {
+            $this->recordAttemptLeg($item['payload']);
+            $n++;
+            if ($item['id'] > $maxId) {
+                $maxId = $item['id'];
+            }
+        }
+        $failedQueue = count($queuedItems) < count($pending);
+        $stopAt = $failedQueue ? (int) ($pending[count($queuedItems)]['id'] ?? 0) : PHP_INT_MAX;
+        foreach ($skipIds as $skipId) {
+            if ($skipId < $stopAt && $skipId > $maxId) {
+                $maxId = $skipId;
+            }
+        }
+        if (!$failedQueue) {
+            foreach ($rows as $row) {
+                $id = (int) ($row['id'] ?? 0);
                 if ($id > $maxId) {
                     $maxId = $id;
                 }
-                continue;
-            }
-            $queuedOk = false;
-            $lastErr = '';
-            for ($attempt = 0; $attempt < 4; $attempt++) {
-                try {
-                    $ins->execute([json_encode($payload, JSON_THROW_ON_ERROR), 'opensips_' . $table]);
-                    $this->recordAttemptLeg($payload);
-                    $n++;
-                    if ($id > $maxId) {
-                        $maxId = $id;
-                    }
-                    $queuedOk = true;
-                    break;
-                } catch (\Throwable $e) {
-                    $lastErr = $e->getMessage();
-                    if (!str_contains($lastErr, '1213') && !str_contains($lastErr, 'Deadlock')) {
-                        break;
-                    }
-                    usleep(40_000 * ($attempt + 1));
-                }
-            }
-            if (!$queuedOk) {
-                error_log('[onswitchopensips] opensips acc queue: ' . $lastErr);
-                break;
             }
         }
         } finally {
@@ -940,6 +934,62 @@ final class OpensipsAccImporter
         } catch (\Throwable) {
             return '';
         }
+    }
+
+    /**
+     * @param list<array{id:int,payload:array<string,mixed>}> $items
+     * @return list<array{id:int,payload:array<string,mixed>}>
+     */
+    private function queueImportedRows(array $items, string $source, \PDOStatement $ins): array
+    {
+        if ($items === []) {
+            return [];
+        }
+        $queued = [];
+        for ($attempt = 0; $attempt < 4; $attempt++) {
+            try {
+                $ph = [];
+                $vals = [];
+                foreach ($items as $item) {
+                    $ph[] = '(?, ?, \'pending\', 0, UTC_TIMESTAMP())';
+                    $vals[] = json_encode($item['payload'], JSON_THROW_ON_ERROR);
+                    $vals[] = $source;
+                }
+                $this->portalDb->prepare(
+                    'INSERT INTO cdr_ingest_queue (payload, source, status, attempts, created_at) VALUES ' . implode(',', $ph)
+                )->execute($vals);
+                return $items;
+            } catch (\Throwable $e) {
+                $msg = $e->getMessage();
+                if (!str_contains($msg, '1213') && !str_contains($msg, 'Deadlock')) {
+                    break;
+                }
+                usleep(40_000 * ($attempt + 1));
+            }
+        }
+        foreach ($items as $item) {
+            $queuedOk = false;
+            $lastErr = '';
+            for ($attempt = 0; $attempt < 4; $attempt++) {
+                try {
+                    $ins->execute([json_encode($item['payload'], JSON_THROW_ON_ERROR), $source]);
+                    $queued[] = $item;
+                    $queuedOk = true;
+                    break;
+                } catch (\Throwable $e) {
+                    $lastErr = $e->getMessage();
+                    if (!str_contains($lastErr, '1213') && !str_contains($lastErr, 'Deadlock')) {
+                        break;
+                    }
+                    usleep(40_000 * ($attempt + 1));
+                }
+            }
+            if (!$queuedOk) {
+                error_log('[onswitchopensips] opensips acc queue: ' . $lastErr);
+                break;
+            }
+        }
+        return $queued;
     }
 
     /**
