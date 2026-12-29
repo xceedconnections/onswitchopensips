@@ -24,6 +24,17 @@ final class OpensipsAccImporter
     private array $sipExistsCache = [];
     /** @var array<string, bool> */
     private array $sipDisabledCache = [];
+    /** @var array<int, ?string> */
+    private array $trunkNameCache = [];
+    /** @var array<string, array{at:int,pair:array{0:string,1:string}}> */
+    private array $mediaPolicyCache = [];
+    /** @var array<string, array{at:int,ip:string}> */
+    private array $webClientIpCache = [];
+    private ?string $soleSipUsername = null;
+    private bool $soleSipLoaded = false;
+    private ?int $soleTrunkId = null;
+    private bool $soleTrunkLoaded = false;
+    private int $soleLoadedAt = 0;
 
     public function __construct(
         private PDO $portalDb,
@@ -842,6 +853,21 @@ final class OpensipsAccImporter
     private function mediaPoliciesForUser(?string $username): array
     {
         $u = trim((string) $username);
+        $hit = $this->mediaPolicyCache[$u] ?? null;
+        if (is_array($hit) && (time() - (int) $hit['at']) < 5) {
+            return $hit['pair'];
+        }
+        $pair = $this->mediaPoliciesForUserUncached($username);
+        $this->mediaPolicyCache[$u] = ['at' => time(), 'pair' => $pair];
+        return $pair;
+    }
+
+    /**
+     * @return array{0:string,1:string} [requested, actual]
+     */
+    private function mediaPoliciesForUserUncached(?string $username): array
+    {
+        $u = trim((string) $username);
         if ($u === '') {
             $actual = \Onswitchopensips\Support\MediaPolicy::resolve(null, $this->portalDb);
             return ['default', $actual];
@@ -876,6 +902,17 @@ final class OpensipsAccImporter
         if ($u === '') {
             return '';
         }
+        $hit = $this->webClientIpCache[$u] ?? null;
+        if (is_array($hit) && (time() - (int) $hit['at']) < 2) {
+            return $hit['ip'];
+        }
+        $ip = $this->webClientIpForUserUncached($u);
+        $this->webClientIpCache[$u] = ['at' => time(), 'ip' => $ip];
+        return $ip;
+    }
+
+    private function webClientIpForUserUncached(string $u): string
+    {
         try {
             $st = $this->portalDb->prepare(
                 'SELECT web_client_ip FROM sip_accounts WHERE username = ? AND web_client_ip IS NOT NULL LIMIT 1'
@@ -898,10 +935,13 @@ final class OpensipsAccImporter
             $this->ensureAttemptLegsTable();
             $trunkId = isset($payload['carrier_trunk_id']) ? (int) $payload['carrier_trunk_id'] : null;
             $trunkName = null;
-            if ($trunkId !== null) {
-                $st = $this->portalDb->prepare('SELECT name FROM carrier_trunks WHERE id = ?');
-                $st->execute([$trunkId]);
-                $trunkName = ($v = $st->fetchColumn()) !== false ? (string) $v : null;
+            if ($trunkId !== null && $trunkId > 0) {
+                if (!array_key_exists($trunkId, $this->trunkNameCache)) {
+                    $st = $this->portalDb->prepare('SELECT name FROM carrier_trunks WHERE id = ?');
+                    $st->execute([$trunkId]);
+                    $this->trunkNameCache[$trunkId] = ($v = $st->fetchColumn()) !== false ? (string) $v : null;
+                }
+                $trunkName = $this->trunkNameCache[$trunkId];
             }
             $sipCode = isset($payload['sip_response']) ? (int) $payload['sip_response'] : null;
             $reason = isset($payload['failure_reason']) ? mb_substr((string) $payload['failure_reason'], 0, 190) : null;
@@ -1041,26 +1081,48 @@ final class OpensipsAccImporter
         return $disabled;
     }
 
+    private function refreshSoleCaches(): void
+    {
+        if ($this->soleLoadedAt > 0 && (time() - $this->soleLoadedAt) < 5) {
+            return;
+        }
+        $this->soleSipLoaded = false;
+        $this->soleTrunkLoaded = false;
+        $this->soleLoadedAt = time();
+    }
+
     private function soleActiveSipUsername(): ?string
     {
+        $this->refreshSoleCaches();
+        if ($this->soleSipLoaded) {
+            return $this->soleSipUsername;
+        }
         try {
             $st = $this->portalDb->query("SELECT username FROM sip_accounts WHERE status = 'active' LIMIT 2");
             $rows = $st ? ($st->fetchAll(PDO::FETCH_COLUMN) ?: []) : [];
-            return count($rows) === 1 ? (string) $rows[0] : null;
+            $this->soleSipUsername = count($rows) === 1 ? (string) $rows[0] : null;
         } catch (\Throwable) {
-            return null;
+            $this->soleSipUsername = null;
         }
+        $this->soleSipLoaded = true;
+        return $this->soleSipUsername;
     }
 
     private function soleActiveTrunkId(): ?int
     {
+        $this->refreshSoleCaches();
+        if ($this->soleTrunkLoaded) {
+            return $this->soleTrunkId;
+        }
         try {
             $st = $this->portalDb->query("SELECT id FROM carrier_trunks WHERE status = 'active' LIMIT 2");
             $rows = $st ? ($st->fetchAll(PDO::FETCH_COLUMN) ?: []) : [];
-            return count($rows) === 1 ? (int) $rows[0] : null;
+            $this->soleTrunkId = count($rows) === 1 ? (int) $rows[0] : null;
         } catch (\Throwable) {
-            return null;
+            $this->soleTrunkId = null;
         }
+        $this->soleTrunkLoaded = true;
+        return $this->soleTrunkId;
     }
 
     private function userPart(string $uri): string

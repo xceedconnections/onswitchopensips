@@ -109,6 +109,15 @@ final class PrepaidService
     /** Release the open reservation of a call (hangup / settlement). Safe to call repeatedly. */
     public function release(int $customerId, string $callId, string $finalStatus = 'settled'): bool
     {
+        // Failed / no-balance CDRs usually have no reservation. Skip the wallet lock in that case
+        // so a burst of ACC rows does not serialize ingest on the customer balance row.
+        $open = $this->pdo->prepare(
+            "SELECT 1 FROM balance_reservations WHERE call_id = ? AND customer_id = ? AND status = 'open' LIMIT 1"
+        );
+        $open->execute([$callId, $customerId]);
+        if (!$open->fetchColumn()) {
+            return false;
+        }
         return $this->ledger->tx(function () use ($customerId, $callId, $finalStatus): bool {
             $this->ledger->ensureBalanceRow($customerId);
             $this->pdo->prepare('SELECT balance FROM balances WHERE customer_id = ? FOR UPDATE')->execute([$customerId]);

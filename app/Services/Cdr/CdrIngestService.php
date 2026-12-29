@@ -38,6 +38,10 @@ final class CdrIngestService
     private array $trunkCarrierCache = [];
     /** @var array<int, array{delayed_bye:mixed,delayed_bye_mcd:mixed,delayed_bye_count_buying:mixed}|null> */
     private array $trunkDelayedByeCache = [];
+    /** @var array<string, array{at:int,att:array{customer:?array<string,mixed>,sip_account_id:?int,ip_endpoint_id:?int}}> */
+    private array $attributeCache = [];
+    private ?CdrIdentityService $identity = null;
+    private ?IpEndpointRepository $ipEndpoints = null;
 
     public function __construct(
         private PDO $pdo,
@@ -242,7 +246,7 @@ final class CdrIngestService
             $recDst = trim((string) ($row['dst_normalized'] ?? $d['dst_normalized'] ?? $row['dst_raw'] ?? $d['dst_raw'] ?? ''));
             $recNote = ['status' => 'yes', 'dst' => $recDst];
         }
-        $row = (new CdrIdentityService($this->pdo))->attach($row);
+        $row = $this->identity()->attach($row);
 
         $row['sip_trace'] = $this->annotateSipTrace(
             isset($row['sip_trace']) ? (string) $row['sip_trace'] : ($d['sip_trace'] ?? null),
@@ -664,11 +668,38 @@ final class CdrIngestService
         return $c !== null && $c !== '' ? mb_substr($c, 0, 64) : null;
     }
 
+    private function identity(): CdrIdentityService
+    {
+        return $this->identity ??= new CdrIdentityService($this->pdo);
+    }
+
+    private function ipEndpoints(): IpEndpointRepository
+    {
+        return $this->ipEndpoints ??= new IpEndpointRepository($this->pdo);
+    }
+
     /**
      * @param array<string,mixed> $d
      * @return array{customer:?array<string,mixed>,sip_account_id:?int,ip_endpoint_id:?int}
      */
     private function attribute(array $d, string $source): array
+    {
+        $cacheKey = (string) ($d['username'] ?? '') . '|' . (string) ($d['domain'] ?? '') . '|'
+            . (string) ($d['source_ip'] ?? '') . '|' . (string) ($d['customer_id'] ?? '') . '|' . $source;
+        $hit = $this->attributeCache[$cacheKey] ?? null;
+        if (is_array($hit) && (time() - (int) $hit['at']) < 2) {
+            return $hit['att'];
+        }
+        $att = $this->attributeUncached($d, $source);
+        $this->attributeCache[$cacheKey] = ['at' => time(), 'att' => $att];
+        return $att;
+    }
+
+    /**
+     * @param array<string,mixed> $d
+     * @return array{customer:?array<string,mixed>,sip_account_id:?int,ip_endpoint_id:?int}
+     */
+    private function attributeUncached(array $d, string $source): array
     {
         $out = ['customer' => null, 'sip_account_id' => null, 'ip_endpoint_id' => null];
         $customerId = null;
@@ -692,7 +723,7 @@ final class CdrIngestService
             }
         }
         if ($customerId === null && $d['source_ip'] !== null && filter_var($d['source_ip'], FILTER_VALIDATE_IP)) {
-            $ep = (new IpEndpointRepository($this->pdo))->findActiveByIp($d['source_ip']);
+            $ep = $this->ipEndpoints()->findActiveByIp($d['source_ip']);
             if ($ep) {
                 $out['ip_endpoint_id'] = (int) $ep['id'];
                 $customerId = (int) $ep['customer_id'];

@@ -52,9 +52,13 @@ $ledger = new LedgerService($pdo);
 $ingest = new CdrIngestService($pdo, $rating, new RateResolver($pdo, $settings), $ledger, new PrepaidService($pdo, $ledger, $rating), $settings, new CdrRepository($pdo));
 $prepaid = new PrepaidService($pdo, $ledger, $rating);
 
-// 1 = legacy one-commit-per-CDR; 16 default; hard-capped for lock time safety.
-$commitBatch = (int) ($settings->get('cdr_ingest_commit_batch', '16') ?: 16);
-$commitBatch = max(1, min(32, $commitBatch));
+// 1 = legacy one-commit-per-CDR; 64 default so a burst of ACC rows commits in fewer transactions.
+$commitBatch = (int) ($settings->get('cdr_ingest_commit_batch', '64') ?: 64);
+$commitBatch = max(1, min(128, $commitBatch));
+// Old installs stored the previous default of 16. Treat that as unset so bulk ingest keeps up.
+if ($commitBatch === 16) {
+    $commitBatch = 64;
+}
 
 $spool = App::basePath('storage/cdr_spool');
 foreach ([$spool, "$spool/done", "$spool/failed"] as $d) {
@@ -86,10 +90,14 @@ $flushCommitChunk = static function (array $chunk) use ($ingest, $pdo): int {
     }
     try {
         $ingest->commitPlans($plans);
+        $ids = [];
         foreach ($chunk as $item) {
             if ($item['queue_id'] !== null) {
-                $pdo->prepare('DELETE FROM cdr_ingest_queue WHERE id = ?')->execute([(int) $item['queue_id']]);
+                $ids[] = (int) $item['queue_id'];
             }
+        }
+        if ($ids !== []) {
+            $pdo->exec('DELETE FROM cdr_ingest_queue WHERE id IN (' . implode(',', $ids) . ')');
         }
         return count($chunk);
     } catch (\Throwable $e) {
@@ -125,65 +133,12 @@ $lastChallengeAt = 0;
 $lastReclaimAt = 0;
 $lastExpireAt = 0;
 $lastPurgeAt = 0;
-$cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $spool, $accImporter, $commitBatch, $flushCommitChunk, $importOnly, &$lastChallengeAt, &$lastReclaimAt, &$lastExpireAt, &$lastPurgeAt): int {
+$processLimit = min(2000, max($limit, $limit * 5));
+$importSlice = 32;
+
+$drainQueue = static function () use ($pdo, $ingest, $processLimit, $commitBatch, $flushCommitChunk, &$lastReclaimAt): int {
     $done = 0;
-    // Portal date-range delete writes this lock so ingest cannot recreate rows mid-purge.
-    if (\Onswitchopensips\Services\Cdr\CdrSearchService::bulkDeletePaused()) {
-        return 0;
-    }
     $now = time();
-    // Reservations expire rarely — not on every ACC poll.
-    if ($now - $lastExpireAt >= 15) {
-        $prepaid->expireStale();
-        $lastExpireAt = $now;
-    }
-
-    $hasSpool = (glob($spool . '/*.json') ?: []) !== [];
-    $hasQueue = false;
-    try {
-        $hasQueue = (bool) $pdo->query("SELECT 1 FROM cdr_ingest_queue WHERE status IN ('pending','processing') LIMIT 1")->fetchColumn();
-    } catch (\Throwable) {
-        $hasQueue = true;
-    }
-    $hasNewAcc = $accImporter !== null && $accImporter->hasNewAccountingRows();
-    $needChallenge = $accImporter !== null && ($now - $lastChallengeAt >= 1);
-    // Idle fast-path: nothing new in ACC, queue, or spool — wait for the next INSERT.
-    if (!$hasSpool && !$hasQueue && !$hasNewAcc && !$needChallenge) {
-        return 0;
-    }
-
-    // Import OpenSIPS accounting rows into the portal CDR queue when the opensips DB is configured.
-    // Several pull rounds per cycle so a busy switch does not leave CDRs hours behind.
-    if ($accImporter !== null && ($hasNewAcc || $needChallenge)) {
-        try {
-            $pulledTotal = 0;
-            if ($hasNewAcc) {
-                for ($round = 0; $round < 25; $round++) {
-                    $pulled = $accImporter->import($limit);
-                    $pulledTotal += $pulled;
-                    if ($pulled <= 0) {
-                        break;
-                    }
-                }
-            }
-            if ($needChallenge) {
-                $pulledTotal += $accImporter->importHeldChallenges(min(400, max(80, $limit)));
-                $lastChallengeAt = $now;
-            }
-            if ($pulledTotal > 0) {
-                echo gmdate('c') . " queued {$pulledTotal} OpenSIPS acc row(s)\n";
-                $hasQueue = true;
-            }
-        } catch (\Throwable $e) {
-            fwrite(STDERR, 'opensips acc import: ' . $e->getMessage() . "\n");
-        }
-    }
-
-    if ($importOnly) {
-        return $pulledTotal ?? 0;
-    }
-
-    $processLimit = min(2000, max($limit, $limit * 5));
     // Claim rows so a second drain worker cannot ingest the same queue id.
     if ($now - $lastReclaimAt >= 2) {
         $staleBefore = $now - 20;
@@ -196,10 +151,6 @@ $cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $
              )'
         );
         $lastReclaimAt = $now;
-        $hasQueue = true;
-    }
-    if (!$hasQueue && !$hasSpool) {
-        return $done;
     }
     $claimStamp = 'claim:' . time();
     $pdo->beginTransaction();
@@ -268,6 +219,81 @@ $cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $
     if ($chunk !== []) {
         $done += $flushCommitChunk($chunk);
         $chunk = [];
+    }
+    return $done;
+};
+
+$cycle = static function (int $cycleNum) use ($pdo, $prepaid, $limit, $spool, $accImporter, $commitBatch, $flushCommitChunk, $importOnly, $importSlice, $ingest, $drainQueue, &$lastChallengeAt, &$lastExpireAt, &$lastPurgeAt): int {
+    $done = 0;
+    // Portal date-range delete writes this lock so ingest cannot recreate rows mid-purge.
+    if (\Onswitchopensips\Services\Cdr\CdrSearchService::bulkDeletePaused()) {
+        return 0;
+    }
+    $now = time();
+    // Reservations expire rarely — not on every ACC poll.
+    if ($now - $lastExpireAt >= 15) {
+        $prepaid->expireStale();
+        $lastExpireAt = $now;
+    }
+
+    $hasSpool = (glob($spool . '/*.json') ?: []) !== [];
+    $hasQueue = false;
+    try {
+        $hasQueue = (bool) $pdo->query("SELECT 1 FROM cdr_ingest_queue WHERE status IN ('pending','processing') LIMIT 1")->fetchColumn();
+    } catch (\Throwable) {
+        $hasQueue = true;
+    }
+    $hasNewAcc = $accImporter !== null && $accImporter->hasNewAccountingRows();
+    $needChallenge = $accImporter !== null && ($now - $lastChallengeAt >= 1);
+    // Idle fast-path: nothing new in ACC, queue, or spool — wait for the next INSERT.
+    if (!$hasSpool && !$hasQueue && !$hasNewAcc && !$needChallenge) {
+        return 0;
+    }
+
+    // Import OpenSIPS accounting rows into the portal CDR queue when the opensips DB is configured.
+    // Write CDRs after each small ACC slice so a burst does not wait for the whole pull.
+    $pulledTotal = 0;
+    if ($accImporter !== null && ($hasNewAcc || $needChallenge)) {
+        try {
+            if ($hasNewAcc) {
+                $pulledCap = 0;
+                while ($pulledCap < 20000) {
+                    $pulled = $accImporter->import($importSlice);
+                    $pulledTotal += $pulled;
+                    $pulledCap += $importSlice;
+                    if ($pulled > 0 && !$importOnly) {
+                        $done += $drainQueue();
+                        $hasQueue = true;
+                    }
+                    if ($pulled <= 0) {
+                        break;
+                    }
+                }
+            }
+            if ($needChallenge) {
+                $held = $accImporter->importHeldChallenges(min(400, max(80, $limit)));
+                $pulledTotal += $held;
+                $lastChallengeAt = $now;
+                if ($held > 0 && !$importOnly) {
+                    $done += $drainQueue();
+                    $hasQueue = true;
+                }
+            }
+            if ($pulledTotal > 0) {
+                echo gmdate('c') . " queued {$pulledTotal} OpenSIPS acc row(s)\n";
+                $hasQueue = true;
+            }
+        } catch (\Throwable $e) {
+            fwrite(STDERR, 'opensips acc import: ' . $e->getMessage() . "\n");
+        }
+    }
+
+    if ($importOnly) {
+        return $pulledTotal;
+    }
+
+    if ($hasQueue || $hasSpool) {
+        $done += $drainQueue();
     }
 
     // Legacy done/failed purge — rare; empty DELETE every tick still burns InnoDB.

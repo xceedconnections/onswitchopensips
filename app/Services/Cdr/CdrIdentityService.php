@@ -10,6 +10,8 @@ use PDO;
 final class CdrIdentityService
 {
     private static bool $ready = false;
+    /** @var array<string, ?string> */
+    private array $lookupCache = [];
 
     public function __construct(private PDO $pdo)
     {
@@ -173,10 +175,15 @@ final class CdrIdentityService
 
     private function lookup(string $sql, int $id): ?string
     {
+        $key = $sql . ':' . $id;
+        if (array_key_exists($key, $this->lookupCache)) {
+            return $this->lookupCache[$key];
+        }
         $st = $this->pdo->prepare($sql);
         $st->execute([$id]);
         $val = $st->fetchColumn();
         $text = is_string($val) ? trim($val) : '';
-        return $text !== '' ? $text : null;
+        $this->lookupCache[$key] = $text !== '' ? $text : null;
+        return $this->lookupCache[$key];
     }
 }
