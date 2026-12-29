@@ -293,6 +293,9 @@ if getent group rtpengine >/dev/null 2>&1; then
   chown onswitchopensips:rtpengine "$REC_DIR" 2>/dev/null || true
   chmod 2770 "$REC_DIR" 2>/dev/null || true
 fi
+if [[ -f "$SRC/deploy/fix-invite-unauth-cdr.sh" && -f /etc/opensips/opensips.cfg ]]; then
+  bash "$SRC/deploy/fix-invite-unauth-cdr.sh" || echo "WARN: unauthorized INVITE ACC patch failed" >&2
+fi
 if systemctl is-active --quiet opensips; then
   echo "OpenSIPS: active"
 else

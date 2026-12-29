@@ -284,11 +284,11 @@ do {
     echo gmdate('c') . " processed {$n} CDR(s) (commit_batch={$commitBatch})\n";
     $cycleNum++;
     if ($loop) {
-        // Busy: short pause. Idle: longer sleep. Call flow unaffected (acc keeps writing).
+        // Poll quickly so a new ACC row is in portal CDR within a second of the INVITE.
         if ($n > 0) {
-            usleep(80_000); // 80ms
+            usleep(40_000); // 40ms
         } else {
-            usleep(1_500_000); // 1.5s
+            usleep(200_000); // 200ms
         }
     }
 } while ($loop);

@@ -32,9 +32,9 @@ final class OpensipsAccImporter
     }
 
     /** Seconds to wait so 401 then final ACC for the same Call-ID are both visible. */
-    public const SETTLE_SECONDS = 2;
-    /** SIP 401 with no later response is recorded after this many seconds. */
-    public const CHALLENGE_HOLD_SECONDS = 20;
+    public const SETTLE_SECONDS = 0;
+    /** SIP 401 with no later response is recorded immediately; a later final ACC replaces it. */
+    public const CHALLENGE_HOLD_SECONDS = 0;
 
     /** @return int number of rows queued */
     public function import(int $limit = 200): int

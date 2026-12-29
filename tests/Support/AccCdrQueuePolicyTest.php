@@ -16,9 +16,9 @@ final class AccCdrQueuePolicyTest extends TestCase
         $this->assertTrue(OpensipsAccImporter::shouldQueueAccountingRow('acc', 403, 'call-a', 3, $final));
     }
 
-    public function test_holds_bare_401_until_challenge_window(): void
+    public function test_records_bare_401_immediately_when_no_final_response(): void
     {
-        $this->assertFalse(OpensipsAccImporter::shouldQueueAccountingRow('acc', 401, 'call-b', 5, []));
+        $this->assertTrue(OpensipsAccImporter::shouldQueueAccountingRow('acc', 401, 'call-b', 0, []));
         $this->assertTrue(OpensipsAccImporter::shouldQueueAccountingRow(
             'acc',
             401,
