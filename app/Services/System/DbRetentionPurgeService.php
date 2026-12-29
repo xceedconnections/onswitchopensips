@@ -161,16 +161,27 @@ final class DbRetentionPurgeService
             if ($os === null) {
                 $notes[] = 'OpenSIPS DB unavailable — ACC/missed skipped';
             } else {
-                $deletedAcc = $this->deleteBatched(
-                    $os,
-                    'DELETE FROM acc WHERE time < ? LIMIT ' . self::BATCH,
-                    [$accCutoff]
-                );
-                $deletedMissed = $this->deleteBatched(
-                    $os,
-                    'DELETE FROM missed_calls WHERE time < ? LIMIT ' . self::BATCH,
-                    [$accCutoff]
-                );
+                // Never delete accounting rows the portal has not imported yet.
+                $accLast = $this->importLastId('acc');
+                $missLast = $this->importLastId('missed_calls');
+                if ($accLast > 0) {
+                    $deletedAcc = $this->deleteBatched(
+                        $os,
+                        'DELETE FROM acc WHERE time < ? AND id <= ? LIMIT ' . self::BATCH,
+                        [$accCutoff, $accLast]
+                    );
+                } else {
+                    $notes[] = 'ACC purge skipped until CDR import cursor exists';
+                }
+                if ($missLast > 0) {
+                    $deletedMissed = $this->deleteBatched(
+                        $os,
+                        'DELETE FROM missed_calls WHERE time < ? AND id <= ? LIMIT ' . self::BATCH,
+                        [$accCutoff, $missLast]
+                    );
+                } else {
+                    $notes[] = 'missed_calls purge skipped until CDR import cursor exists';
+                }
             }
         } catch (\Throwable $e) {
             $notes[] = 'ACC/missed error: ' . mb_substr($e->getMessage(), 0, 120);
@@ -263,6 +274,18 @@ final class DbRetentionPurgeService
     }
 
     /** @param list<mixed> $params */
+    private function importLastId(string $table): int
+    {
+        try {
+            $st = $this->pdo->prepare('SELECT last_id FROM opensips_acc_import_state WHERE source_table = ?');
+            $st->execute([$table]);
+            $v = $st->fetchColumn();
+            return $v === false ? 0 : (int) $v;
+        } catch (\Throwable) {
+            return 0;
+        }
+    }
+
     private function deleteBatched(PDO $pdo, string $sql, array $params): int
     {
         $total = 0;

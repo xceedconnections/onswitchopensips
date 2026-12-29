@@ -57,6 +57,9 @@ final class CdrIngestService
     public function ingest(array $raw, string $sourceSystem = 'api'): array
     {
         $prepared = $this->prepareIngest($raw, $sourceSystem);
+        if (($prepared['status'] ?? '') === 'replace' && isset($prepared['id'], $prepared['plan']) && is_array($prepared['plan'])) {
+            return $this->commitReplace((int) $prepared['id'], $prepared['plan']);
+        }
         if (($prepared['status'] ?? '') !== 'ready') {
             unset($prepared['plan']);
             return $prepared;
@@ -250,17 +253,157 @@ final class CdrIngestService
             $recNote
         );
 
+        $plan = [
+            'row' => $row,
+            'customer' => $customer,
+            'call_id' => $callId,
+            'key' => $key,
+            'discrepancy' => $discrepancy,
+            'duration' => $duration,
+            'answered' => $answered,
+        ];
+
+        // One CDR per SIP Call-ID for OpenSIPS accounting (401 challenge + final + missed copy).
+        if ($callId !== null && $callId !== '' && self::isTrustedCdrSource($sourceSystem) && str_starts_with(strtolower($sourceSystem), 'opensips')) {
+            $prior = $this->findCdrByCallId((string) $callId);
+            if ($prior !== null) {
+                if ($this->shouldReplaceCdr($prior, $row)) {
+                    return ['status' => 'replace', 'id' => (int) $prior['id'], 'plan' => $plan];
+                }
+                return ['status' => 'duplicate', 'id' => (int) $prior['id']];
+            }
+        }
+
         return [
             'status' => 'ready',
-            'plan' => [
-                'row' => $row,
-                'customer' => $customer,
-                'call_id' => $callId,
-                'key' => $key,
-                'discrepancy' => $discrepancy,
-                'duration' => $duration,
-                'answered' => $answered,
-            ],
+            'plan' => $plan,
+        ];
+    }
+
+    /**
+     * @return array<string,mixed>|null
+     */
+    private function findCdrByCallId(string $callId): ?array
+    {
+        $st = $this->pdo->prepare(
+            'SELECT id, disposition, sip_response, customer_charge, carrier_cost, settlement_status
+             FROM cdrs WHERE sip_call_id = ? ORDER BY id ASC LIMIT 1'
+        );
+        $st->execute([mb_substr($callId, 0, 190)]);
+        $row = $st->fetch(PDO::FETCH_ASSOC);
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * @param array<string,mixed> $prior
+     * @param array<string,mixed> $row
+     */
+    private function shouldReplaceCdr(array $prior, array $row): bool
+    {
+        $oldDisp = strtoupper((string) ($prior['disposition'] ?? ''));
+        $newDisp = strtoupper((string) ($row['disposition'] ?? ''));
+        if ($oldDisp === 'ANSWERED') {
+            return false;
+        }
+        if ($newDisp === 'ANSWERED') {
+            return true;
+        }
+        $oldCode = (int) ($prior['sip_response'] ?? 0);
+        $newCode = (int) ($row['sip_response'] ?? 0);
+        return $oldCode === 401 && $newCode !== 401;
+    }
+
+    /**
+     * Update an existing Call-ID CDR with the final ACC outcome. Charges only if the prior row was unbilled.
+     *
+     * @param array<string,mixed> $plan
+     * @return array{status:string,id?:int,settlement?:string,discrepancy?:bool,errors?:list<string>}
+     */
+    public function commitReplace(int $id, array $plan): array
+    {
+        $prior = $this->cdrs->findInternal($id);
+        if ($prior === null) {
+            return ['status' => 'invalid', 'errors' => ['cdr missing']];
+        }
+        if (strtoupper((string) ($prior['disposition'] ?? '')) === 'ANSWERED') {
+            return ['status' => 'duplicate', 'id' => $id];
+        }
+        $row = $plan['row'];
+        unset($row['uuid'], $row['external_cdr_key']);
+        $customer = $plan['customer'] ?? null;
+        $callId = $plan['call_id'] ?? null;
+        $key = (string) ($plan['key'] ?? ($prior['external_cdr_key'] ?? ''));
+        $oldCharge = (string) ($prior['customer_charge'] ?? '0');
+        $oldCost = (string) ($prior['carrier_cost'] ?? '0');
+
+        $carrierBal = new CarrierBalanceService($this->pdo);
+        $carrierBal->ensureSchema();
+        $cid = (int) ($row['carrier_id'] ?? 0);
+        if ($cid > 0) {
+            $carrierBal->ensureBalanceRow($cid, (string) (($row['currency'] ?? 'USD') ?: 'USD'));
+        }
+
+        $balanceChanged = false;
+        $this->ledger->tx(function () use ($id, $row, $customer, $callId, $key, $oldCharge, $oldCost, $carrierBal, &$balanceChanged): void {
+            $cols = [];
+            $vals = [];
+            foreach ($row as $col => $val) {
+                if (!in_array($col, CdrRepository::COLUMNS, true)) {
+                    continue;
+                }
+                $cols[] = '`' . $col . '` = ?';
+                $vals[] = $val;
+            }
+            if ($cols !== []) {
+                $vals[] = $id;
+                $this->pdo->prepare('UPDATE cdrs SET ' . implode(', ', $cols) . ' WHERE id = ?')->execute($vals);
+            }
+            if (
+                ($row['settlement_status'] ?? '') === 'settled'
+                && $customer !== null
+                && bccomp($oldCharge, '0', 6) <= 0
+                && bccomp((string) ($row['customer_charge'] ?? '0'), '0', 6) > 0
+            ) {
+                $balanceChanged = $this->ledger->applyCallDebit(
+                    (int) $customer['id'],
+                    (string) $row['customer_charge']
+                );
+            }
+            if ($customer !== null && $callId !== null) {
+                $this->prepaid->release((int) $customer['id'], (string) $callId, 'settled');
+            }
+            if (
+                ($row['settlement_status'] ?? '') === 'settled'
+                && !empty($row['carrier_id'])
+                && bccomp($oldCost, '0', 6) <= 0
+                && isset($row['carrier_cost'])
+                && bccomp((string) $row['carrier_cost'], '0', 6) > 0
+            ) {
+                $carrierBal->chargeCall(
+                    (int) $row['carrier_id'],
+                    (string) $row['carrier_cost'],
+                    $id,
+                    $key,
+                    (string) ($row['dst_normalized'] ?? ''),
+                    (string) ($row['currency'] ?? 'USD')
+                );
+            }
+        });
+
+        if ($balanceChanged && is_array($customer) && isset($customer['id'])) {
+            try {
+                \Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner::fromConfig()
+                    ->refreshAllowCallsForCustomer((int) $customer['id']);
+            } catch (\Throwable $e) {
+                error_log('[onswitchopensips] allow_calls sync after CDR replace: ' . $e->getMessage());
+            }
+        }
+        $this->afterCommitSideEffects($id, $plan);
+        return [
+            'status' => 'replaced',
+            'id' => $id,
+            'settlement' => (string) ($row['settlement_status'] ?? ''),
+            'discrepancy' => (bool) ($plan['discrepancy'] ?? false),
         ];
     }
 

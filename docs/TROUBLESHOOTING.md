@@ -50,6 +50,7 @@ sudo opensips-cli -x mi get_statistics dialog:      # if opensips-cli is install
 | calls rejected `403 Billing Authorization Failed` | CGRateS unreachable/refusing: `cgrates` active? `ss -ltn sport = :2014`; check account/rating data; this is fail-closed by design |
 | calls rejected `503 No Route` | no `dr_rules`/`dr_gateways` loaded: `opensips-cli -x mi dr_reload` after provisioning |
 | IP-auth customer gets `407` | missing row in `address` (group 1): provision it, then `mi address_reload` |
+| calls hit the switch but CDR page is empty / days behind | `opensips.acc` has the INVITE; portal `opensips_acc_import_state` is behind. Check `onswitchopensips-worker`, `cdr_ingest_queue` pending, and ACC retention. Every INVITE that reaches the switch must import before ACC purge. |
 | no audio / one-way | RTPengine: `systemctl status rtpengine-daemon`, RTP range open in ufw **and** in the cloud security group, `PUBLIC_IP`/`PRIVATE_IP` correct for NAT |
 | stock config running after package upgrade | `--only 50` re-renders and validates ours |
 

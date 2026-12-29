@@ -25,6 +25,11 @@ final class OpensipsAccImporter
     ) {
     }
 
+    /** Seconds to wait so 401 then final ACC for the same Call-ID are both visible. */
+    public const SETTLE_SECONDS = 2;
+    /** SIP 401 with no later response is recorded after this many seconds. */
+    public const CHALLENGE_HOLD_SECONDS = 20;
+
     /** @return int number of rows queued */
     public function import(int $limit = 200): int
     {
@@ -36,10 +41,44 @@ final class OpensipsAccImporter
             return 0;
         }
         $this->ensureStateTable();
+        $limit = max(1, $limit);
         $queued = 0;
         $queued += $this->importTable($os, 'acc', $limit);
-        $queued += $this->importTable($os, 'missed_calls', max(50, intdiv($limit, 2)));
+        $queued += $this->importStaleChallenges($os, min(80, $limit));
+        // missed_calls duplicates acc for the same INVITE; skip those and keep missed-only calls.
+        $queued += $this->importTable($os, 'missed_calls', $limit);
         return $queued;
+    }
+
+    /**
+     * One portal CDR per SIP Call-ID. Digest 401 is a challenge, not the call result,
+     * when a later ACC/missed row exists. missed_calls copies of an ACC Call-ID are skipped.
+     *
+     * @param array<string,true> $finalCallIds Call-IDs that already have a non-401 response
+     * @param array<string,true> $accCallIds Call-IDs present in acc (missed_calls import only)
+     */
+    public static function shouldQueueAccountingRow(
+        string $table,
+        int $sipCode,
+        string $callid,
+        int $ageSeconds,
+        array $finalCallIds,
+        array $accCallIds = [],
+    ): bool {
+        $callid = trim($callid);
+        if ($callid === '') {
+            return false;
+        }
+        if ($table === 'missed_calls' && isset($accCallIds[$callid])) {
+            return false;
+        }
+        if ($sipCode === 401) {
+            if (isset($finalCallIds[$callid])) {
+                return false;
+            }
+            return $ageSeconds >= self::CHALLENGE_HOLD_SECONDS;
+        }
+        return true;
     }
 
     private function ensureStateTable(): void
@@ -132,6 +171,30 @@ final class OpensipsAccImporter
             return 0;
         }
 
+        $settled = [];
+        $now = time();
+        foreach ($rows as $row) {
+            $age = $this->rowAgeSeconds($row, $now);
+            if ($age < self::SETTLE_SECONDS) {
+                break;
+            }
+            $settled[] = $row;
+        }
+        $rows = $settled;
+        if ($rows === []) {
+            return 0;
+        }
+
+        $callids = [];
+        foreach ($rows as $row) {
+            $cid = trim((string) ($row['callid'] ?? ''));
+            if ($cid !== '') {
+                $callids[$cid] = $cid;
+            }
+        }
+        $finalCallIds = $this->callIdsWithFinalResponse($os, array_values($callids));
+        $accCallIds = $table === 'missed_calls' ? $this->accCallIds($os, array_values($callids)) : [];
+
         $ins = $this->portalDb->prepare(
             'INSERT INTO cdr_ingest_queue (payload, source, status, attempts, created_at)
              VALUES (?, ?, \'pending\', 0, UTC_TIMESTAMP())'
@@ -142,9 +205,22 @@ final class OpensipsAccImporter
             $id = (int) ($row['id'] ?? 0);
             $payload = $this->mapRow($row, $table);
             if ($payload === null) {
-                // Do not advance last_id past unmapped rows — retry next cycle
+                // Skip non-INVITE / closed / empty Call-ID rows so later INVITEs still import.
                 error_log('[onswitchopensips] opensips acc skip id=' . $id . ' table=' . $table);
-                break;
+                if ($id > $maxId) {
+                    $maxId = $id;
+                }
+                continue;
+            }
+            $sipCode = (int) ($payload['sip_response'] ?? 0);
+            $callid = (string) ($payload['sip_call_id'] ?? '');
+            $age = $this->rowAgeSeconds($row, $now);
+            if (!self::shouldQueueAccountingRow($table, $sipCode, $callid, $age, $finalCallIds, $accCallIds)) {
+                $this->recordAttemptLeg($payload);
+                if ($id > $maxId) {
+                    $maxId = $id;
+                }
+                continue;
             }
             // Disabled SIP: consume ACC row but do not create portal CDR / reports.
             // Keep 402 No Balance / Reserve Restricted (and CAP/CLI) so Result filters can show N-B / R-R / UCAP / TCAP.
@@ -170,6 +246,198 @@ final class OpensipsAccImporter
             $this->setLastId($table, $maxId);
         }
         return $n;
+    }
+
+    /**
+     * Record INVITEs that stopped at 401 (no retry / no later ACC) once the hold window passed.
+     * The main cursor has already moved past those rows.
+     */
+    private function importStaleChallenges(PDO $os, int $limit): int
+    {
+        $limit = max(1, $limit);
+        $queued = 0;
+        foreach (['acc', 'missed_calls'] as $table) {
+            $last = $this->lastId($table);
+            if ($last <= 0) {
+                continue;
+            }
+            $safe = str_replace('`', '', $table);
+            try {
+                $st = $os->prepare(
+                    'SELECT a.* FROM `' . $safe . '` a
+                     WHERE a.id <= ? AND a.sip_code = \'401\'
+                       AND a.time <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL ' . self::CHALLENGE_HOLD_SECONDS . ' SECOND)
+                       AND a.time >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 6 HOUR)
+                       AND NOT EXISTS (
+                            SELECT 1 FROM acc b
+                            WHERE b.callid = a.callid AND CAST(b.sip_code AS UNSIGNED) <> 401
+                       )
+                       AND NOT EXISTS (
+                            SELECT 1 FROM missed_calls m
+                            WHERE m.callid = a.callid AND CAST(m.sip_code AS UNSIGNED) <> 401
+                       )
+                     ORDER BY a.id ASC LIMIT ' . $limit
+                );
+                $st->execute([$last]);
+                $rows = $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            } catch (\Throwable) {
+                continue;
+            }
+            if ($rows === []) {
+                continue;
+            }
+            $callids = [];
+            foreach ($rows as $row) {
+                $cid = trim((string) ($row['callid'] ?? ''));
+                if ($cid !== '') {
+                    $callids[$cid] = $cid;
+                }
+            }
+            $finalCallIds = $this->callIdsWithFinalResponse($os, array_values($callids));
+            $accCallIds = $table === 'missed_calls' ? $this->accCallIds($os, array_values($callids)) : [];
+            $ins = $this->portalDb->prepare(
+                'INSERT INTO cdr_ingest_queue (payload, source, status, attempts, created_at)
+                 VALUES (?, ?, \'pending\', 0, UTC_TIMESTAMP())'
+            );
+            foreach ($rows as $row) {
+                $payload = $this->mapRow($row, $table);
+                if ($payload === null) {
+                    continue;
+                }
+                $callid = (string) ($payload['sip_call_id'] ?? '');
+                if (!self::shouldQueueAccountingRow($table, 401, $callid, self::CHALLENGE_HOLD_SECONDS, $finalCallIds, $accCallIds)) {
+                    continue;
+                }
+                if ($this->portalCdrExistsForCallId($callid) || $this->queueHasCallId($callid)) {
+                    continue;
+                }
+                if ($this->isDisabledSipPayload($payload)) {
+                    continue;
+                }
+                try {
+                    $ins->execute([json_encode($payload, JSON_THROW_ON_ERROR), 'opensips_' . $table]);
+                    $this->recordAttemptLeg($payload);
+                    $queued++;
+                } catch (\Throwable $e) {
+                    error_log('[onswitchopensips] opensips 401 queue: ' . $e->getMessage());
+                    break;
+                }
+            }
+        }
+        return $queued;
+    }
+
+    /** @param array<string,mixed> $row */
+    private function rowAgeSeconds(array $row, int $now): int
+    {
+        $raw = trim((string) ($row['time'] ?? $row['created'] ?? ''));
+        if ($raw === '') {
+            return self::CHALLENGE_HOLD_SECONDS;
+        }
+        $ts = strtotime($raw . ' UTC');
+        if ($ts === false) {
+            $ts = strtotime($raw);
+        }
+        if ($ts === false) {
+            return self::CHALLENGE_HOLD_SECONDS;
+        }
+        return max(0, $now - $ts);
+    }
+
+    /**
+     * @param list<string> $callids
+     * @return array<string,true>
+     */
+    private function callIdsWithFinalResponse(PDO $os, array $callids): array
+    {
+        $out = [];
+        foreach (['acc', 'missed_calls'] as $table) {
+            foreach ($this->lookupCallIds($os, $table, $callids, true) as $cid) {
+                $out[$cid] = true;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * @param list<string> $callids
+     * @return array<string,true>
+     */
+    private function accCallIds(PDO $os, array $callids): array
+    {
+        $out = [];
+        foreach ($this->lookupCallIds($os, 'acc', $callids, false) as $cid) {
+            $out[$cid] = true;
+        }
+        return $out;
+    }
+
+    /**
+     * @param list<string> $callids
+     * @return list<string>
+     */
+    private function lookupCallIds(PDO $os, string $table, array $callids, bool $finalOnly): array
+    {
+        $callids = array_values(array_filter(array_map('strval', $callids), static fn ($v) => $v !== ''));
+        if ($callids === []) {
+            return [];
+        }
+        $safe = str_replace('`', '', $table);
+        $found = [];
+        foreach (array_chunk($callids, 80) as $chunk) {
+            $ph = implode(',', array_fill(0, count($chunk), '?'));
+            $sql = 'SELECT DISTINCT callid FROM `' . $safe . '` WHERE callid IN (' . $ph . ')';
+            if ($finalOnly) {
+                $sql .= ' AND CAST(sip_code AS UNSIGNED) <> 401';
+            }
+            try {
+                $st = $os->prepare($sql);
+                $st->execute($chunk);
+                foreach ($st->fetchAll(PDO::FETCH_COLUMN) ?: [] as $cid) {
+                    $cid = trim((string) $cid);
+                    if ($cid !== '') {
+                        $found[] = $cid;
+                    }
+                }
+            } catch (\Throwable) {
+            }
+        }
+        return $found;
+    }
+
+    private function portalCdrExistsForCallId(string $callid): bool
+    {
+        $callid = trim($callid);
+        if ($callid === '') {
+            return false;
+        }
+        try {
+            $st = $this->portalDb->prepare('SELECT id FROM cdrs WHERE sip_call_id = ? LIMIT 1');
+            $st->execute([mb_substr($callid, 0, 190)]);
+            return $st->fetchColumn() !== false;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function queueHasCallId(string $callid): bool
+    {
+        $callid = trim($callid);
+        if ($callid === '') {
+            return false;
+        }
+        try {
+            $st = $this->portalDb->prepare(
+                "SELECT id FROM cdr_ingest_queue
+                 WHERE status = 'pending'
+                   AND JSON_UNQUOTE(JSON_EXTRACT(payload, '$.sip_call_id')) = ?
+                 LIMIT 1"
+            );
+            $st->execute([mb_substr($callid, 0, 190)]);
+            return $st->fetchColumn() !== false;
+        } catch (\Throwable) {
+            return false;
+        }
     }
 
     /**

@@ -169,7 +169,7 @@ See `BILLING_RULES.md`.
 ```
 OpenSIPS accounting / CGRateS CDR
         ↓
-Ingest worker (unique external key)
+Ingest worker (one CDR per SIP Call-ID; unique external key)
         ↓
 Normalize + attach routing/media/fraud fields
         ↓

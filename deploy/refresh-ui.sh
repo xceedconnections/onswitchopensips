@@ -113,6 +113,11 @@ fi
 
 ln -sfn "$REL" "$OWN_OPT/current"
 echo "Switched current → $REL"
+# Worker keeps the previous release inode until restart; CDR ingest must load the new code.
+if systemctl list-unit-files onswitchopensips-worker.service >/dev/null 2>&1; then
+  systemctl restart onswitchopensips-worker 2>/dev/null || systemctl start onswitchopensips-worker 2>/dev/null || true
+  echo "Worker restarted on $REL"
+fi
 
 # Detect PHP-FPM unit (8.3 preferred)
 php_fpm_unit() {

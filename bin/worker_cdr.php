@@ -13,7 +13,7 @@ declare(strict_types=1);
  *
  *   php bin/worker_cdr.php            process once and exit (use Windows Task Scheduler / cron)
  *   php bin/worker_cdr.php --loop     poll every 2 seconds
- *   php bin/worker_cdr.php --limit=500
+ *   php bin/worker_cdr.php --limit=240
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -33,8 +33,8 @@ use Onswitchopensips\Services\Cdr\OpensipsAccImporter;
 use Onswitchopensips\Services\Settings\SettingsService;
 
 $loop = in_array('--loop', $argv, true);
-// Smaller batches smooth MySQL CPU (avoid 2s idle → huge ingest spike).
-$limit = 80;
+// Keep ingest ahead of live INVITE rate so every switch call lands in portal CDRs.
+$limit = 240;
 foreach ($argv as $a) {
     if (preg_match('/^--limit=(\d{1,5})$/', $a, $m)) {
         $limit = max(1, (int) $m[1]);
@@ -48,8 +48,8 @@ $ledger = new LedgerService($pdo);
 $ingest = new CdrIngestService($pdo, $rating, new RateResolver($pdo, $settings), $ledger, new PrepaidService($pdo, $ledger, $rating), $settings, new CdrRepository($pdo));
 $prepaid = new PrepaidService($pdo, $ledger, $rating);
 
-// 1 = legacy one-commit-per-CDR; 8 default; hard-capped for lock time safety.
-$commitBatch = (int) ($settings->get('cdr_ingest_commit_batch', '8') ?: 8);
+// 1 = legacy one-commit-per-CDR; 16 default; hard-capped for lock time safety.
+$commitBatch = (int) ($settings->get('cdr_ingest_commit_batch', '16') ?: 16);
 $commitBatch = max(1, min(32, $commitBatch));
 
 $spool = App::basePath('storage/cdr_spool');
@@ -130,7 +130,8 @@ $cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $
         }
     }
 
-    $rows = $pdo->query("SELECT id, payload, source FROM cdr_ingest_queue WHERE status = 'pending' ORDER BY id LIMIT " . (int) $limit)->fetchAll();
+    $processLimit = min(500, max($limit, $limit * 2));
+    $rows = $pdo->query("SELECT id, payload, source FROM cdr_ingest_queue WHERE status = 'pending' ORDER BY id LIMIT " . (int) $processLimit)->fetchAll();
     /** @var list<array{queue_id:?int,plan:array<string,mixed>}> $chunk */
     $chunk = [];
     foreach ($rows as $row) {
@@ -146,6 +147,12 @@ $cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $
             }
             if (($prepared['status'] ?? '') === 'duplicate') {
                 // Already ingested — drop queue row (never double charge).
+                $pdo->prepare('DELETE FROM cdr_ingest_queue WHERE id = ?')->execute([(int) $row['id']]);
+                $done++;
+                continue;
+            }
+            if (($prepared['status'] ?? '') === 'replace' && isset($prepared['id'], $prepared['plan']) && is_array($prepared['plan'])) {
+                $ingest->commitReplace((int) $prepared['id'], $prepared['plan']);
                 $pdo->prepare('DELETE FROM cdr_ingest_queue WHERE id = ?')->execute([(int) $row['id']]);
                 $done++;
                 continue;
@@ -194,6 +201,11 @@ $cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $
                     throw new \RuntimeException(implode('; ', $prepared['errors'] ?? ['invalid']));
                 }
                 if (($prepared['status'] ?? '') === 'duplicate') {
+                    $done++;
+                    continue;
+                }
+                if (($prepared['status'] ?? '') === 'replace' && isset($prepared['id'], $prepared['plan']) && is_array($prepared['plan'])) {
+                    $ingest->commitReplace((int) $prepared['id'], $prepared['plan']);
                     $done++;
                     continue;
                 }
