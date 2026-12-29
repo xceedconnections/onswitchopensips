@@ -471,9 +471,15 @@ cmd_inventory() {
   ipt_bin="$(command -v iptables || true)"
   [[ -x /usr/sbin/iptables ]] && ipt_bin=/usr/sbin/iptables
   if [[ -n "$ipt_bin" ]]; then
-    while read -r ip; do
-      [[ -n "$ip" ]] && emit_inv block "$ip" asr "ASR cool-down DENY"
-    done < <("$ipt_bin" -L INPUT -n 2>/dev/null | awk '/DROP|REJECT/ && /5060/ {print $4}' | grep -E '^[0-9]' || true)
+    while IFS= read -r spec; do
+      ip="$(echo "$spec" | sed -n 's/.* -s \([^ ]*\).*/\1/p')"
+      [[ "$ip" =~ ^[0-9a-fA-F:.]+$ ]] || continue
+      if [[ "$spec" == *onswitchopensips-deny-disabled* ]]; then
+        emit_inv block "$ip" disabled "Inactive user / SIP user"
+      elif [[ "$spec" == *onswitchopensips-asr:* ]]; then
+        emit_inv block "$ip" asr "ASR cool-down DENY"
+      fi
+    done < <("$ipt_bin" -S INPUT 2>/dev/null | grep -E 'DROP|REJECT' | grep -E 'dport 5060' || true)
   fi
   for jail in $(known_jails); do
     for ip in $(jail_banned_ips "$jail"); do

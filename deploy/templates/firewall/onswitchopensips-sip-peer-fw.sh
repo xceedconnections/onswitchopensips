@@ -384,29 +384,59 @@ cmd_ensure_mode() {
   esac
 }
 
+# UFW ESTABLISHED accepts SIP before user DENY rules, so drop at INPUT top (same as ASR).
+ipt_deny_bin() {
+  if [[ "${1:-}" == *:* ]]; then echo ip6tables; else echo iptables; fi
+}
+
+ipt_clear_deny_disabled() {
+  local bin spec
+  for bin in iptables ip6tables; do
+    command -v "$bin" >/dev/null 2>&1 || continue
+    while true; do
+      spec="$("$bin" -S INPUT 2>/dev/null | grep -F 'comment "onswitchopensips-deny-disabled"' | head -1 || true)"
+      [[ -n "$spec" ]] || break
+      # shellcheck disable=SC2086
+      eval "$bin -D ${spec#-A }" >/dev/null 2>&1 || break
+    done
+  done
+}
+
+ipt_flush_conntrack() {
+  local ip="$1"
+  if command -v conntrack >/dev/null 2>&1; then
+    conntrack -D -s "$ip" >/dev/null 2>&1 || true
+  fi
+}
+
 cmd_sync_deny() {
-  local raw="${1:-}" be ip
+  local raw="${1:-}" be ip bin proto
   be="$(backend)"
+  ipt_clear_deny_disabled
   case "$be" in
     ufw)
       ufw_delete_comment "onswitchopensips-deny-disabled"
-      if [[ -n "$raw" && "$raw" != "-" ]]; then
-        for ip in $(safe_ips "$raw"); do
-          ufw insert 1 deny from "$ip" to any port "$SIP_LISTEN" proto udp comment 'onswitchopensips-deny-disabled' >/dev/null 2>&1 \
-            || ufw deny from "$ip" to any port "$SIP_LISTEN" proto udp comment 'onswitchopensips-deny-disabled' >/dev/null 2>&1 || true
-          ufw insert 1 deny from "$ip" to any port "$SIP_LISTEN" proto tcp comment 'onswitchopensips-deny-disabled' >/dev/null 2>&1 \
-            || ufw deny from "$ip" to any port "$SIP_LISTEN" proto tcp comment 'onswitchopensips-deny-disabled' >/dev/null 2>&1 || true
-        done
-      fi
-      echo "OK ufw deny-disabled sip=${SIP_LISTEN}"
-      ;;
-    firewalld)
-      echo "OK firewalld deny-disabled skipped"
-      ;;
-    *)
-      echo "OK no firewall backend"
       ;;
   esac
+  if [[ -n "$raw" && "$raw" != "-" ]]; then
+    for ip in $(safe_ips "$raw"); do
+      bin="$(ipt_deny_bin "$ip")"
+      if command -v "$bin" >/dev/null 2>&1; then
+        for proto in udp tcp; do
+          "$bin" -I INPUT 1 -s "$ip" -p "$proto" --dport "$SIP_LISTEN" \
+            -m comment --comment "onswitchopensips-deny-disabled" -j DROP >/dev/null 2>&1 || true
+        done
+      fi
+      if [[ "$be" == "ufw" ]]; then
+        ufw insert 1 deny from "$ip" to any port "$SIP_LISTEN" proto udp comment 'onswitchopensips-deny-disabled' >/dev/null 2>&1 \
+          || ufw deny from "$ip" to any port "$SIP_LISTEN" proto udp comment 'onswitchopensips-deny-disabled' >/dev/null 2>&1 || true
+        ufw insert 1 deny from "$ip" to any port "$SIP_LISTEN" proto tcp comment 'onswitchopensips-deny-disabled' >/dev/null 2>&1 \
+          || ufw deny from "$ip" to any port "$SIP_LISTEN" proto tcp comment 'onswitchopensips-deny-disabled' >/dev/null 2>&1 || true
+      fi
+      ipt_flush_conntrack "$ip"
+    done
+  fi
+  echo "OK deny-disabled sip=${SIP_LISTEN} backend=${be}"
 }
 
 cmd_purge_legacy() {
