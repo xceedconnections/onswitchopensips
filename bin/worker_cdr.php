@@ -104,11 +104,17 @@ $flushCommitChunk = static function (array $chunk) use ($ingest, $pdo): int {
                 }
                 $done++;
             } catch (\Throwable $e2) {
+                $msg = $e2->getMessage();
+                if ($item['queue_id'] !== null && (str_contains($msg, '1062') || str_contains($msg, 'Duplicate entry'))) {
+                    $pdo->prepare('DELETE FROM cdr_ingest_queue WHERE id = ?')->execute([(int) $item['queue_id']]);
+                    $done++;
+                    continue;
+                }
                 if ($item['queue_id'] !== null) {
                     $pdo->prepare("UPDATE cdr_ingest_queue SET status = IF(attempts >= 4, 'failed', 'pending'), attempts = attempts + 1, last_error = ? WHERE id = ?")
-                        ->execute([mb_substr($e2->getMessage(), 0, 480), $item['queue_id']]);
+                        ->execute([mb_substr($msg, 0, 480), $item['queue_id']]);
                 }
-                fwrite(STDERR, 'queue #' . ($item['queue_id'] ?? '?') . ' error: ' . $e2->getMessage() . "\n");
+                fwrite(STDERR, 'queue #' . ($item['queue_id'] ?? '?') . ' error: ' . $msg . "\n");
             }
         }
         return $done;
@@ -146,8 +152,16 @@ $cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $
         return $pulledTotal ?? 0;
     }
 
-    $processLimit = min(2000, max($limit, $limit * 3));
-    $rows = $pdo->query("SELECT id, payload, source FROM cdr_ingest_queue WHERE status = 'pending' ORDER BY id LIMIT " . (int) $processLimit)->fetchAll();
+    $processLimit = min(2000, max($limit, $limit * 5));
+    // Claim rows so a second drain worker cannot ingest the same queue id.
+    $pdo->exec("UPDATE cdr_ingest_queue SET status = 'pending' WHERE status = 'processing' AND created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 10 MINUTE)");
+    $pdo->beginTransaction();
+    $rows = $pdo->query("SELECT id, payload, source FROM cdr_ingest_queue WHERE status = 'pending' ORDER BY id LIMIT " . (int) $processLimit . " FOR UPDATE SKIP LOCKED")->fetchAll();
+    if ($rows !== []) {
+        $ids = array_map(static fn ($r) => (int) $r['id'], $rows);
+        $pdo->exec('UPDATE cdr_ingest_queue SET status = \'processing\' WHERE id IN (' . implode(',', $ids) . ')');
+    }
+    $pdo->commit();
     /** @var list<array{queue_id:?int,plan:array<string,mixed>}> $chunk */
     $chunk = [];
     foreach ($rows as $row) {
@@ -182,9 +196,15 @@ $cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $
                 $chunk = [];
             }
         } catch (\Throwable $e) {
+            $msg = $e->getMessage();
+            if (str_contains($msg, '1062') || str_contains($msg, 'Duplicate entry')) {
+                $pdo->prepare('DELETE FROM cdr_ingest_queue WHERE id = ?')->execute([(int) $row['id']]);
+                $done++;
+                continue;
+            }
             $pdo->prepare("UPDATE cdr_ingest_queue SET status = IF(attempts >= 4, 'failed', 'pending'), attempts = attempts + 1, last_error = ? WHERE id = ?")
-                ->execute([mb_substr($e->getMessage(), 0, 480), $row['id']]);
-            fwrite(STDERR, "queue #{$row['id']} error: {$e->getMessage()}\n");
+                ->execute([mb_substr($msg, 0, 480), $row['id']]);
+            fwrite(STDERR, "queue #{$row['id']} error: {$msg}\n");
         }
     }
     if ($chunk !== []) {
