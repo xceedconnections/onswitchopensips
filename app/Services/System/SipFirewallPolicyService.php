@@ -96,11 +96,30 @@ final class SipFirewallPolicyService
             $mode = 'locked';
         }
         $res = $fw->ensureSipMode($mode);
+        $this->syncFail2banAllow();
         return [
             'ok' => $res['ok'],
             'detail' => $res['detail'],
             'mode' => $mode,
         ];
+    }
+
+    /** Keep active peer/trunk IPs off fail2ban so activate restores signalling immediately. */
+    private function syncFail2banAllow(): void
+    {
+        try {
+            $f2b = new Fail2banService();
+            if (!$f2b->available()) {
+                return;
+            }
+            $f2b->ensureSip();
+            $ips = (new SipPeerFirewallService())->listAllowedIps();
+            if ($ips !== []) {
+                $f2b->unbanMany($ips, Fail2banService::JAIL_SIP);
+            }
+        } catch (\Throwable $e) {
+            error_log('[onswitchopensips] fail2ban allow sync: ' . $e->getMessage());
+        }
     }
 
     /** Re-sync peer, trunk, and registered-contact allows; drop stale carrier ACL IPs. */

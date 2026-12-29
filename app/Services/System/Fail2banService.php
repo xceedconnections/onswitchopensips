@@ -249,6 +249,13 @@ final class Fail2banService
         ];
     }
 
+    /** Rewrite SIP jail ignoreip from current peer/trunk allows. */
+    public function ensureSip(): array
+    {
+        [$code, $out, $err] = $this->run(['ensure-sip']);
+        return ['ok' => $code === 0, 'detail' => trim($code === 0 ? $out : ($err ?: $out))];
+    }
+
     /** @return array{ok:bool,detail:string} */
     public function unban(string $ip, ?string $jail = null): array
     {

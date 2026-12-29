@@ -325,9 +325,9 @@ portal_ignore_ips() {
   echo "$ips" | tr ' ' '\n' | awk 'NF && !seen[$0]++' | sort | tr '\n' ' ' | sed 's/[[:space:]]*$//'
 }
 
-# This host, carrier trunks, plus permanent allowlist — never ban these on SIP.
+# This host, active SIP peers/trunks/registered contacts, plus permanent allowlist — never ban these on SIP.
 sip_ignore_ips() {
-  local ips="127.0.0.1/8 ::1" ip host db_user db_pass db_name db_host cnf
+  local ips="127.0.0.1/8 ::1" ip host db_user db_pass db_name db_host cnf line base
   for ip in $(hostname -I 2>/dev/null); do
     ips="$ips $ip"
   done
@@ -335,6 +335,19 @@ sip_ignore_ips() {
     ""|\$\$*|@@*) ;;
     *) ips="$ips $ip" ;;
   esac
+  if [[ -x /usr/local/sbin/onswitchopensips-sip-peer-fw ]]; then
+    while IFS= read -r line; do
+      case "$line" in
+        user=*|trunk=*)
+          base="${line##* ips=}"
+          base="${base%% ports=*}"
+          for ip in ${base//,/ }; do
+            [[ "$ip" =~ ^[0-9a-fA-F:.]+$ ]] && ips="$ips $ip"
+          done
+          ;;
+      esac
+    done < <(/usr/local/sbin/onswitchopensips-sip-peer-fw list 2>/dev/null || true)
+  fi
   db_user="$(env_get DB_USERNAME)"
   [[ -n "$db_user" ]] || db_user="$(env_get DB_USER)"
   db_pass="$(env_get DB_PASSWORD)"
@@ -356,6 +369,16 @@ sip_ignore_ips() {
         done < <(getent ahostsv4 "$host" 2>/dev/null | awk '{print $1}' | sort -u)
       fi
     done < <(mysql --defaults-extra-file="$cnf" -N -e "SELECT DISTINCT host FROM carrier_trunks WHERE status='active' AND host<>''" "$db_name" 2>/dev/null || true)
+    while read -r host; do
+      [[ -n "$host" ]] || continue
+      for ip in ${host//,/ }; do
+        ip="$(echo "$ip" | tr -d '[:space:]')"
+        [[ "$ip" =~ ^[0-9a-fA-F:.]+$ ]] && ips="$ips $ip"
+      done
+    done < <(mysql --defaults-extra-file="$cnf" -N -e "SELECT s.sip_host FROM sip_accounts s LEFT JOIN customers c ON c.id=s.customer_id WHERE s.status='active' AND (c.id IS NULL OR LOWER(COALESCE(c.status,'active'))='active') AND LOWER(TRIM(COALESCE(s.sip_host,'dynamic'))) NOT IN ('','dynamic')" "$db_name" 2>/dev/null || true)
+    while read -r host; do
+      [[ -n "$host" && "$host" =~ ^[0-9a-fA-F:.]+$ ]] && ips="$ips $host"
+    done < <(mysql --defaults-extra-file="$cnf" -N -e "SELECT e.ip_address FROM ip_endpoints e LEFT JOIN customers c ON c.id=e.customer_id WHERE e.status='active' AND (c.id IS NULL OR LOWER(COALESCE(c.status,'active'))='active')" "$db_name" 2>/dev/null || true)
     rm -f "$cnf"
   fi
   ips="$ips $(permanent_allow_ips)"

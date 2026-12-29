@@ -144,6 +144,34 @@ final class SipPeerFirewallService
         return array_keys($this->listPeerIps());
     }
 
+    /** @return list<string> currently allowed peer, registered, and trunk IPs */
+    public function listAllowedIps(): array
+    {
+        if (!$this->available()) {
+            return [];
+        }
+        $out = [];
+        $code = 0;
+        exec('sudo -n ' . escapeshellarg(self::HELPER) . ' list 2>/dev/null', $out, $code);
+        if ($code !== 0) {
+            return [];
+        }
+        $ips = [];
+        foreach ($out as $line) {
+            $line = trim((string) $line);
+            if (!preg_match('/^(?:user|trunk)=\S+\s+ips=(\S+)/', $line, $m)) {
+                continue;
+            }
+            foreach (explode(',', $m[1]) as $ip) {
+                $ip = trim($ip);
+                if (filter_var($ip, FILTER_VALIDATE_IP)) {
+                    $ips[$ip] = $ip;
+                }
+            }
+        }
+        return array_values($ips);
+    }
+
     /**
      * @return array<string,list<string>> username => IPs
      */
