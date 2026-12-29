@@ -382,17 +382,14 @@ final class CdrSearchService
         } else {
             $this->touchBulkDeleteLock();
         }
-        // No ORDER BY — delete does not need sorted ids and sorting large matches is expensive.
-        $st = $this->pdo->prepare("SELECT c.id FROM {$from} WHERE {$where} LIMIT " . (int) $batch);
-        $st->execute($params);
-        $chunk = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN) ?: []);
-        if ($chunk === []) {
+        // Load matching ids into a temp table, then JOIN-delete. 25k-id IN lists were taking ~16s per chunk.
+        $chunkCount = $this->fillTempDeleteIds($from, $where, $params, $batch);
+        if ($chunkCount === 0) {
             $this->finishBulkDelete($mode, $filters, $batch);
             return ['ok' => true, 'detail' => 'Nothing left to delete.', 'deleted' => 0, 'remaining' => 0, 'done' => true, 'batch' => $batch];
         }
-        // IDs already tenant-scoped by SELECT — skip freeze/ACC/JSON work that made 10k chunks take a minute.
-        $deleted = $this->deleteIdsFast($chunk);
-        $shortBatch = count($chunk) < $batch;
+        $deleted = $this->deleteTempIds();
+        $shortBatch = $chunkCount < $batch;
         if ($shortBatch) {
             $this->finishBulkDelete($mode, $filters, $batch);
         }
@@ -495,38 +492,49 @@ final class CdrSearchService
         return true;
     }
 
-    /** @param list<int> $ids */
-    private function deleteIdsFast(array $ids): int
+    /**
+     * @param list<mixed> $params
+     */
+    private function fillTempDeleteIds(string $from, string $where, array $params, int $batch): int
     {
-        $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn ($i) => $i > 0)));
-        if ($ids === []) {
-            return 0;
-        }
-        $ph = implode(',', array_fill(0, count($ids), '?'));
+        $this->pdo->exec(
+            'CREATE TEMPORARY TABLE IF NOT EXISTS tmp_cdr_del (
+                id BIGINT UNSIGNED NOT NULL PRIMARY KEY
+             ) ENGINE=MEMORY'
+        );
+        $this->pdo->exec('DELETE FROM tmp_cdr_del');
+        $st = $this->pdo->prepare("INSERT INTO tmp_cdr_del (id) SELECT c.id FROM {$from} WHERE {$where} LIMIT " . (int) $batch);
+        $st->execute($params);
+        return (int) $this->pdo->query('SELECT COUNT(*) FROM tmp_cdr_del')->fetchColumn();
+    }
+
+    private function deleteTempIds(): int
+    {
         try {
-            $this->pdo->prepare("DELETE FROM cdr_attempt_legs WHERE cdr_id IN ({$ph})")->execute($ids);
+            $this->pdo->exec('DELETE l FROM cdr_attempt_legs l INNER JOIN tmp_cdr_del t ON t.id = l.cdr_id');
         } catch (\Throwable) {
         }
         try {
-            $this->pdo->prepare("DELETE FROM cdr_summary_applied WHERE cdr_id IN ({$ph})")->execute($ids);
+            $this->pdo->exec('DELETE a FROM cdr_summary_applied a INNER JOIN tmp_cdr_del t ON t.id = a.cdr_id');
         } catch (\Throwable) {
         }
         try {
-            $this->pdo->prepare("DELETE FROM recording_link_queue WHERE cdr_id IN ({$ph})")->execute($ids);
+            $this->pdo->exec('DELETE q FROM recording_link_queue q INNER JOIN tmp_cdr_del t ON t.id = q.cdr_id');
         } catch (\Throwable) {
         }
         try {
-            $this->pdo->prepare("DELETE FROM recordings WHERE cdr_id IN ({$ph})")->execute($ids);
+            $this->pdo->exec('DELETE r FROM recordings r INNER JOIN tmp_cdr_del t ON t.id = r.cdr_id');
         } catch (\Throwable) {
         }
         try {
-            $this->pdo->prepare("DELETE FROM cdr_ingest_queue WHERE cdr_id IN ({$ph})")->execute($ids);
+            $this->pdo->exec('DELETE q FROM cdr_ingest_queue q INNER JOIN tmp_cdr_del t ON t.id = q.cdr_id');
         } catch (\Throwable) {
         }
-        $st = $this->pdo->prepare("DELETE FROM cdrs WHERE id IN ({$ph})");
-        $st->execute($ids);
-        $n = $st->rowCount();
-        return $n > 0 ? $n : count($ids);
+        $n = (int) $this->pdo->exec('DELETE c FROM cdrs c INNER JOIN tmp_cdr_del t ON t.id = c.id');
+        if ($n > 0) {
+            return $n;
+        }
+        return (int) $this->pdo->query('SELECT COUNT(*) FROM tmp_cdr_del')->fetchColumn();
     }
 
     private function purgeOpensipsAccUtcRange(string $fromUtc, string $toUtc): void
