@@ -73,6 +73,42 @@ final class FirewallController extends BaseController
         $inventory = $svc->inventory();
         $allowed = $inventory['allowed'];
         $blockedExtra = $inventory['blocked'];
+        $blockedNowIps = [];
+        foreach ($blockedExtra as $bx) {
+            $bip = trim((string) ($bx['ip'] ?? ''));
+            if ($bip !== '') {
+                $blockedNowIps[$bip] = true;
+            }
+        }
+        foreach ($entries as $be) {
+            $bip = trim((string) ($be['ip'] ?? ''));
+            if ($bip !== '') {
+                $blockedNowIps[$bip] = true;
+            }
+        }
+        foreach ($asrBlocks as $ab) {
+            foreach (preg_split('/[\s,;|]+/', (string) ($ab['blocked_ip'] ?? '')) ?: [] as $bip) {
+                $bip = trim((string) $bip);
+                if ($bip === '') {
+                    continue;
+                }
+                $blockedNowIps[$bip] = true;
+                $already = false;
+                foreach ($blockedExtra as $bx) {
+                    if ((string) ($bx['ip'] ?? '') === $bip) {
+                        $already = true;
+                        break;
+                    }
+                }
+                if (!$already) {
+                    $blockedExtra[] = ['ip' => $bip, 'source' => 'asr', 'label' => 'ASR cool-down DENY'];
+                }
+            }
+        }
+        $allowed = array_values(array_filter(
+            $allowed,
+            static fn (array $e): bool => !isset($blockedNowIps[(string) ($e['ip'] ?? '')])
+        ));
         if ($q !== '') {
             $needle = strtolower($q);
             $allowed = array_values(array_filter(

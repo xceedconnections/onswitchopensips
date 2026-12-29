@@ -414,55 +414,22 @@ emit_inv() {
 
 cmd_inventory() {
   local ip jail src f base ips line host
+  local -A blocked_now=()
+  local ufw_bin ipt_bin comment action
   echo "detail=ok"
   echo "---"
-  for ip in $(permanent_allow_ips); do
-    emit_inv allow "$ip" permanent "Permanent allow"
-  done
-  for ip in $(sip_ignore_ips); do
-    case "$ip" in
-      127.0.0.1/8|::1|127.0.0.1) continue ;;
-    esac
-    emit_inv allow "$ip" ignoreip "Never auto-banned"
-  done
-  if [[ -x /usr/local/sbin/onswitchopensips-sip-peer-fw ]]; then
-    while IFS= read -r line; do
-      case "$line" in
-        user=*)
-          base="${line#user=}"
-          base="${base%% ips=*}"
-          ips="${line##* ips=}"
-          ips="${ips%% ports=*}"
-          for ip in ${ips//,/ }; do
-            emit_inv allow "$ip" "peer:${base}" "SIP peer ${base}"
-          done
-          ;;
-        trunk=*)
-          base="${line#trunk=}"
-          base="${base%% ips=*}"
-          ips="${line##* ips=}"
-          ips="${ips%% ports=*}"
-          for ip in ${ips//,/ }; do
-            emit_inv allow "$ip" "trunk:${base}" "SIP trunk ${base}"
-          done
-          ;;
-      esac
-    done < <(/usr/local/sbin/onswitchopensips-sip-peer-fw list 2>/dev/null || true)
-  fi
-  local ufw_bin ipt_bin comment
   ufw_bin="$(command -v ufw || true)"
   [[ -x /usr/sbin/ufw ]] && ufw_bin=/usr/sbin/ufw
   if [[ -n "$ufw_bin" ]]; then
     while IFS= read -r line; do
       if [[ "$line" =~ 5060.*(ALLOW|DENY)[[:space:]]+(IN[[:space:]]+)?([0-9a-fA-F:.]+) ]]; then
-        local action="${BASH_REMATCH[1]}"
+        action="${BASH_REMATCH[1]}"
         ip="${BASH_REMATCH[3]}"
         [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ || "$ip" =~ : ]] || continue
         comment=""
         [[ "$line" =~ \#[[:space:]]*(.*)$ ]] && comment="${BASH_REMATCH[1]}"
-        if [[ "$action" == "ALLOW" ]]; then
-          emit_inv allow "$ip" ufw "${comment:-UFW SIP allow}"
-        else
+        if [[ "$action" == "DENY" ]]; then
+          blocked_now["$ip"]=1
           emit_inv block "$ip" ufw "${comment:-UFW SIP deny}"
         fi
       fi
@@ -475,17 +442,69 @@ cmd_inventory() {
       ip="$(echo "$spec" | sed -n 's/.* -s \([^ ]*\).*/\1/p')"
       [[ "$ip" =~ ^[0-9a-fA-F:.]+$ ]] || continue
       if [[ "$spec" == *onswitchopensips-deny-disabled* ]]; then
+        blocked_now["$ip"]=1
         emit_inv block "$ip" disabled "Inactive user / SIP user"
       elif [[ "$spec" == *onswitchopensips-asr:* ]]; then
+        blocked_now["$ip"]=1
         emit_inv block "$ip" asr "ASR cool-down DENY"
       fi
     done < <("$ipt_bin" -S INPUT 2>/dev/null | grep -E 'DROP|REJECT' | grep -E 'dport 5060' || true)
   fi
   for jail in $(known_jails); do
     for ip in $(jail_banned_ips "$jail"); do
+      blocked_now["$ip"]=1
       emit_inv block "$ip" "fail2ban:${jail}" "$(jail_label "$jail")"
     done
   done
+  for ip in $(permanent_allow_ips); do
+    [[ -n "${blocked_now[$ip]:-}" ]] && continue
+    emit_inv allow "$ip" permanent "Permanent allow"
+  done
+  for ip in $(sip_ignore_ips); do
+    case "$ip" in
+      127.0.0.1/8|::1|127.0.0.1) continue ;;
+    esac
+    [[ -n "${blocked_now[$ip]:-}" ]] && continue
+    emit_inv allow "$ip" ignoreip "Never auto-banned"
+  done
+  if [[ -x /usr/local/sbin/onswitchopensips-sip-peer-fw ]]; then
+    while IFS= read -r line; do
+      case "$line" in
+        user=*)
+          base="${line#user=}"
+          base="${base%% ips=*}"
+          ips="${line##* ips=}"
+          ips="${ips%% ports=*}"
+          for ip in ${ips//,/ }; do
+            [[ -n "${blocked_now[$ip]:-}" ]] && continue
+            emit_inv allow "$ip" "peer:${base}" "SIP peer ${base}"
+          done
+          ;;
+        trunk=*)
+          base="${line#trunk=}"
+          base="${base%% ips=*}"
+          ips="${line##* ips=}"
+          ips="${ips%% ports=*}"
+          for ip in ${ips//,/ }; do
+            [[ -n "${blocked_now[$ip]:-}" ]] && continue
+            emit_inv allow "$ip" "trunk:${base}" "SIP trunk ${base}"
+          done
+          ;;
+      esac
+    done < <(/usr/local/sbin/onswitchopensips-sip-peer-fw list 2>/dev/null || true)
+  fi
+  if [[ -n "$ufw_bin" ]]; then
+    while IFS= read -r line; do
+      if [[ "$line" =~ 5060.*(ALLOW)[[:space:]]+(IN[[:space:]]+)?([0-9a-fA-F:.]+) ]]; then
+        ip="${BASH_REMATCH[3]}"
+        [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ || "$ip" =~ : ]] || continue
+        [[ -n "${blocked_now[$ip]:-}" ]] && continue
+        comment=""
+        [[ "$line" =~ \#[[:space:]]*(.*)$ ]] && comment="${BASH_REMATCH[1]}"
+        emit_inv allow "$ip" ufw "${comment:-UFW SIP allow}"
+      fi
+    done < <("$ufw_bin" status 2>/dev/null || true)
+  fi
 }
 
 cmd_allow_list() {

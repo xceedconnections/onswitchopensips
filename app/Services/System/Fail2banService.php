@@ -510,9 +510,23 @@ final class Fail2banService
                 $allowed[] = $row;
             }
         }
+        $allowed = self::dedupeIpRows($allowed);
+        $blocked = self::dedupeIpRows($blocked);
+        // An IP is either allowed or blocked. Deny / ASR / fail2ban wins over leftover allows.
+        $blockedSet = [];
+        foreach ($blocked as $row) {
+            $ip = (string) ($row['ip'] ?? '');
+            if ($ip !== '') {
+                $blockedSet[$ip] = true;
+            }
+        }
+        $allowed = array_values(array_filter(
+            $allowed,
+            static fn (array $row): bool => !isset($blockedSet[(string) ($row['ip'] ?? '')])
+        ));
         return [
-            'allowed' => self::dedupeIpRows($allowed),
-            'blocked' => self::dedupeIpRows($blocked),
+            'allowed' => $allowed,
+            'blocked' => $blocked,
         ];
     }
 

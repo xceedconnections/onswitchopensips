@@ -122,6 +122,7 @@ final class AsrCooldownService
         $this->clearBlockRow($user);
         // Start a fresh ASR observation window so old CDRs cannot re-trip immediately.
         $this->markObserveStart($user);
+        $this->restoreSipFirewallPolicy();
         return [
             'ok' => true,
             'unblocked_fw' => !empty($res['ok']),
@@ -166,6 +167,7 @@ final class AsrCooldownService
         } catch (\Throwable $e) {
             error_log('[onswitchopensips] asr_cooldown clearAllBlocks: ' . $e->getMessage());
         }
+        $this->restoreSipFirewallPolicy();
         return ['cleared' => $cleared, 'unblocked_fw' => $unblockedFw];
     }
 
@@ -390,6 +392,9 @@ final class AsrCooldownService
         } catch (\Throwable) {
             // ignore
         }
+        if ($expired > 0) {
+            $this->restoreSipFirewallPolicy();
+        }
         return ['expired' => $expired, 'unblocked_fw' => $unblockedFw];
     }
 
@@ -572,6 +577,7 @@ final class AsrCooldownService
             error_log('[onswitchopensips] ASR cool-down user=' . $user . ' no source IP for firewall block');
         }
         $this->persistBlock($user, $until, $asr, $attempts, $rplan, $ipCsv, $fwOk);
+        $this->dropPeerAllowsForAsr($user);
         error_log(sprintf(
             '[onswitchopensips] ASR cool-down user=%s asr=%d%% attempts=%d rplan=%d block=%ds ip=%s fw=%s',
             $user,
@@ -627,6 +633,7 @@ final class AsrCooldownService
                     'UPDATE asr_cooldown_blocks SET blocked_ip = ?, fw_applied = 1 WHERE username = ?'
                 )->execute([$csv, $user]);
             }
+            $this->dropPeerAllowsForAsr($user);
         } catch (\Throwable) {
             // ignore
         }
@@ -938,6 +945,31 @@ final class AsrCooldownService
             $this->pdo->prepare('DELETE FROM asr_cooldown_blocks WHERE username = ?')->execute([$user]);
         } catch (\Throwable) {
             // ignore
+        }
+    }
+
+    /** Remove UFW/peer allows so the ASR IP is blocked, not allowed-and-blocked. */
+    private function dropPeerAllowsForAsr(string $user): void
+    {
+        try {
+            $fw = new \Onswitchopensips\Services\System\SipPeerFirewallService();
+            if (!$fw->available()) {
+                return;
+            }
+            $fw->remove($user);
+            $fw->remove('reg.' . $user);
+        } catch (\Throwable $e) {
+            error_log('[onswitchopensips] asr drop peer allow user=' . $user . ' ' . $e->getMessage());
+        }
+    }
+
+    /** After cool-down ends, put active SIP peer IPs back on the allow list immediately. */
+    private function restoreSipFirewallPolicy(): void
+    {
+        try {
+            (new \Onswitchopensips\Services\System\SipFirewallPolicyService($this->pdo))->ensure();
+        } catch (\Throwable $e) {
+            error_log('[onswitchopensips] asr restore sip firewall: ' . $e->getMessage());
         }
     }
 

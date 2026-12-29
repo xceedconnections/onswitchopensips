@@ -19,10 +19,17 @@ require __DIR__ . '/../app/bootstrap.php';
 
 use Onswitchopensips\App;
 use Onswitchopensips\Services\Dial\AsrCooldownService;
+use Onswitchopensips\Services\System\SipFirewallPolicyService;
 
 $svc = new AsrCooldownService(App::db());
 $r = $svc->expireBlocks();
 $scan = $svc->scanRecentCdrs();
+// Re-allow IPs whose cool-down just ended; keep active ASR IPs off the allow list.
+try {
+    (new SipFirewallPolicyService(App::db()))->ensure();
+} catch (\Throwable $e) {
+    fwrite(STDERR, 'asr sip firewall policy: ' . $e->getMessage() . "\n");
+}
 fwrite(STDOUT, sprintf(
     "asr_cooldown_expire expired=%d unblocked_fw=%d scan_enabled=%s scanned=%d tripped=%d window=%dm\n",
     (int) ($r['expired'] ?? 0),

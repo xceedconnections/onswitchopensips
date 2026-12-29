@@ -416,7 +416,8 @@ final class CdrSearchService
             return false;
         }
         $age = time() - (int) @filemtime($path);
-        if ($age > 1800) {
+        // Active deletes touch this lock every chunk. A leftover lock must not pause ingest for 30 minutes.
+        if ($age > 90) {
             @unlink($path);
             return false;
         }

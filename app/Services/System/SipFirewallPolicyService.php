@@ -140,6 +140,7 @@ final class SipFirewallPolicyService
         }
         $this->reconcileIpEndpoints($fw, $keep, $deny);
         $this->reconcileRegistered($fw, $keep, $deny);
+        $this->applyAsrCooldownDeny($fw, $keep, $deny);
         $this->pruneCarrierAcl($trunkIps);
         $denyIps = [];
         foreach ($deny as $ip) {
@@ -167,6 +168,7 @@ final class SipFirewallPolicyService
         } catch (\Throwable) {
             return;
         }
+        $asrHold = $this->asrCooldownUsers();
         foreach ($rows as $row) {
             $user = trim((string) ($row['username'] ?? ''));
             if ($user === '') {
@@ -175,7 +177,8 @@ final class SipFirewallPolicyService
             $ips = SipHosts::parse((string) ($row['sip_host'] ?? ''));
             $mode = strtolower(trim((string) ($row['connection_mode'] ?? '')));
             $ipPeer = $mode === 'ip' || $ips !== [];
-            $allowed = $this->sipMaySignal($row) && $ipPeer && $ips !== [];
+            $allowed = $this->sipMaySignal($row) && $ipPeer && $ips !== []
+                && empty($asrHold[strtolower($user)]);
             if ($allowed) {
                 $port = (int) ($row['sip_port'] ?? 5060);
                 $fw->syncMany($user, $ips, $port > 0 ? $port : 5060);
@@ -239,6 +242,7 @@ final class SipFirewallPolicyService
         } catch (\Throwable) {
             return;
         }
+        $asrIps = $this->asrBlockedIps();
         foreach ($rows as $row) {
             $id = (int) ($row['id'] ?? 0);
             $ip = trim((string) ($row['ip_address'] ?? ''));
@@ -248,7 +252,7 @@ final class SipFirewallPolicyService
             $key = 'ipe.' . $id;
             $endpointActive = strtolower(trim((string) ($row['status'] ?? ''))) === 'active';
             $customerOk = CustomerAccountStatus::allowsDialing((string) ($row['customer_status'] ?? 'active'));
-            if ($endpointActive && $customerOk) {
+            if ($endpointActive && $customerOk && empty($asrIps[$ip])) {
                 $fw->syncMany($key, [$ip], 5060);
                 $keep[$ip] = $ip;
             } else {
@@ -266,6 +270,10 @@ final class SipFirewallPolicyService
     {
         $keepUsers = [];
         $allowedUsers = $this->signallingAllowedUsernames();
+        $asrHold = $this->asrCooldownUsers();
+        foreach ($asrHold as $asrUser => $_) {
+            unset($allowedUsers[$asrUser]);
+        }
         try {
             $prov = OpensipsProvisioner::fromConfig();
             $contacts = $prov->enabled() ? $prov->registeredContacts() : [];
@@ -335,6 +343,72 @@ final class SipFirewallPolicyService
             if ($user !== '' && $this->sipMaySignal($row)) {
                 $out[$user] = true;
             }
+        }
+        return $out;
+    }
+
+    /**
+     * ASR cool-down IPs stay off the allow list until the timer ends, then ensure() re-adds them.
+     *
+     * @param array<string,string> $keep
+     * @param array<string,string> $deny
+     */
+    private function applyAsrCooldownDeny(SipPeerFirewallService $fw, array &$keep, array &$deny): void
+    {
+        foreach ($this->asrBlockedIps() as $ip) {
+            unset($keep[$ip]);
+            $deny[$ip] = $ip;
+        }
+        foreach (array_keys($this->asrCooldownUsers()) as $user) {
+            $fw->remove($user);
+            $fw->remove('reg.' . $user);
+        }
+    }
+
+    /** @return array<string,true> lowercase usernames currently in ASR cool-down */
+    private function asrCooldownUsers(): array
+    {
+        $out = [];
+        try {
+            $st = $this->db()->query(
+                'SELECT username FROM asr_cooldown_blocks WHERE until_unix > UNIX_TIMESTAMP()'
+            );
+            if ($st === false) {
+                return [];
+            }
+            foreach ($st->fetchAll(PDO::FETCH_COLUMN) ?: [] as $user) {
+                $user = strtolower(trim((string) $user));
+                if ($user !== '') {
+                    $out[$user] = true;
+                }
+            }
+        } catch (\Throwable) {
+            return [];
+        }
+        return $out;
+    }
+
+    /** @return array<string,true> */
+    private function asrBlockedIps(): array
+    {
+        $out = [];
+        try {
+            $st = $this->db()->query(
+                'SELECT blocked_ip FROM asr_cooldown_blocks WHERE until_unix > UNIX_TIMESTAMP()'
+            );
+            if ($st === false) {
+                return [];
+            }
+            foreach ($st->fetchAll(PDO::FETCH_COLUMN) ?: [] as $csv) {
+                foreach (preg_split('/[\s,;|]+/', (string) $csv) ?: [] as $ip) {
+                    $ip = trim((string) $ip);
+                    if (filter_var($ip, FILTER_VALIDATE_IP)) {
+                        $out[$ip] = true;
+                    }
+                }
+            }
+        } catch (\Throwable) {
+            return [];
         }
         return $out;
     }

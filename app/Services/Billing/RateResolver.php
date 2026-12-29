@@ -34,7 +34,8 @@ final class RateResolver
     {
         $hint = preg_replace('/\D+/', '', (string) ($dialPrefixHint ?? '')) ?? '';
         $dstKey = preg_replace('/\D+/', '', $dst) ?? '';
-        $useSnap = DialSnapshotCache::ensureReady($this->pdo);
+        // Never rebuild the dial snapshot here — CDR ingest must not wait on a cache rebuild.
+        $useSnap = DialSnapshotCache::ready();
         $cacheKey = 'rate:c:' . $customerId . ':' . $dstKey . ':' . $hint . ':' . ($recoverStripped ? '1' : '0');
         if (!$useSnap) {
             $cached = DialHotCache::get($cacheKey);
@@ -294,7 +295,7 @@ final class RateResolver
             return $dst;
         }
         $planId = 0;
-        if (DialSnapshotCache::ensureReady($this->pdo)) {
+        if (DialSnapshotCache::ready()) {
             $cust = DialSnapshotCache::customer($customerId);
             $planId = (int) ($cust['rate_plan_id'] ?? 0);
         }
@@ -323,7 +324,7 @@ final class RateResolver
     public function carrier(int $trunkId, string $dst): ?array
     {
         $dstKey = preg_replace('/\D+/', '', $dst) ?? '';
-        $useSnap = DialSnapshotCache::ensureReady($this->pdo);
+        $useSnap = DialSnapshotCache::ready();
         $cacheKey = 'rate:v:' . $trunkId . ':' . $dstKey;
         if (!$useSnap) {
             $cached = DialHotCache::get($cacheKey);

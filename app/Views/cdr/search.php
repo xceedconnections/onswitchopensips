@@ -353,3 +353,17 @@ if ($laterCdr && $periodLabel === '') {
 <?php endif; ?>
 </div>
 </div>
+<?php if ($pageNum === 1): ?>
+<script>
+(function () {
+    // Call history / Latest CDR page 1 stays current so a just-ingested call appears without a manual reload.
+    window.setInterval(function () {
+        if (document.hidden) return;
+        var el = document.activeElement;
+        if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA')) return;
+        if (document.querySelector('.modal.show, [data-cdr-del-btn][disabled]')) return;
+        window.location.reload();
+    }, 4000);
+})();
+</script>
+<?php endif; ?>
