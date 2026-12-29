@@ -22,6 +22,15 @@ if (!empty($f['dispositions']) && is_array($f['dispositions'])) {
         }
     }
 }
+// First visit: every disposition is selected so Call history / Latest CDR show all calls.
+if ($selectedDispositions === [] && (string) ($query['disp'] ?? '') !== '1') {
+    foreach ($dispositions as $dVal => $dLabel) {
+        $optVal = is_int($dVal) ? (string) $dLabel : (string) $dVal;
+        if ($optVal !== '') {
+            $selectedDispositions[] = $optVal;
+        }
+    }
+}
 $exportBase = [];
 foreach ($f as $ek => $ev) {
     if ($ek === 'dispositions' && is_array($ev)) {

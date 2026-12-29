@@ -39,10 +39,7 @@ final class CdrController extends BaseController
             }
         }
         $dispositions = $this->parseDispositions($r, $postFirst);
-        // First visit shows answered calls. disp=1 means the filter form was submitted with none selected (show all).
-        if ($dispositions === [] && !$this->dispositionShowAll($r, $postFirst)) {
-            $dispositions = ['ANSWERED'];
-        }
+        // First visit shows every call. disp=1 means the filter form was submitted with none selected (also show all).
         if ($dispositions !== []) {
             $f['dispositions'] = $dispositions;
             // Keep legacy single key for older export/UI links (comma-joined).
