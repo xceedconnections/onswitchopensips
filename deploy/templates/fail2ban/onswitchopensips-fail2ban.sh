@@ -426,22 +426,30 @@ cmd_inventory() {
       esac
     done < <(/usr/local/sbin/onswitchopensips-sip-peer-fw list 2>/dev/null || true)
   fi
-  if command -v ufw >/dev/null 2>&1; then
+  local ufw_bin ipt_bin comment
+  ufw_bin="$(command -v ufw || true)"
+  [[ -x /usr/sbin/ufw ]] && ufw_bin=/usr/sbin/ufw
+  if [[ -n "$ufw_bin" ]]; then
     while IFS= read -r line; do
-      if [[ "$line" =~ 5060.*(ALLOW|DENY)[[:space:]]+IN[[:space:]]+([0-9a-fA-F:.]+) ]]; then
-        ip="${BASH_REMATCH[2]}"
-        if [[ "${BASH_REMATCH[1]}" == "ALLOW" ]]; then
-          emit_inv allow "$ip" ufw "UFW SIP allow"
+      if [[ "$line" =~ 5060.*(ALLOW|DENY)[[:space:]]+(IN[[:space:]]+)?([0-9a-fA-F:.]+) ]]; then
+        local action="${BASH_REMATCH[1]}"
+        ip="${BASH_REMATCH[3]}"
+        comment=""
+        [[ "$line" =~ \#[[:space:]]*(.*)$ ]] && comment="${BASH_REMATCH[1]}"
+        if [[ "$action" == "ALLOW" ]]; then
+          emit_inv allow "$ip" ufw "${comment:-UFW SIP allow}"
         else
-          emit_inv block "$ip" ufw "UFW SIP deny"
+          emit_inv block "$ip" ufw "${comment:-UFW SIP deny}"
         fi
       fi
-    done < <(ufw status 2>/dev/null || true)
+    done < <("$ufw_bin" status 2>/dev/null || true)
   fi
-  if command -v iptables >/dev/null 2>&1; then
+  ipt_bin="$(command -v iptables || true)"
+  [[ -x /usr/sbin/iptables ]] && ipt_bin=/usr/sbin/iptables
+  if [[ -n "$ipt_bin" ]]; then
     while read -r ip; do
       [[ -n "$ip" ]] && emit_inv block "$ip" asr "ASR cool-down DENY"
-    done < <(iptables -L INPUT -n 2>/dev/null | awk '/DROP|REJECT/ && /5060/ {print $4}' | grep -E '^[0-9]' || true)
+    done < <("$ipt_bin" -L INPUT -n 2>/dev/null | awk '/DROP|REJECT/ && /5060/ {print $4}' | grep -E '^[0-9]' || true)
   fi
   for jail in $(known_jails); do
     for ip in $(jail_banned_ips "$jail"); do
