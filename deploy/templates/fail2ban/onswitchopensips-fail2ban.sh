@@ -434,6 +434,7 @@ cmd_inventory() {
       if [[ "$line" =~ 5060.*(ALLOW|DENY)[[:space:]]+(IN[[:space:]]+)?([0-9a-fA-F:.]+) ]]; then
         local action="${BASH_REMATCH[1]}"
         ip="${BASH_REMATCH[3]}"
+        [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ || "$ip" =~ : ]] || continue
         comment=""
         [[ "$line" =~ \#[[:space:]]*(.*)$ ]] && comment="${BASH_REMATCH[1]}"
         if [[ "$action" == "ALLOW" ]]; then
