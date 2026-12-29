@@ -14,6 +14,8 @@ declare(strict_types=1);
  *   php bin/worker_cdr.php            process once and exit (use Windows Task Scheduler / cron)
  *   php bin/worker_cdr.php --loop     poll every 2 seconds
  *   php bin/worker_cdr.php --limit=400
+ *   php bin/worker_cdr.php --loop --no-import     drain queue only
+ *   php bin/worker_cdr.php --loop --import-only   ACC → queue only
  */
 
 if (PHP_SAPI !== 'cli') {
@@ -33,6 +35,8 @@ use Onswitchopensips\Services\Cdr\OpensipsAccImporter;
 use Onswitchopensips\Services\Settings\SettingsService;
 
 $loop = in_array('--loop', $argv, true);
+$noImport = in_array('--no-import', $argv, true);
+$importOnly = in_array('--import-only', $argv, true);
 // Keep ingest ahead of live INVITE rate so every switch call lands in portal CDRs.
 $limit = 400;
 foreach ($argv as $a) {
@@ -65,7 +69,7 @@ try {
 } catch (\Throwable) {
     $opensips = null;
 }
-$accImporter = ($opensips !== null && $opensips->enabled())
+$accImporter = (!$noImport && $opensips !== null && $opensips->enabled())
     ? new OpensipsAccImporter($pdo, $opensips)
     : null;
 
@@ -111,7 +115,7 @@ $flushCommitChunk = static function (array $chunk) use ($ingest, $pdo): int {
     }
 };
 
-$cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $spool, $accImporter, $commitBatch, $flushCommitChunk): int {
+$cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $spool, $accImporter, $commitBatch, $flushCommitChunk, $importOnly): int {
     $done = 0;
     // Reservations expire rarely — every ~15s in loop mode, not every tick.
     if ($cycleNum % 8 === 0) {
@@ -119,18 +123,30 @@ $cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $
     }
 
     // Import OpenSIPS accounting rows into the portal CDR queue when the opensips DB is configured.
+    // Several pull rounds per cycle so a busy switch does not leave CDRs hours behind.
     if ($accImporter !== null) {
         try {
-            $pulled = $accImporter->import($limit);
-            if ($pulled > 0) {
-                echo gmdate('c') . " queued {$pulled} OpenSIPS acc row(s)\n";
+            $pulledTotal = 0;
+            for ($round = 0; $round < 5; $round++) {
+                $pulled = $accImporter->import($limit);
+                $pulledTotal += $pulled;
+                if ($pulled <= 0) {
+                    break;
+                }
+            }
+            if ($pulledTotal > 0) {
+                echo gmdate('c') . " queued {$pulledTotal} OpenSIPS acc row(s)\n";
             }
         } catch (\Throwable $e) {
             fwrite(STDERR, 'opensips acc import: ' . $e->getMessage() . "\n");
         }
     }
 
-    $processLimit = min(800, max($limit, $limit * 2));
+    if ($importOnly) {
+        return $pulledTotal ?? 0;
+    }
+
+    $processLimit = min(2000, max($limit, $limit * 3));
     $rows = $pdo->query("SELECT id, payload, source FROM cdr_ingest_queue WHERE status = 'pending' ORDER BY id LIMIT " . (int) $processLimit)->fetchAll();
     /** @var list<array{queue_id:?int,plan:array<string,mixed>}> $chunk */
     $chunk = [];
