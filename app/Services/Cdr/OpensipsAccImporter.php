@@ -50,10 +50,26 @@ final class OpensipsAccImporter
         $limit = max(1, $limit);
         $queued = 0;
         $queued += $this->importTable($os, 'acc', $limit);
-        $queued += $this->importStaleChallenges($os, min(80, $limit));
         // missed_calls duplicates acc for the same INVITE; skip those and keep missed-only calls.
         $queued += $this->importTable($os, 'missed_calls', $limit);
         return $queued;
+    }
+
+    /**
+     * Queue INVITEs that stopped at digest 401 with no later ACC/missed response.
+     * Run once per worker cycle — the scan used to sit inside every import round and stall catch-up.
+     */
+    public function importHeldChallenges(int $limit = 200): int
+    {
+        if (!$this->opensips->enabled()) {
+            return 0;
+        }
+        $os = $this->opensips->pdo();
+        if ($os === null) {
+            return 0;
+        }
+        $this->ensureStateTable();
+        return $this->importStaleChallenges($os, max(1, $limit));
     }
 
     /**
@@ -284,32 +300,38 @@ final class OpensipsAccImporter
         $limit = max(1, $limit);
         $queued = 0;
         foreach (['acc', 'missed_calls'] as $table) {
-            $last = $this->lastId($table);
-            if ($last <= 0) {
+            $importLast = $this->lastId($table);
+            if ($importLast <= 0) {
                 continue;
             }
             $safe = str_replace('`', '', $table);
+            $cursorKey = $table . '_401';
+            $last401 = $this->staleChallengeCursor($os, $safe, $cursorKey);
             try {
+                // Walk forward on PRIMARY id. The old 6-hour NOT EXISTS scan re-read ~200k
+                // rows every import round and left portal CDRs minutes behind live ACC.
                 $st = $os->prepare(
-                    'SELECT a.* FROM `' . $safe . '` a
-                     WHERE a.id <= ? AND a.sip_code = \'401\'
-                       AND a.time <= DATE_SUB(UTC_TIMESTAMP(), INTERVAL ' . self::CHALLENGE_HOLD_SECONDS . ' SECOND)
-                       AND a.time >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 6 HOUR)
-                       AND NOT EXISTS (
-                            SELECT 1 FROM acc b
-                            WHERE b.callid = a.callid AND CAST(b.sip_code AS UNSIGNED) <> 401
-                       )
-                       AND NOT EXISTS (
-                            SELECT 1 FROM missed_calls m
-                            WHERE m.callid = a.callid AND CAST(m.sip_code AS UNSIGNED) <> 401
-                       )
-                     ORDER BY a.id ASC LIMIT ' . $limit
+                    'SELECT * FROM `' . $safe . '`
+                     WHERE id > ? AND id <= ? AND sip_code = \'401\'
+                     ORDER BY id ASC LIMIT ' . $limit
                 );
-                $st->execute([$last]);
+                $st->execute([$last401, $importLast]);
                 $rows = $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
             } catch (\Throwable) {
                 continue;
             }
+            if ($rows === []) {
+                continue;
+            }
+            $now = time();
+            $settled = [];
+            foreach ($rows as $row) {
+                if ($this->rowAgeSeconds($row, $now) < self::CHALLENGE_HOLD_SECONDS) {
+                    break;
+                }
+                $settled[] = $row;
+            }
+            $rows = $settled;
             if ($rows === []) {
                 continue;
             }
@@ -326,19 +348,25 @@ final class OpensipsAccImporter
                 'INSERT INTO cdr_ingest_queue (payload, source, status, attempts, created_at)
                  VALUES (?, ?, \'pending\', 0, UTC_TIMESTAMP())'
             );
+            $maxId = $last401;
             foreach ($rows as $row) {
+                $id = (int) ($row['id'] ?? 0);
                 $payload = $this->mapRow($row, $table);
                 if ($payload === null) {
+                    if ($id > $maxId) {
+                        $maxId = $id;
+                    }
                     continue;
                 }
                 $callid = (string) ($payload['sip_call_id'] ?? '');
-                if (!self::shouldQueueAccountingRow($table, 401, $callid, self::CHALLENGE_HOLD_SECONDS, $finalCallIds, $accCallIds)) {
-                    continue;
-                }
-                if ($this->portalCdrExistsForCallId($callid) || $this->queueHasCallId($callid)) {
-                    continue;
-                }
-                if ($this->isDisabledSipPayload($payload)) {
+                if (!self::shouldQueueAccountingRow($table, 401, $callid, self::CHALLENGE_HOLD_SECONDS, $finalCallIds, $accCallIds)
+                    || $this->portalCdrExistsForCallId($callid)
+                    || $this->queueHasCallId($callid)
+                    || $this->isDisabledSipPayload($payload)
+                ) {
+                    if ($id > $maxId) {
+                        $maxId = $id;
+                    }
                     continue;
                 }
                 $queuedOk = false;
@@ -348,6 +376,9 @@ final class OpensipsAccImporter
                         $ins->execute([json_encode($payload, JSON_THROW_ON_ERROR), 'opensips_' . $table]);
                         $this->recordAttemptLeg($payload);
                         $queued++;
+                        if ($id > $maxId) {
+                            $maxId = $id;
+                        }
                         $queuedOk = true;
                         break;
                     } catch (\Throwable $e) {
@@ -363,8 +394,33 @@ final class OpensipsAccImporter
                     break;
                 }
             }
+            if ($maxId > $last401) {
+                $this->setLastId($cursorKey, $maxId);
+            }
         }
         return $queued;
+    }
+
+    /** First 401 cursor starts at the oldest accounting row in the last 6 hours. */
+    private function staleChallengeCursor(PDO $os, string $table, string $cursorKey): int
+    {
+        $last = $this->lastId($cursorKey);
+        if ($last > 0) {
+            return $last;
+        }
+        try {
+            $st = $os->query(
+                'SELECT MIN(id) FROM `' . str_replace('`', '', $table) . '`
+                 WHERE time >= DATE_SUB(UTC_TIMESTAMP(), INTERVAL 6 HOUR)'
+            );
+            $min = $st ? (int) $st->fetchColumn() : 0;
+            if ($min > 1) {
+                $this->setLastId($cursorKey, $min - 1);
+                return $min - 1;
+            }
+        } catch (\Throwable) {
+        }
+        return 0;
     }
 
     /** @param array<string,mixed> $row */

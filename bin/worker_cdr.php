@@ -140,6 +140,7 @@ $cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $
                     break;
                 }
             }
+            $pulledTotal += $accImporter->importHeldChallenges(min(400, max(80, $limit)));
             if ($pulledTotal > 0) {
                 echo gmdate('c') . " queued {$pulledTotal} OpenSIPS acc row(s)\n";
             }
