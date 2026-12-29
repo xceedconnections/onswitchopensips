@@ -154,12 +154,19 @@ $cycle = static function (int $cycleNum) use ($pdo, $ingest, $prepaid, $limit, $
 
     $processLimit = min(2000, max($limit, $limit * 5));
     // Claim rows so a second drain worker cannot ingest the same queue id.
-    $pdo->exec("UPDATE cdr_ingest_queue SET status = 'pending' WHERE status = 'processing' AND created_at < DATE_SUB(UTC_TIMESTAMP(), INTERVAL 10 MINUTE)");
+    $staleBefore = time() - 120;
+    $pdo->exec(
+        "UPDATE cdr_ingest_queue SET status = 'pending', last_error = NULL
+         WHERE status = 'processing' AND last_error LIKE 'claim:%'
+           AND CAST(SUBSTRING(last_error, 7) AS UNSIGNED) < " . (int) $staleBefore
+    );
+    $claimStamp = 'claim:' . time();
     $pdo->beginTransaction();
     $rows = $pdo->query("SELECT id, payload, source FROM cdr_ingest_queue WHERE status = 'pending' ORDER BY id LIMIT " . (int) $processLimit . " FOR UPDATE SKIP LOCKED")->fetchAll();
     if ($rows !== []) {
         $ids = array_map(static fn ($r) => (int) $r['id'], $rows);
-        $pdo->exec('UPDATE cdr_ingest_queue SET status = \'processing\' WHERE id IN (' . implode(',', $ids) . ')');
+        $pdo->prepare('UPDATE cdr_ingest_queue SET status = \'processing\', last_error = ? WHERE id IN (' . implode(',', $ids) . ')')
+            ->execute([$claimStamp]);
     }
     $pdo->commit();
     /** @var list<array{queue_id:?int,plan:array<string,mixed>}> $chunk */
