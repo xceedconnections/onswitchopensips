@@ -10,10 +10,12 @@
 #   onswitchopensips-system-tools cron-set-report <minutes>
 #   onswitchopensips-system-tools cron-set-db-retention <0|1> <acc_days> <legs_days> <HH:MM> [Timezone]
 #   onswitchopensips-system-tools cron-set-dial-cache <0|1> <HH:MM> [Timezone]
+#   onswitchopensips-system-tools cron-set-asr-cooldown <0|1>
 #   onswitchopensips-system-tools cron-run-backup
 #   onswitchopensips-system-tools cron-run-report
 #   onswitchopensips-system-tools cron-run-db-retention
 #   onswitchopensips-system-tools cron-run-dial-cache
+#   onswitchopensips-system-tools cron-run-asr-cooldown
 #   onswitchopensips-system-tools binlog-status
 #   onswitchopensips-system-tools binlog-prune
 set -euo pipefail
@@ -36,6 +38,7 @@ DBRET_CONF="/etc/onswitchopensips/db-retention.conf"
 DBRET_CRON="/etc/cron.d/onswitchopensips-db-retention"
 DIALCACHE_CONF="/etc/onswitchopensips/dial-cache.conf"
 DIALCACHE_CRON="/etc/cron.d/onswitchopensips-dial-cache"
+ASR_CRON="/etc/cron.d/onswitchopensips-asr-cooldown"
 PHP_BIN="/usr/bin/php"
 APP_BIN="/opt/onswitchopensips/current/bin"
 
@@ -415,6 +418,62 @@ cron_set_dial_cache() {
   fi
 }
 
+write_asr_cooldown_cron() {
+  local enabled="$1"
+  if [[ "$enabled" != "1" ]]; then
+    rm -f "$ASR_CRON"
+    return 0
+  fi
+  install -d -m 0755 /var/log/onswitchopensips
+  cat >"$ASR_CRON" <<EOF
+# ASR cool-down: expire blocks and score the lookback window. Removed when the feature is off.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+* * * * * root env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env ${PHP_BIN} ${APP_BIN}/asr-cooldown-expire.php >>/var/log/onswitchopensips/asr-cooldown.log 2>&1
+EOF
+  chmod 0644 "$ASR_CRON"
+}
+
+cron_set_asr_cooldown() {
+  local enabled="${ARG2:-0}"
+  case "$enabled" in
+    0|1) ;;
+    *)
+      kv ok 0
+      kv message "Invalid enabled flag. Use 0 or 1."
+      exit 1
+      ;;
+  esac
+  write_asr_cooldown_cron "$enabled"
+  if [[ "$enabled" == "1" ]]; then
+    kv ok 1
+    kv message "ASR cool-down cron installed: every minute."
+  else
+    kv ok 1
+    kv message "ASR cool-down cron removed."
+  fi
+}
+
+cron_run_asr_cooldown() {
+  local script="${APP_BIN}/asr-cooldown-expire.php"
+  if [[ ! -f "$script" ]]; then
+    kv ok 0
+    kv message "asr-cooldown-expire.php not found at $script"
+    exit 1
+  fi
+  install -d -m 0755 /var/log/onswitchopensips
+  local out
+  if ! out="$(env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env $PHP_BIN "$script" 2>&1)"; then
+    kv ok 0
+    kv message "ASR cool-down run failed: $(echo "$out" | tr '\n' ' ' | cut -c1-300)"
+    echo "$out" >>/var/log/onswitchopensips/asr-cooldown.log || true
+    exit 1
+  fi
+  echo "$out" >>/var/log/onswitchopensips/asr-cooldown.log || true
+  kv ok 1
+  kv message "ASR cool-down check finished. $(echo "$out" | tr '\n' ' ' | cut -c1-240)"
+}
+
 cron_run_dial_cache() {
   local script="${APP_BIN}/dial_cache.php"
   if [[ ! -f "$script" ]]; then
@@ -659,10 +718,19 @@ case "$CMD" in
     }
     cron_set_dial_cache
     ;;
+  cron-set-asr-cooldown)
+    [[ -n "$ARG2" ]] || {
+      kv ok 0
+      kv message "Usage: cron-set-asr-cooldown 0|1"
+      exit 1
+    }
+    cron_set_asr_cooldown
+    ;;
   cron-run-backup) cron_run_backup ;;
   cron-run-report) cron_run_report ;;
   cron-run-db-retention) cron_run_db_retention ;;
   cron-run-dial-cache) cron_run_dial_cache ;;
+  cron-run-asr-cooldown) cron_run_asr_cooldown ;;
   binlog-status) binlog_status ;;
   binlog-prune) binlog_prune ;;
   *)

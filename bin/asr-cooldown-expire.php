@@ -22,7 +22,17 @@ use Onswitchopensips\Services\Dial\AsrCooldownService;
 use Onswitchopensips\Services\System\SipFirewallPolicyService;
 
 $svc = new AsrCooldownService(App::db());
+$cfg = $svc->config();
 $r = $svc->expireBlocks();
+// Feature off: only finish leftover unblocks, then stop. No CDR scan.
+if (empty($cfg['enabled'])) {
+    fwrite(STDOUT, sprintf(
+        "asr_cooldown_expire skipped=disabled expired=%d unblocked_fw=%d\n",
+        (int) ($r['expired'] ?? 0),
+        (int) ($r['unblocked_fw'] ?? 0)
+    ));
+    exit(0);
+}
 $scan = $svc->scanRecentCdrs();
 // Re-allow IPs whose cool-down just ended; keep active ASR IPs off the allow list.
 // Skip the full firewall rewrite when nothing expired or tripped — the 1-minute

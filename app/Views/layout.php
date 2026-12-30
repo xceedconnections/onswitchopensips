@@ -95,43 +95,9 @@ if ($user && in_array($user['role'] ?? '', ['customer_owner', 'customer_tech'], 
             document.documentElement.setAttribute('data-theme', 'light');
             document.documentElement.setAttribute('data-font-size', 'small');
         }
-        try {
-            if (window.self !== window.top) {
-                document.documentElement.classList.add('os-in-frame');
-            }
-        } catch (e2) {
-            document.documentElement.classList.add('os-in-frame');
-        }
     })();
     </script>
-    <script>
-    (function () {
-        if (window.self === window.top) { return; }
-        try {
-            var framed = new URL(location.href);
-            if (framed.searchParams.get('embed') !== '1' && !/\/login\/?$/.test(framed.pathname)) {
-                framed.searchParams.set('embed', '1');
-                location.replace(framed.toString());
-                return;
-            }
-        } catch (e3) {}
-        var keepAlive = /\/(web-dialer|dialer)(\/|$)/.test(location.pathname);
-        window.osTabParked = false;
-        var rawInterval = window.setInterval.bind(window);
-        window.setInterval = function (fn, ms) {
-            if (typeof fn !== 'function') { return rawInterval.apply(window, arguments); }
-            var rest = Array.prototype.slice.call(arguments, 2);
-            return rawInterval(function () {
-                if (window.osTabParked && !keepAlive) { return; }
-                fn.apply(window, rest);
-            }, ms);
-        };
-        window.addEventListener('message', function (ev) {
-            if (ev.origin !== location.origin || !ev.data || ev.data.osTab == null) { return; }
-            window.osTabParked = ev.data.osTab === 'park' && !keepAlive;
-        });
-    })();
-    </script>
+    <script src="<?= e(asset('js/tab-frame.js')) ?>"></script>
 </head>
 <?php
 $customerAccountStatus = isset($customerAccountStatus) ? (string) $customerAccountStatus : null;

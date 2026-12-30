@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Onswitchopensips\Services\Dial;
 
 use Onswitchopensips\Services\System\AsrCooldownFirewallService;
+use Onswitchopensips\Services\System\SudoHelper;
 use Onswitchopensips\Support\SipHosts;
 use PDO;
 
@@ -87,6 +88,24 @@ final class AsrCooldownService
             $this->clearAllBlocks();
             $this->clearFeatureObserve($userId);
         }
+    }
+
+    /**
+     * Install the every-minute ASR cron while the feature is on; remove it when off.
+     *
+     * @return array{ok:bool,detail:string,fields:array<string,string>}
+     */
+    public function syncCron(bool $runNow = false): array
+    {
+        $enabled = !empty($this->config()['enabled']) ? '1' : '0';
+        $res = SudoHelper::run('/usr/local/sbin/onswitchopensips-system-tools', ['cron-set-asr-cooldown', $enabled]);
+        if ($enabled === '1' && $runNow && !empty($res['ok'])) {
+            $run = SudoHelper::run('/usr/local/sbin/onswitchopensips-system-tools', ['cron-run-asr-cooldown']);
+            if (empty($run['ok'])) {
+                return $run;
+            }
+        }
+        return $res;
     }
 
     /**

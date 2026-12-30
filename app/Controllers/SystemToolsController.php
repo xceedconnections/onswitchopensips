@@ -211,8 +211,17 @@ final class SystemToolsController extends BaseController
         $posted = is_array($r->post['asr_cooldown'] ?? null) ? $r->post['asr_cooldown'] : [];
         $svc = new \Onswitchopensips\Services\Dial\AsrCooldownService($this->db());
         $svc->saveConfig($posted, isset($user['id']) ? (int) $user['id'] : null);
-        $this->audit($r, 'asr_cooldown_settings_update', 'system_settings', 0, null, $svc->config());
-        return $this->redirect($r, '/settings/system-tools?tab=asr-cooldown&asr=1', 'ASR Cool-down settings saved.');
+        $cron = $svc->syncCron(!empty($svc->config()['enabled']));
+        $this->audit($r, 'asr_cooldown_settings_update', 'system_settings', 0, null, $svc->config() + ['cron' => $cron['detail'] ?? '']);
+        $msg = 'ASR Cool-down settings saved.';
+        if (empty($cron['ok'])) {
+            $msg .= ' Cron was not updated: ' . (string) ($cron['detail'] ?? 'helper unavailable');
+        } elseif (!empty($svc->config()['enabled'])) {
+            $msg .= ' Cron is running every minute.';
+        } else {
+            $msg .= ' Cron job removed.';
+        }
+        return $this->redirect($r, '/settings/system-tools?tab=asr-cooldown&asr=1', $msg);
     }
 
     /** POST /settings/system-tools/asr-cooldown/unblock — instant admin unblock (JSON or redirect). */

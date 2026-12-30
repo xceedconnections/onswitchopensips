@@ -821,6 +821,7 @@ sudo bash /opt/onswitchopensips-src/deploy/install-disk-clean-helper.sh</pre>
             all known SIP source IPs for that user are DENY’d on the firewall (SIP 5060) so INVITEs never reach OpenSIPS
             (saves CPU; no ACC / no CDR). Pre-enable / pre-unblock CDRs cannot trip a block. Other SIP users keep dialing.
             Optional: only when the trunk group has exactly one trunk (no failover).
+            While this is on, the server cron runs the check every minute. Turning it off removes that cron job so it does not use CPU.
         </p>
         <form method="post" action="<?= e(url('/settings/system-tools/asr-cooldown')) ?>" class="row g-3">
             <?= csrf_field() ?>

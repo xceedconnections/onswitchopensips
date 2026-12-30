@@ -185,11 +185,26 @@ if [[ -f "$SRC/deploy/templates/firewall/onswitchopensips-asr-fw.sh" ]]; then
   mkdir -p /var/lib/onswitchopensips/asr-fw
   chmod 0750 /var/lib/onswitchopensips/asr-fw 2>/dev/null || true
 fi
-cat >/etc/cron.d/onswitchopensips-asr-cooldown <<'EOF'
-# Expire ASR cool-downs; if enabled, score last window_min of CDRs (skip scan when disabled).
-* * * * * root /usr/bin/php /opt/onswitchopensips/current/bin/asr-cooldown-expire.php >>/var/log/onswitchopensips/asr-cooldown.log 2>&1
+# ASR cool-down cron exists only while the portal switch is on.
+ASR_ON=0
+if [[ -f /opt/onswitchopensips/current/app/bootstrap.php ]]; then
+  ASR_ON="$(runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="${OWN_ETC}/onswitchopensips.env" php -r '
+    require "/opt/onswitchopensips/current/app/bootstrap.php";
+    $cfg = (new Onswitchopensips\Services\Dial\AsrCooldownService(Onswitchopensips\App::db()))->config();
+    echo !empty($cfg["enabled"]) ? "1" : "0";
+  ' 2>/dev/null || true)"
+fi
+if [[ "$ASR_ON" == "1" ]]; then
+  cat >/etc/cron.d/onswitchopensips-asr-cooldown <<'EOF'
+# ASR cool-down: expire blocks and score the lookback window. Removed when the feature is off.
+SHELL=/bin/bash
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+* * * * * root env ONSWITCHOPENSIPS_ENV_FILE=/etc/onswitchopensips/onswitchopensips.env /usr/bin/php /opt/onswitchopensips/current/bin/asr-cooldown-expire.php >>/var/log/onswitchopensips/asr-cooldown.log 2>&1
 EOF
-chmod 0644 /etc/cron.d/onswitchopensips-asr-cooldown
+  chmod 0644 /etc/cron.d/onswitchopensips-asr-cooldown
+elif [[ "$ASR_ON" == "0" ]]; then
+  rm -f /etc/cron.d/onswitchopensips-asr-cooldown
+fi
 
 # Portal “Version → Update now” (helper + sudoers, always refresh)
 if [[ -f "$SRC/deploy/install-update-helper.sh" ]]; then

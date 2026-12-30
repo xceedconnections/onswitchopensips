@@ -143,13 +143,46 @@
             var hereMenu = menuForPath(herePath, frameMenus);
             var destKey = destMenu ? destMenu.path : destPath;
             var hereKey = hereMenu ? hereMenu.path : herePath;
-            if (destKey === hereKey) { return; }
+            if (destKey === hereKey) {
+                try {
+                    var same = new URL(a.href, location.origin);
+                    if (same.searchParams.get('embed') !== '1') {
+                        ev.preventDefault();
+                        same.searchParams.set('embed', '1');
+                        location.href = same.pathname + same.search + same.hash;
+                    }
+                } catch (eSame) { /* allow the browser navigation */ }
+                return;
+            }
             ev.preventDefault();
             try {
                 window.top.postMessage({ osOpenTab: cleanHref(a.href) }, location.origin);
             } catch (e3) {
                 location.href = a.href;
             }
+        }, true);
+        document.addEventListener('submit', function (ev) {
+            var form = ev.target;
+            if (!form || form.tagName !== 'FORM') { return; }
+            var method = String(form.getAttribute('method') || 'get').toLowerCase();
+            try {
+                if (method === 'get') {
+                    if (!form.querySelector('input[name="embed"]')) {
+                        var hidden = document.createElement('input');
+                        hidden.type = 'hidden';
+                        hidden.name = 'embed';
+                        hidden.value = '1';
+                        form.appendChild(hidden);
+                    }
+                    return;
+                }
+                var action = form.getAttribute('action') || location.href;
+                var posted = new URL(action, location.origin);
+                if (posted.origin === location.origin && posted.searchParams.get('embed') !== '1') {
+                    posted.searchParams.set('embed', '1');
+                    form.setAttribute('action', posted.pathname + posted.search + posted.hash);
+                }
+            } catch (eForm) { /* leave the form alone */ }
         }, true);
         return;
     }
@@ -227,6 +260,13 @@
         var onLoad = function () {
             var loc;
             try { loc = frame.contentWindow.location; } catch (e) { return; }
+            try {
+                var live = new URL(loc.href);
+                if (live.searchParams.get('embed') !== '1' && !/\/login\/?$/.test(live.pathname || '')) {
+                    frame.src = embedHref(loc.href);
+                    return;
+                }
+            } catch (eEmbed) { /* continue with the loaded page */ }
             var body = null;
             try { body = frame.contentDocument && frame.contentDocument.body; } catch (e2) { body = null; }
             if ((body && body.classList.contains('os-auth-body')) || /\/login\/?$/.test(loc.pathname || '')) {
