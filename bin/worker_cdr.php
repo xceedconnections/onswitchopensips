@@ -134,7 +134,7 @@ $lastReclaimAt = 0;
 $lastExpireAt = 0;
 $lastPurgeAt = 0;
 $processLimit = min(4000, max($limit, $limit * 5));
-$importSlice = 800;
+$importSlice = 1500;
 
 $drainQueue = static function () use ($pdo, $ingest, $processLimit, $commitBatch, $flushCommitChunk, &$lastReclaimAt): int {
     $done = 0;

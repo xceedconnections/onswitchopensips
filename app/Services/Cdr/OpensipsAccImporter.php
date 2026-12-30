@@ -284,13 +284,18 @@ final class OpensipsAccImporter
         }
 
         $callids = [];
+        $needsFinalLookup = $table === 'missed_calls';
         foreach ($rows as $row) {
             $cid = trim((string) ($row['callid'] ?? ''));
             if ($cid !== '') {
                 $callids[$cid] = $cid;
             }
+            if ((int) ($row['sip_code'] ?? $row['sip_status'] ?? 0) === 401) {
+                $needsFinalLookup = true;
+            }
         }
-        $finalCallIds = $this->callIdsWithFinalResponse($os, array_values($callids));
+        // 403/486/200 bursts do not need the 401 follow-up scan.
+        $finalCallIds = $needsFinalLookup ? $this->callIdsWithFinalResponse($os, array_values($callids)) : [];
         $accCallIds = $table === 'missed_calls' ? $this->accCallIds($os, array_values($callids)) : [];
         $this->beginAttemptPrefetch(array_values($callids));
 
@@ -574,7 +579,7 @@ final class OpensipsAccImporter
         }
         $safe = str_replace('`', '', $table);
         $found = [];
-        foreach (array_chunk($callids, 80) as $chunk) {
+        foreach (array_chunk($callids, 200) as $chunk) {
             $ph = implode(',', array_fill(0, count($chunk), '?'));
             $sql = 'SELECT DISTINCT callid FROM `' . $safe . '` WHERE callid IN (' . $ph . ')';
             if ($finalOnly) {
@@ -1054,7 +1059,7 @@ final class OpensipsAccImporter
         }
         try {
             $this->ensureAttemptLegsTable();
-            foreach (array_chunk($callids, 80) as $chunk) {
+            foreach (array_chunk($callids, 200) as $chunk) {
                 $ph = implode(',', array_fill(0, count($chunk), '?'));
                 $st = $this->portalDb->prepare(
                     'SELECT sip_call_id, IFNULL(carrier_trunk_id,0), IFNULL(sip_code,0), IFNULL(disposition,\'\'),
@@ -1123,7 +1128,7 @@ final class OpensipsAccImporter
             return;
         }
         try {
-            foreach (array_chunk($rows, 80) as $chunk) {
+            foreach (array_chunk($rows, 200) as $chunk) {
                 $ph = implode(',', array_fill(0, count($chunk), '(?,?,?,?,?,?,?,?,?)'));
                 $vals = [];
                 foreach ($chunk as $row) {

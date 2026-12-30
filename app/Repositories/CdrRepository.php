@@ -138,7 +138,7 @@ final class CdrRepository extends BaseRepository
             return [];
         }
         $ids = [];
-        foreach (array_chunk($rows, 80) as $chunk) {
+        foreach (array_chunk($rows, 200) as $chunk) {
             $prepared = [];
             $colSet = [];
             foreach ($chunk as $row) {
