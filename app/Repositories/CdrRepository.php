@@ -125,4 +125,67 @@ final class CdrRepository extends BaseRepository
         $v = $st->fetchColumn();
         return $v === false ? null : (int) $v;
     }
+
+    /**
+     * Insert many CDR rows in a few multi-value statements.
+     *
+     * @param list<array<string,mixed>> $rows
+     * @return array<string,int> external_cdr_key => id
+     */
+    public function insertMany(array $rows): array
+    {
+        if ($rows === []) {
+            return [];
+        }
+        $ids = [];
+        foreach (array_chunk($rows, 80) as $chunk) {
+            $prepared = [];
+            $colSet = [];
+            foreach ($chunk as $row) {
+                $data = $this->only($row);
+                if ($data === []) {
+                    throw new \InvalidArgumentException('No writable columns supplied');
+                }
+                $prepared[] = $data;
+                foreach (array_keys($data) as $col) {
+                    $colSet[$col] = true;
+                }
+            }
+            $ordered = [];
+            foreach (self::COLUMNS as $col) {
+                if (isset($colSet[$col])) {
+                    $ordered[] = $col;
+                }
+            }
+            $ph = '(' . implode(',', array_fill(0, count($ordered), '?')) . ')';
+            $sql = 'INSERT INTO `cdrs` (`' . implode('`,`', $ordered) . '`) VALUES '
+                . implode(',', array_fill(0, count($prepared), $ph));
+            $vals = [];
+            $keys = [];
+            foreach ($prepared as $data) {
+                foreach ($ordered as $col) {
+                    $vals[] = array_key_exists($col, $data) ? $data[$col] : null;
+                }
+                $keys[] = (string) ($data['external_cdr_key'] ?? '');
+            }
+            $this->pdo->prepare($sql)->execute($vals);
+            $lookup = array_values(array_filter($keys, static fn ($k) => $k !== ''));
+            if ($lookup === []) {
+                throw new \RuntimeException('CDR batch insert missing external_cdr_key');
+            }
+            $in = implode(',', array_fill(0, count($lookup), '?'));
+            $st = $this->pdo->prepare('SELECT id, external_cdr_key FROM cdrs WHERE external_cdr_key IN (' . $in . ')');
+            $st->execute($lookup);
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $found) {
+                $ids[(string) $found['external_cdr_key']] = (int) $found['id'];
+            }
+        }
+        foreach ($rows as $row) {
+            $key = (string) ($row['external_cdr_key'] ?? '');
+            if ($key === '' || !isset($ids[$key])) {
+                throw new \RuntimeException('CDR batch insert did not return id for ' . $key);
+            }
+        }
+        return $ids;
+    }
 }

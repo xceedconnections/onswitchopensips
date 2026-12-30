@@ -52,12 +52,12 @@ $ledger = new LedgerService($pdo);
 $ingest = new CdrIngestService($pdo, $rating, new RateResolver($pdo, $settings), $ledger, new PrepaidService($pdo, $ledger, $rating), $settings, new CdrRepository($pdo));
 $prepaid = new PrepaidService($pdo, $ledger, $rating);
 
-// 1 = legacy one-commit-per-CDR; 64 default so a burst of ACC rows commits in fewer transactions.
-$commitBatch = (int) ($settings->get('cdr_ingest_commit_batch', '64') ?: 64);
-$commitBatch = max(1, min(128, $commitBatch));
-// Old installs stored the previous default of 16. Treat that as unset so bulk ingest keeps up.
-if ($commitBatch === 16) {
-    $commitBatch = 64;
+// 1 = legacy one-commit-per-CDR; 256 default so live bursts commit in fewer transactions.
+$commitBatch = (int) ($settings->get('cdr_ingest_commit_batch', '256') ?: 256);
+$commitBatch = max(1, min(400, $commitBatch));
+// Old installs stored 16 or 64. Treat those as unset so bulk ingest keeps up.
+if ($commitBatch === 16 || $commitBatch === 64) {
+    $commitBatch = 256;
 }
 
 $spool = App::basePath('storage/cdr_spool');
@@ -133,8 +133,8 @@ $lastChallengeAt = 0;
 $lastReclaimAt = 0;
 $lastExpireAt = 0;
 $lastPurgeAt = 0;
-$processLimit = min(2000, max($limit, $limit * 5));
-$importSlice = 32;
+$processLimit = min(4000, max($limit, $limit * 5));
+$importSlice = 800;
 
 $drainQueue = static function () use ($pdo, $ingest, $processLimit, $commitBatch, $flushCommitChunk, &$lastReclaimAt): int {
     $done = 0;
@@ -187,6 +187,7 @@ $drainQueue = static function () use ($pdo, $ingest, $processLimit, $commitBatch
     $ingest->beginDrainPrefetch($prefetch);
     /** @var list<array{queue_id:?int,plan:array<string,mixed>}> $chunk */
     $chunk = [];
+    $dupIds = [];
     try {
     foreach ($rows as $i => $row) {
         try {
@@ -198,7 +199,7 @@ $drainQueue = static function () use ($pdo, $ingest, $processLimit, $commitBatch
             }
             if (($prepared['status'] ?? '') === 'duplicate') {
                 // Already ingested — drop queue row (never double charge).
-                $pdo->prepare('DELETE FROM cdr_ingest_queue WHERE id = ?')->execute([(int) $row['id']]);
+                $dupIds[] = (int) $row['id'];
                 $done++;
                 continue;
             }
@@ -231,6 +232,9 @@ $drainQueue = static function () use ($pdo, $ingest, $processLimit, $commitBatch
     if ($chunk !== []) {
         $done += $flushCommitChunk($chunk);
         $chunk = [];
+    }
+    if ($dupIds !== []) {
+        $pdo->exec('DELETE FROM cdr_ingest_queue WHERE id IN (' . implode(',', $dupIds) . ')');
     }
     } finally {
         $ingest->endDrainPrefetch();

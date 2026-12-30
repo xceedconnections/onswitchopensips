@@ -302,13 +302,15 @@ final class OpensipsAccImporter
             $pending[] = ['id' => $id, 'payload' => $payload];
         }
         $queuedItems = $pending === [] ? [] : $this->queueImportedRows($pending, 'opensips_' . $table, $ins);
+        $legPayloads = [];
         foreach ($queuedItems as $item) {
-            $this->recordAttemptLeg($item['payload']);
+            $legPayloads[] = $item['payload'];
             $n++;
             if ($item['id'] > $maxId) {
                 $maxId = $item['id'];
             }
         }
+        $this->recordAttemptLegsBatch($legPayloads);
         $failedQueue = count($queuedItems) < count($pending);
         $stopAt = $failedQueue ? (int) ($pending[count($queuedItems)]['id'] ?? 0) : PHP_INT_MAX;
         foreach ($skipIds as $skipId) {
@@ -1050,6 +1052,144 @@ final class OpensipsAccImporter
                 (sip_call_id, cdr_id, attempt_no, carrier_trunk_id, trunk_name, sip_code, sip_reason, disposition, occurred_at)
              VALUES (?,?,?,?,?,?,?,?,?)'
         );
+    }
+
+    /**
+     * @param list<array<string,mixed>> $payloads
+     */
+    private function recordAttemptLegsBatch(array $payloads): void
+    {
+        if ($payloads === []) {
+            return;
+        }
+        $rows = [];
+        $renumber = [];
+        foreach ($payloads as $payload) {
+            $built = $this->buildAttemptLegRow($payload);
+            if ($built === null) {
+                continue;
+            }
+            $rows[] = $built['row'];
+            if ($built['renumber']) {
+                $renumber[$built['row'][0]] = true;
+            }
+        }
+        if ($rows === []) {
+            return;
+        }
+        try {
+            foreach (array_chunk($rows, 80) as $chunk) {
+                $ph = implode(',', array_fill(0, count($chunk), '(?,?,?,?,?,?,?,?,?)'));
+                $vals = [];
+                foreach ($chunk as $row) {
+                    foreach ($row as $v) {
+                        $vals[] = $v;
+                    }
+                }
+                $this->portalDb->prepare(
+                    'INSERT INTO cdr_attempt_legs
+                        (sip_call_id, cdr_id, attempt_no, carrier_trunk_id, trunk_name, sip_code, sip_reason, disposition, occurred_at)
+                     VALUES ' . $ph
+                )->execute($vals);
+            }
+            foreach (array_keys($renumber) as $cid) {
+                $this->renumberAttemptLegs((string) $cid);
+            }
+        } catch (\Throwable $e) {
+            error_log('[onswitchopensips] attempt leg batch: ' . $e->getMessage());
+            foreach ($payloads as $payload) {
+                $this->recordAttemptLeg($payload);
+            }
+        }
+    }
+
+    /**
+     * @param array<string,mixed> $payload
+     * @return array{row:list<mixed>,renumber:bool}|null
+     */
+    private function buildAttemptLegRow(array $payload): ?array
+    {
+        $callid = (string) ($payload['sip_call_id'] ?? '');
+        if ($callid === '') {
+            return null;
+        }
+        try {
+            $this->ensureAttemptLegsTable();
+            $trunkId = isset($payload['carrier_trunk_id']) ? (int) $payload['carrier_trunk_id'] : null;
+            $trunkName = null;
+            if ($trunkId !== null && $trunkId > 0) {
+                if (!array_key_exists($trunkId, $this->trunkNameCache)) {
+                    $st = $this->portalDb->prepare('SELECT name FROM carrier_trunks WHERE id = ?');
+                    $st->execute([$trunkId]);
+                    $this->trunkNameCache[$trunkId] = ($v = $st->fetchColumn()) !== false ? (string) $v : null;
+                }
+                $trunkName = $this->trunkNameCache[$trunkId];
+            }
+            $sipCode = isset($payload['sip_response']) ? (int) $payload['sip_response'] : null;
+            $reason = isset($payload['failure_reason']) ? mb_substr((string) $payload['failure_reason'], 0, 190) : null;
+            $disp = (string) ($payload['disposition'] ?? '');
+            $occurred = (string) ($payload['setup_at'] ?? '');
+            if ($occurred === '' || !preg_match('/^\d{4}-\d{2}-\d{2}/', $occurred)) {
+                $occurred = gmdate('Y-m-d H:i:s');
+            }
+            $cid = mb_substr($callid, 0, 190);
+            $dupKey = $cid . "\0" . (int) ($trunkId ?? 0) . "\0" . (int) ($sipCode ?? 0) . "\0" . $disp;
+            if ($this->attemptPrefetchOn) {
+                if (isset($this->prefetchDup[$dupKey])) {
+                    return null;
+                }
+            } else {
+                $dup = $this->portalDb->prepare(
+                    'SELECT id FROM cdr_attempt_legs
+                     WHERE sip_call_id = ? AND IFNULL(carrier_trunk_id,0) = ? AND IFNULL(sip_code,0) = ?
+                       AND IFNULL(disposition,\'\') = ?
+                     LIMIT 1'
+                );
+                $dup->execute([$cid, (int) ($trunkId ?? 0), (int) ($sipCode ?? 0), $disp]);
+                if ($dup->fetchColumn()) {
+                    return null;
+                }
+            }
+            $cdrId = null;
+            if ($this->attemptPrefetchOn) {
+                $cdrId = $this->prefetchAnswered[$cid] ?? null;
+            } else {
+                $find = $this->portalDb->prepare(
+                    "SELECT id FROM cdrs WHERE sip_call_id = ? AND disposition = 'ANSWERED' ORDER BY id DESC LIMIT 1"
+                );
+                $find->execute([$cid]);
+                $found = $find->fetchColumn();
+                if ($found !== false) {
+                    $cdrId = (int) $found;
+                }
+            }
+            if ($this->attemptPrefetchOn) {
+                $attemptNo = 1;
+                foreach ($this->prefetchOccurred[$cid] ?? [] as $prevAt) {
+                    if ($prevAt <= $occurred) {
+                        $attemptNo++;
+                    }
+                }
+                $this->prefetchDup[$dupKey] = true;
+                $this->prefetchOccurred[$cid][] = $occurred;
+                $legCount = count($this->prefetchOccurred[$cid]);
+            } else {
+                $cnt = $this->portalDb->prepare(
+                    'SELECT COUNT(*) FROM cdr_attempt_legs
+                     WHERE sip_call_id = ? AND COALESCE(occurred_at, created_at) <= ?'
+                );
+                $cnt->execute([$cid, $occurred]);
+                $attemptNo = (int) $cnt->fetchColumn() + 1;
+                $legCount = $attemptNo;
+            }
+            return [
+                'row' => [$cid, $cdrId, $attemptNo, $trunkId, $trunkName, $sipCode, $reason, $disp, $occurred],
+                'renumber' => $legCount > 1,
+            ];
+        } catch (\Throwable $e) {
+            error_log('[onswitchopensips] attempt leg: ' . $e->getMessage());
+            return null;
+        }
     }
 
     /** @param array<string,mixed> $payload */

@@ -47,6 +47,8 @@ final class CdrIngestService
     private array $prefetchKeyIds = [];
     /** @var array<string, ?array<string,mixed>> */
     private array $prefetchCallRows = [];
+    /** @var array<string, true> */
+    private array $prefetchOpenReservations = [];
 
     public function __construct(
         private PDO $pdo,
@@ -504,13 +506,23 @@ final class CdrIngestService
         /** @var list<array{id:int,plan:array<string,mixed>}> $committed */
         $committed = $this->ledger->tx(function () use ($plans, $carrierBal, &$allowRefresh): array {
             $out = [];
+            $insertRows = [];
+            foreach ($plans as $plan) {
+                $insertRows[] = $plan['row'];
+            }
+            $idsByKey = count($insertRows) === 1
+                ? [(string) $plans[0]['key'] => $this->cdrs->insert($insertRows[0])]
+                : $this->cdrs->insertMany($insertRows);
+            $openReservations = $this->openReservationKeys($plans);
             foreach ($plans as $plan) {
                 $row = $plan['row'];
                 $customer = $plan['customer'];
                 $callId = $plan['call_id'] ?? null;
                 $key = (string) $plan['key'];
-
-                $id = $this->cdrs->insert($row);
+                $id = (int) ($idsByKey[$key] ?? 0);
+                if ($id <= 0) {
+                    throw new \RuntimeException('CDR insert missing id for ' . $key);
+                }
                 $balanceChanged = false;
                 // Wallet debit only — no per-call call_charge row in ledger_entries (CDR holds the charge).
                 if ($row['settlement_status'] === 'settled' && $customer !== null && bccomp((string) $row['customer_charge'], '0', 6) > 0) {
@@ -519,7 +531,7 @@ final class CdrIngestService
                         (string) $row['customer_charge']
                     );
                 }
-                if ($customer !== null && $callId !== null) {
+                if ($customer !== null && $callId !== null && isset($openReservations[(int) $customer['id'] . "\0" . (string) $callId])) {
                     $this->prepaid->release((int) $customer['id'], (string) $callId, 'settled');
                 }
 
@@ -595,6 +607,7 @@ final class CdrIngestService
         $this->drainPrefetchOn = true;
         $this->prefetchKeyIds = [];
         $this->prefetchCallRows = [];
+        $this->prefetchOpenReservations = [];
         $keys = [];
         $callIds = [];
         foreach ($items as $item) {
@@ -614,7 +627,7 @@ final class CdrIngestService
             }
         }
         try {
-            foreach (array_chunk(array_values($keys), 80) as $chunk) {
+            foreach (array_chunk(array_values($keys), 200) as $chunk) {
                 $ph = implode(',', array_fill(0, count($chunk), '?'));
                 $st = $this->pdo->prepare('SELECT external_cdr_key, id FROM cdrs WHERE external_cdr_key IN (' . $ph . ')');
                 $st->execute($chunk);
@@ -622,7 +635,7 @@ final class CdrIngestService
                     $this->prefetchKeyIds[(string) $row['external_cdr_key']] = (int) $row['id'];
                 }
             }
-            foreach (array_chunk(array_values($callIds), 80) as $chunk) {
+            foreach (array_chunk(array_values($callIds), 200) as $chunk) {
                 $ph = implode(',', array_fill(0, count($chunk), '?'));
                 $st = $this->pdo->prepare(
                     'SELECT id, sip_call_id, disposition, sip_response, customer_charge, carrier_cost, settlement_status
@@ -635,6 +648,14 @@ final class CdrIngestService
                         $this->prefetchCallRows[$cid] = $row;
                     }
                 }
+                $res = $this->pdo->prepare(
+                    "SELECT customer_id, call_id FROM balance_reservations
+                     WHERE status = 'open' AND call_id IN (" . $ph . ')'
+                );
+                $res->execute($chunk);
+                foreach ($res->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                    $this->prefetchOpenReservations[(int) $row['customer_id'] . "\0" . (string) $row['call_id']] = true;
+                }
             }
         } catch (\Throwable) {
             $this->drainPrefetchOn = false;
@@ -646,6 +667,58 @@ final class CdrIngestService
         $this->drainPrefetchOn = false;
         $this->prefetchKeyIds = [];
         $this->prefetchCallRows = [];
+        $this->prefetchOpenReservations = [];
+    }
+
+    /**
+     * @param list<array<string,mixed>> $plans
+     * @return array<string, true>
+     */
+    private function openReservationKeys(array $plans): array
+    {
+        $open = [];
+        $callIds = [];
+        foreach ($plans as $plan) {
+            $customerId = (int) (($plan['customer']['id'] ?? 0));
+            $callId = trim((string) ($plan['call_id'] ?? ''));
+            if ($customerId <= 0 || $callId === '') {
+                continue;
+            }
+            $mapKey = $customerId . "\0" . $callId;
+            if ($this->drainPrefetchOn) {
+                if (isset($this->prefetchOpenReservations[$mapKey])) {
+                    $open[$mapKey] = true;
+                }
+                continue;
+            }
+            $callIds[$callId] = $callId;
+        }
+        if ($this->drainPrefetchOn || $callIds === []) {
+            return $open;
+        }
+        try {
+            foreach (array_chunk(array_values($callIds), 200) as $chunk) {
+                $ph = implode(',', array_fill(0, count($chunk), '?'));
+                $st = $this->pdo->prepare(
+                    "SELECT customer_id, call_id FROM balance_reservations
+                     WHERE status = 'open' AND call_id IN (" . $ph . ')'
+                );
+                $st->execute($chunk);
+                foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $row) {
+                    $open[(int) $row['customer_id'] . "\0" . (string) $row['call_id']] = true;
+                }
+            }
+        } catch (\Throwable) {
+            // Fall back to the per-call release path if the reservation table cannot be batched.
+            foreach ($plans as $plan) {
+                $customerId = (int) (($plan['customer']['id'] ?? 0));
+                $callId = trim((string) ($plan['call_id'] ?? ''));
+                if ($customerId > 0 && $callId !== '') {
+                    $open[$customerId . "\0" . $callId] = true;
+                }
+            }
+        }
+        return $open;
     }
 
     private function existingIdForKey(string $key): ?int
