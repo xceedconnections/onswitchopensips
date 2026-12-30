@@ -363,7 +363,7 @@ if ($laterCdr && $periodLabel === '') {
         if (el && (el.tagName === 'INPUT' || el.tagName === 'SELECT' || el.tagName === 'TEXTAREA')) return;
         if (document.querySelector('.modal.show, [data-cdr-del-btn][disabled]')) return;
         window.location.reload();
-    }, 4000);
+    }, 15000);
 })();
 </script>
 <?php endif; ?>

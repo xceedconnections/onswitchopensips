@@ -20,7 +20,7 @@ final class HostMetricsService
      */
     public function snapshot(): array
     {
-        $cores = max(1, (int) (trim((string) (@shell_exec('nproc 2>/dev/null') ?: '')) ?: 1));
+        $cores = $this->cpuCores();
         $load = function_exists('sys_getloadavg') ? (sys_getloadavg() ?: [0, 0, 0]) : [0, 0, 0];
         $cpuPct = $this->cpuPercent($cores);
         [$ramTotalMb, $ramUsedMb] = $this->memMb();
@@ -60,11 +60,40 @@ final class HostMetricsService
             . ' (' . \Onswitchopensips\Support\Timezone::label($tz) . ')';
     }
 
+    private function cpuCores(): int
+    {
+        $cached = $this->readCache('cores');
+        if (is_array($cached) && (int) ($cached['n'] ?? 0) > 0) {
+            return (int) $cached['n'];
+        }
+        $n = 0;
+        $cpuinfo = $this->readLines('/proc/cpuinfo');
+        foreach ($cpuinfo as $line) {
+            if (str_starts_with($line, 'processor')) {
+                $n++;
+            }
+        }
+        if ($n <= 0) {
+            $n = max(1, (int) (trim((string) (@shell_exec('nproc 2>/dev/null') ?: '')) ?: 1));
+        }
+        $this->writeCache('cores', ['n' => $n, 't' => time()]);
+        return max(1, $n);
+    }
+
     private function cpuPercent(int $cores): float
     {
-        $a = $this->cpuTimes();
-        usleep(400000);
-        $b = $this->cpuTimes();
+        $now = $this->cpuTimes();
+        $prev = $this->readCache('cpu');
+        if ($now !== null) {
+            $this->writeCache('cpu', $now + ['t' => microtime(true)]);
+        }
+        $a = is_array($prev) && isset($prev['idle'], $prev['total']) ? $prev : null;
+        $b = $now;
+        if ($a === null || $b === null || ((float) ($prev['t'] ?? 0) > 0 && (microtime(true) - (float) $prev['t']) > 30)) {
+            $a = $this->cpuTimes();
+            usleep(200000);
+            $b = $this->cpuTimes();
+        }
         if ($a === null || $b === null) {
             $load = function_exists('sys_getloadavg') ? (sys_getloadavg() ?: [0]) : [0];
             return round(min(100, 100 * ((float) $load[0] / max(1, $cores))), 1);
@@ -166,9 +195,17 @@ final class HostMetricsService
     /** @return array{0:string,1:float,2:float} iface, rx Mbps, tx Mbps */
     private function netMbps(): array
     {
-        $a = $this->netCounters();
-        usleep(500000);
         $b = $this->netCounters();
+        $prev = $this->readCache('net');
+        if ($b !== null) {
+            $this->writeCache('net', $b);
+        }
+        $a = is_array($prev) && isset($prev['iface'], $prev['rx'], $prev['tx'], $prev['t']) ? $prev : null;
+        if ($a === null || $b === null || ($b['t'] - (float) $a['t']) > 30 || ($b['t'] - (float) $a['t']) < 0.2) {
+            $a = $this->netCounters();
+            usleep(200000);
+            $b = $this->netCounters();
+        }
         if ($a === null || $b === null || $a['iface'] !== $b['iface']) {
             return ['—', 0.0, 0.0];
         }
@@ -206,6 +243,32 @@ final class HostMetricsService
             }
         }
         return $best;
+    }
+
+    private function cacheFile(string $key): string
+    {
+        $dir = '/var/lib/onswitchopensips';
+        if (!is_dir($dir) || !is_writable($dir)) {
+            $dir = sys_get_temp_dir();
+        }
+        return rtrim($dir, '/\\') . '/onswitchopensips-host-' . preg_replace('/[^a-z0-9_-]/i', '', $key) . '.json';
+    }
+
+    /** @return array<string,mixed>|null */
+    private function readCache(string $key): ?array
+    {
+        $raw = @file_get_contents($this->cacheFile($key));
+        if (!is_string($raw) || $raw === '') {
+            return null;
+        }
+        $data = json_decode($raw, true);
+        return is_array($data) ? $data : null;
+    }
+
+    /** @param array<string,mixed> $data */
+    private function writeCache(string $key, array $data): void
+    {
+        @file_put_contents($this->cacheFile($key), json_encode($data), LOCK_EX);
     }
 
     private function readFile(string $path): ?string

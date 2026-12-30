@@ -308,8 +308,8 @@ $cycle = static function (int $cycleNum) use ($pdo, $prepaid, $limit, $spool, $a
         $hasQueue = true;
     }
     $hasNewAcc = $accImporter !== null && $accImporter->hasNewAccountingRows();
-    // 401 hold scan is cheap, but not on every 15ms idle poll.
-    $needChallenge = $accImporter !== null && ($now - $lastChallengeAt >= 2);
+    // Held 401s only need a slow scan when the switch is quiet.
+    $needChallenge = $accImporter !== null && ($now - $lastChallengeAt >= 10);
     // Idle fast-path: nothing new in ACC, queue, or spool — wait for the next INSERT.
     if (!$hasSpool && !$hasQueue && !$hasNewAcc && !$needChallenge) {
         return 0;
@@ -428,19 +428,25 @@ $cycle = static function (int $cycleNum) use ($pdo, $prepaid, $limit, $spool, $a
 
 $cycleNum = 0;
 $lastIdleLogAt = 0;
+$idleStreak = 0;
 do {
     $n = $cycle($cycleNum);
     $cycleNum++;
     if ($n > 0) {
         echo gmdate('c') . " processed {$n} CDR(s) (commit_batch={$commitBatch})\n";
-    } elseif (time() - $lastIdleLogAt >= 30) {
-        echo gmdate('c') . " processed 0 CDR(s) (commit_batch={$commitBatch})\n";
-        $lastIdleLogAt = time();
+        $idleStreak = 0;
+    } else {
+        $idleStreak++;
+        if (time() - $lastIdleLogAt >= 30) {
+            echo gmdate('c') . " processed 0 CDR(s) (commit_batch={$commitBatch})\n";
+            $lastIdleLogAt = time();
+        }
     }
     if ($loop) {
-        // New ACC rows are imported on the next 15ms poll; if this cycle wrote CDRs, loop immediately.
-        if ($n <= 0) {
-            usleep(15_000);
+        // Quiet switch: check ACC about once a second. Live traffic stays on the 15ms catch-up poll.
+        if ($n > 0) {
+            continue;
         }
+        usleep($idleStreak >= 2 ? 1_000_000 : 15_000);
     }
 } while ($loop);
