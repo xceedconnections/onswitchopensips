@@ -6,6 +6,7 @@ namespace Onswitchopensips\Services\System;
 
 use Onswitchopensips\App;
 use Onswitchopensips\Integrations\OpenSIPS\OpensipsProvisioner;
+use Onswitchopensips\Services\Sip\SipOptionsProbe;
 use Onswitchopensips\Support\CustomerAccountStatus;
 use Onswitchopensips\Support\SipHosts;
 use PDO;
@@ -477,15 +478,6 @@ final class SipFirewallPolicyService
         if (filter_var($host, FILTER_VALIDATE_IP)) {
             return [$host];
         }
-        $ips = [];
-        $v4 = @gethostbynamel($host);
-        if (is_array($v4)) {
-            foreach ($v4 as $ip) {
-                if (filter_var($ip, FILTER_VALIDATE_IP)) {
-                    $ips[] = $ip;
-                }
-            }
-        }
-        return array_values(array_unique($ips));
+        return SipOptionsProbe::resolvedIps($host);
     }
 }

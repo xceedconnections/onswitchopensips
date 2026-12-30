@@ -97,7 +97,7 @@ final class CarrierController extends CrudController
             ['name' => 'remove_prefix', 'label' => 'Remove prefixes', 'max' => 120, 'help' => 'Comma-separated tech prefixes to strip before send (e.g. 22,011,00). First match wins. Then Add prefix is applied.', 'section' => 'Dial & CLI'],
             ['name' => 'dst_format', 'label' => 'Destination format', 'type' => 'select', 'options' => DstFormat::OPTIONS, 'default' => DstFormat::AS_IS, 'list' => true, 'help' => 'How the dialled number is sent to this vendor after strip/add prefix. Applied after the SIP user’s Destination format. Example: E.164 with + turns 12135550123 into +12135550123.', 'section' => 'Dial & CLI'],
             ['name' => 'from_user', 'label' => 'From user', 'max' => 64, 'help' => 'Forces outbound CallerID / From user when this trunk has no CallerID group. A CallerID group on this trunk replaces it, including what the customer or ViciDial sends.', 'section' => 'Dial & CLI'],
-            ['name' => 'from_domain', 'label' => 'From domain', 'max' => 128, 'help' => 'Domain part of SIP From / RPID / PAI when rewriting CLI toward this vendor. Blank uses a safe default.', 'section' => 'Dial & CLI'],
+            ['name' => 'from_domain', 'label' => 'From domain', 'max' => 128, 'help' => 'Domain part of SIP From / RPID / PAI toward this vendor. Blank uses this switch public IP so Asterisk, VOS3000, FreeSWITCH, Kamailio, OpenSIPS, Sippy, 46Lab, SIPNav, and other SIP switches accept the call.', 'section' => 'Dial & CLI'],
             [
                 'name' => 'callerid_group_id',
                 'label' => 'CallerID group',

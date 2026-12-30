@@ -80,7 +80,8 @@ final class DocsCatalog
 <li><strong>IP peer</strong> — vendor allowlists your switch IP; no REGISTER.</li>
 <li><strong>Outbound REGISTER</strong> — OpenSIPS registers with username/password.</li>
 <li><strong>Invite digest</strong> — digest only when sending INVITE (no persistent REGISTER).</li>
-</ul>',
+</ul>
+<p>The same trunk works with Asterisk, VOS3000, OpenSIPS, FreeSWITCH, Kamailio, Sippy, 46Lab, SIPNav, and other SIP switches: IP, REGISTER, or digest auth; UDP/TCP/TLS; numeric From plus PAI/RPID; Contact on this switch; hostname and SRV vendors.</p>',
                     ],
                     [
                         'heading' => 'Dial &amp; CLI rewrite',

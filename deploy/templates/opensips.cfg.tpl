@@ -682,6 +682,17 @@ route[apply_media] {
 		$var(dtmf_flags) = " codec-strip-telephone-event";
 	}
 	if ($avp(os_media) == "direct") {
+		# Private SDP toward a public trunk cannot complete on Asterisk/VOS/FreeSWITCH.
+		# Bridge those offers; keep true direct media when the customer SDP is public.
+		if (has_body("application/sdp")
+			&& ($rb =~ "c=IN IP4 10\\." || $rb =~ "c=IN IP4 192\\.168\\."
+				|| $rb =~ "c=IN IP4 172\\.(1[6-9]|2[0-9]|3[01])\\."
+				|| $rb =~ "c=IN IP4 127\\." || $rb =~ "c=IN IP4 0\\.0\\.0\\.0")) {
+			$avp(os_media) = "relay";
+			xlog("L_INFO", "media=direct but private SDP — rtpengine relay for $fU\n");
+			rtpengine_manage("replace-session-connection replace-origin ICE=remove$var(dtmf_flags)");
+			return;
+		}
 		xlog("L_INFO", "media=direct for $fU (no rtpengine)\n");
 		return;
 	}
@@ -1031,6 +1042,7 @@ route[apply_trunk_attrs] {
 	$var(attrs) = $avp(dr_gw_attrs);
 	$var(fu) = $(var(attrs){param.value,fu});
 	$var(fd) = $(var(attrs){param.value,fd});
+	$var(ch) = $(var(attrs){param.value,ch});
 	$var(cidadd) = $(var(attrs){param.value,cidadd});
 	$var(cidrem) = $(var(attrs){param.value,cidrem});
 	# Digest for vendor INVITE 401/407 (Register/Invite trunks) → uac_auth AVPs
@@ -1059,6 +1071,11 @@ route[apply_trunk_attrs] {
 	# Presented CLI for CDR / PAI (do not let trunk fu= wipe it)
 	$var(cli_out) = $var(user);
 	$var(cli_out) = $(var(cli_out){re.subst,#[^0-9A-Za-z+_-]##g});
+	# Numeric CLI in From when the customer presented a phone number.
+	# Asterisk / Magnus / many VOS peers 403 a non-numeric From user.
+	if ($var(cli_out) =~ "^[+0-9]{3,30}$") {
+		$var(user) = $var(cli_out);
+	}
 	# Trunk From user (Register identity) — auth still via uac_auth; keep os_cli as presented CLI
 	if ($var(fu) != NULL && $(var(fu){s.len}) > 0) {
 		$var(user) = $(var(fu){s.unescape.param});
@@ -1069,43 +1086,58 @@ route[apply_trunk_attrs] {
 	if ($var(fd) != NULL && $(var(fd){s.len}) > 0) {
 		$var(dom) = $(var(fd){s.unescape.param});
 	}
+	if ($var(dom) == NULL || $(var(dom){s.len}) == 0) {
+		$var(dom) = "@@PUBLIC_IP@@";
+	}
+	if ($var(dom) == NULL || $(var(dom){s.len}) == 0) {
+		$var(dom) = $socket_in(advertised_ip);
+	}
+	if ($var(dom) == NULL || $(var(dom){s.len}) == 0) {
+		$var(dom) = $fd;
+	}
+	# Contact must be THIS switch. Vendor host in Contact makes Asterisk/VOS
+	# send ACK/BYE to themselves; customer Contact fails IP allow-lists.
+	$var(adv) = $var(ch);
+	if ($var(adv) != NULL && $(var(adv){s.len}) > 0) {
+		$var(adv) = $(var(adv){s.unescape.param});
+	}
+	if ($var(adv) == NULL || $(var(adv){s.len}) == 0) {
+		$var(adv) = "@@PUBLIC_IP@@";
+	}
+	if ($var(adv) == NULL || $(var(adv){s.len}) == 0) {
+		$var(adv) = $socket_in(advertised_ip);
+	}
 	# Keep Live Calls trunk id aligned with the gateway we are about to INVITE
 	$var(tid_now) = $(var(attrs){param.value,tid});
 	if ($var(tid_now) != NULL && $(var(tid_now){s.len}) > 0) {
 		$dlg_val(tid) = $var(tid_now);
 	}
-	if (($var(fu) != NULL && $(var(fu){s.len}) > 0) || ($var(fd) != NULL && $(var(fd){s.len}) > 0)
-		|| ($var(cidadd) != NULL && $(var(cidadd){s.len}) > 0) || ($var(cidrem) != NULL && $(var(cidrem){s.len}) > 0)) {
-		# Keep CDR CallerID as presented number (webphone / display_name), not trunk auth user
-		if ($(var(cli_out){s.len}) >= 3 && ($var(cli_out) =~ "^[+0-9]{3,30}$")) {
-			$dlg_val(os_cli) = $var(cli_out);
-		}
-		remove_hf("From");
-		append_hf("From: <sip:$var(user)@$var(dom)>;tag=$ft\r\n");
-		# Present real CLI toward vendor (many Asterisk peers honor PAI/RPID)
-		if ($(var(cli_out){s.len}) >= 3 && ($var(cli_out) =~ "^[+0-9]{3,30}$")) {
-			remove_hf("P-Asserted-Identity");
-			append_hf("P-Asserted-Identity: <sip:$var(cli_out)@$var(dom)>\r\n");
-			remove_hf("Remote-Party-ID");
-			append_hf("Remote-Party-ID: <sip:$var(cli_out)@$var(dom)>;party=calling;privacy=off;screen=yes\r\n");
-		} else {
-			remove_hf("P-Asserted-Identity");
-			append_hf("P-Asserted-Identity: <sip:$var(user)@$var(dom)>\r\n");
-		}
-		# IP peers: do not advertise the customer's Contact IP toward the vendor
-		# (some allow-lists key off Contact / top Via host, not only UDP src).
-		if ($var(fd) != NULL && $(var(fd){s.len}) > 0) {
-			$var(ct_user) = $var(cli_out);
-			if ($(var(ct_user){s.len}) < 3) {
-				$var(ct_user) = $var(user);
-			}
-			remove_hf("Contact");
-			append_hf("Contact: <sip:$var(ct_user)@$var(dom):5060>\r\n");
-		}
-		xlog("L_INFO", "trunk From=sip:$var(user)@$var(dom) presented_cli=$dlg_val(os_cli) tid=$dlg_val(tid)\n");
-	} else if ($var(tid_now) != NULL && $(var(tid_now){s.len}) > 0) {
-		xlog("L_INFO", "trunk attrs tid=$dlg_val(tid) (no From rewrite)\n");
+	# Always present a wholesale SIP identity toward the chosen trunk.
+	if ($(var(cli_out){s.len}) >= 3 && ($var(cli_out) =~ "^[+0-9]{3,30}$")) {
+		$dlg_val(os_cli) = $var(cli_out);
 	}
+	remove_hf("From");
+	append_hf("From: <sip:$var(user)@$var(dom)>;tag=$ft\r\n");
+	if ($(var(cli_out){s.len}) >= 3 && ($var(cli_out) =~ "^[+0-9]{3,30}$")) {
+		remove_hf("P-Asserted-Identity");
+		append_hf("P-Asserted-Identity: <sip:$var(cli_out)@$var(dom)>\r\n");
+		remove_hf("Remote-Party-ID");
+		append_hf("Remote-Party-ID: <sip:$var(cli_out)@$var(dom)>;party=calling;privacy=off;screen=yes\r\n");
+	} else {
+		remove_hf("P-Asserted-Identity");
+		append_hf("P-Asserted-Identity: <sip:$var(user)@$var(dom)>\r\n");
+		remove_hf("Remote-Party-ID");
+		append_hf("Remote-Party-ID: <sip:$var(user)@$var(dom)>;party=calling;privacy=off;screen=yes\r\n");
+	}
+	$var(ct_user) = $var(cli_out);
+	if ($(var(ct_user){s.len}) < 3) {
+		$var(ct_user) = $var(user);
+	}
+	if ($var(adv) != NULL && $(var(adv){s.len}) > 0) {
+		remove_hf("Contact");
+		append_hf("Contact: <sip:$var(ct_user)@$var(adv):5060>\r\n");
+	}
+	xlog("L_INFO", "trunk From=sip:$var(user)@$var(dom) Contact=$var(adv) presented_cli=$dlg_val(os_cli) tid=$dlg_val(tid)\n");
 }
 
 # SIP-user CallerID digit length (from subscriber cid_min_len / cid_max_len)

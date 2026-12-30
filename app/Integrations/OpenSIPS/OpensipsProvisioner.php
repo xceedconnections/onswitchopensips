@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Onswitchopensips\Integrations\OpenSIPS;
 
+use Onswitchopensips\Services\Sip\SipOptionsProbe;
 use Onswitchopensips\Support\Crypto;
 use Onswitchopensips\Support\SipHosts;
 use PDO;
@@ -433,7 +434,10 @@ final class OpensipsProvisioner
         $host = (string) $trunk['host'];
         $port = (int) ($trunk['port'] ?? 5060);
         $transport = strtolower((string) ($trunk['transport'] ?? 'udp'));
-        $address = $host . ($port > 0 && $port !== 5060 ? ':' . $port : '');
+        $dial = SipOptionsProbe::outboundDialTarget($host, $port > 0 ? $port : 5060);
+        $dialHost = $dial['host'] !== '' ? $dial['host'] : $host;
+        $dialPort = $dial['port'] > 0 ? $dial['port'] : $port;
+        $address = $dialHost . ($dialPort > 0 && $dialPort !== 5060 ? ':' . $dialPort : '');
         if (in_array($transport, ['tcp', 'tls'], true)) {
             $address .= ';transport=' . $transport;
         }
@@ -454,9 +458,20 @@ final class OpensipsProvisioner
         $attrs = self::trunkAttrs($trunk);
         $this->upsertGateway($gwid, $address, substr((string) $trunk['name'], 0, 120), $strip, $pri !== '' ? $pri : null, $probe, $attrs);
 
-        if (filter_var($host, FILTER_VALIDATE_IP) && $this->tableExists('address')) {
+        if ($this->tableExists('address')) {
             try {
-                $this->upsertAddress(self::GRP_CARRIER, $host, str_contains($host, ':') ? 128 : 32, 0, 'any', 'trunk:' . $id);
+                $this->db()->prepare('DELETE FROM address WHERE grp = ? AND context_info = ?')
+                    ->execute([self::GRP_CARRIER, 'trunk:' . $id]);
+                foreach (SipOptionsProbe::resolvedIps($host, $port > 0 ? $port : 5060) as $ip) {
+                    $this->upsertAddress(
+                        self::GRP_CARRIER,
+                        $ip,
+                        str_contains($ip, ':') ? 128 : 32,
+                        0,
+                        'any',
+                        'trunk:' . $id
+                    );
+                }
             } catch (\Throwable $e) {
                 error_log('[onswitchopensips] address upsert trunk ' . $id . ': ' . $e->getMessage());
             }
@@ -583,6 +598,14 @@ final class OpensipsProvisioner
             if ($fromDomain === '') {
                 $fromDomain = trim((string) ($trunk['host'] ?? ''));
             }
+        } elseif ($fromDomain === '') {
+            // IP / invite trunks: From domain = this switch so Asterisk, VOS3000,
+            // FreeSWITCH, Kamailio, Sippy and similar peers accept the INVITE.
+            $fromDomain = self::switchSipHost();
+        }
+        $contactHost = self::switchSipHost();
+        if ($contactHost !== '') {
+            $parts[] = 'ch=' . rawurlencode($contactHost);
         }
         if ($fromUser !== '') {
             $parts[] = 'fu=' . rawurlencode($fromUser);
@@ -641,6 +664,23 @@ final class OpensipsProvisioner
             }
         }
         return implode(';', $parts);
+    }
+
+    /** Advertised SIP host (public IP, else SIP domain) for From/Contact toward vendors. */
+    public static function switchSipHost(): string
+    {
+        try {
+            $pub = trim((string) \Onswitchopensips\App::config('app.integrations.opensips.public_ip', ''));
+            if ($pub !== '' && (filter_var($pub, FILTER_VALIDATE_IP) || preg_match('/^[A-Za-z0-9.-]+$/', $pub))) {
+                return $pub;
+            }
+            $dom = trim((string) \Onswitchopensips\App::config('app.integrations.opensips.sip_domain', ''));
+            if ($dom !== '') {
+                return $dom;
+            }
+        } catch (\Throwable) {
+        }
+        return '';
     }
 
     public function removeTrunk(int $trunkId, string $host = ''): void

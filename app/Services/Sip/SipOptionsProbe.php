@@ -129,6 +129,62 @@ final class SipOptionsProbe
         return $out;
     }
 
+    /**
+     * Unique IPv4/IPv6 addresses for a SIP host (A/AAAA, then RFC 3263 SRV).
+     *
+     * @return list<string>
+     */
+    public static function resolvedIps(string $host, int $port = 5060): array
+    {
+        $ips = [];
+        foreach (self::resolveSipTargets($host, $port) as $row) {
+            $ip = (string) ($row['ip'] ?? '');
+            if ($ip !== '' && filter_var($ip, FILTER_VALIDATE_IP)) {
+                $ips[$ip] = $ip;
+            }
+        }
+        return array_values($ips);
+    }
+
+    /**
+     * Host OpenSIPS should dial. Keep an FQDN that has A/AAAA; otherwise use the
+     * first SRV target so vendors such as Infobip (SRV-only) still route.
+     *
+     * @return array{host:string,port:int}
+     */
+    public static function outboundDialTarget(string $host, int $port = 5060): array
+    {
+        $host = trim($host);
+        $port = $port > 0 && $port <= 65535 ? $port : 5060;
+        if ($host === '') {
+            return ['host' => '', 'port' => $port];
+        }
+        if (str_starts_with($host, '[') && str_ends_with($host, ']')) {
+            $host = substr($host, 1, -1);
+        }
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            return ['host' => $host, 'port' => $port];
+        }
+        $targets = self::resolveSipTargets($host, $port);
+        if ($targets === []) {
+            return ['host' => $host, 'port' => $port];
+        }
+        $first = $targets[0];
+        $dialHost = trim((string) ($first['host'] ?? ''));
+        if ($dialHost === '') {
+            $dialHost = (string) ($first['ip'] ?? $host);
+        }
+        $dialPort = (int) ($first['port'] ?? $port);
+        if ($dialPort <= 0 || $dialPort > 65535) {
+            $dialPort = $port;
+        }
+        // A/AAAA on the original name: keep that FQDN in the Request-URI.
+        if (strcasecmp($dialHost, $host) === 0) {
+            return ['host' => $host, 'port' => $port];
+        }
+        return ['host' => $dialHost, 'port' => $dialPort];
+    }
+
     /** @return list<string> */
     private static function lookupA(string $host): array
     {

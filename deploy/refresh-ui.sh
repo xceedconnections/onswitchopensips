@@ -304,6 +304,9 @@ fi
 if [[ -f "$SRC/deploy/fix-invite-unauth-cdr.sh" && -f /etc/opensips/opensips.cfg ]]; then
   bash "$SRC/deploy/fix-invite-unauth-cdr.sh" || echo "WARN: unauthorized INVITE ACC patch failed" >&2
 fi
+if [[ -f "$SRC/deploy/fix-trunk-sip-compat.sh" && -f /etc/opensips/opensips.cfg ]]; then
+  bash "$SRC/deploy/fix-trunk-sip-compat.sh" || echo "WARN: trunk SIP compatibility patch failed" >&2
+fi
 if systemctl is-active --quiet opensips; then
   echo "OpenSIPS: active"
 else

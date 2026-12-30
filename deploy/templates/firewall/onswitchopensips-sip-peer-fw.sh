@@ -18,6 +18,7 @@ STATE_DIR=/var/lib/onswitchopensips/sip-peer-fw
 TRUNK_STATE_DIR=/var/lib/onswitchopensips/sip-trunk-fw
 MODE_FILE=/var/lib/onswitchopensips/sip-fw-mode
 SIP_LISTEN="${SIP_PORT:-5060}"
+SIP_TLS="${SIP_TLS_PORT:-5061}"
 
 die() { echo "ERR:$1" >&2; exit 1; }
 
@@ -195,7 +196,8 @@ fw_sync_user() {
   local ports=() p ip ips_csv
   fw_remove_user "$user"
   ports+=("$SIP_LISTEN")
-  if [[ "$peer_port" != "0" && "$peer_port" != "$SIP_LISTEN" ]]; then
+  ports+=("$SIP_TLS")
+  if [[ "$peer_port" != "0" && "$peer_port" != "$SIP_LISTEN" && "$peer_port" != "$SIP_TLS" ]]; then
     ports+=("$peer_port")
   fi
   for ip in $ip_list; do
@@ -217,7 +219,8 @@ fw_sync_trunk() {
   local ports=() p ip ips_csv
   fw_remove_trunk "$tid"
   ports+=("$SIP_LISTEN")
-  if [[ "$sip_port" != "0" && "$sip_port" != "$SIP_LISTEN" ]]; then
+  ports+=("$SIP_TLS")
+  if [[ "$sip_port" != "0" && "$sip_port" != "$SIP_LISTEN" && "$sip_port" != "$SIP_TLS" ]]; then
     ports+=("$sip_port")
   fi
   for ip in $ip_list; do
@@ -239,9 +242,11 @@ fw_ensure_mode() {
   if [[ "$mode" == "open" ]]; then
     firewall-cmd --permanent --add-port="${SIP_LISTEN}/udp" >/dev/null 2>&1 || true
     firewall-cmd --permanent --add-port="${SIP_LISTEN}/tcp" >/dev/null 2>&1 || true
+    firewall-cmd --permanent --add-port="${SIP_TLS}/tcp" >/dev/null 2>&1 || true
   else
     firewall-cmd --permanent --remove-port="${SIP_LISTEN}/udp" >/dev/null 2>&1 || true
     firewall-cmd --permanent --remove-port="${SIP_LISTEN}/tcp" >/dev/null 2>&1 || true
+    firewall-cmd --permanent --remove-port="${SIP_TLS}/tcp" >/dev/null 2>&1 || true
   fi
   firewall-cmd --reload >/dev/null 2>&1 || true
   echo "$mode" >"$MODE_FILE"
@@ -279,7 +284,8 @@ ufw_sync_user() {
   local ports=() p ip ips_csv
   ufw_remove_user "$user"
   ports+=("$SIP_LISTEN")
-  if [[ "$peer_port" != "0" && "$peer_port" != "$SIP_LISTEN" ]]; then
+  ports+=("$SIP_TLS")
+  if [[ "$peer_port" != "0" && "$peer_port" != "$SIP_LISTEN" && "$peer_port" != "$SIP_TLS" ]]; then
     ports+=("$peer_port")
   fi
   for ip in $ip_list; do
@@ -301,7 +307,8 @@ ufw_sync_trunk() {
   local ports=() p ip ips_csv
   ufw_remove_trunk "$tid"
   ports+=("$SIP_LISTEN")
-  if [[ "$sip_port" != "0" && "$sip_port" != "$SIP_LISTEN" ]]; then
+  ports+=("$SIP_TLS")
+  if [[ "$sip_port" != "0" && "$sip_port" != "$SIP_LISTEN" && "$sip_port" != "$SIP_TLS" ]]; then
     ports+=("$sip_port")
   fi
   for ip in $ip_list; do
@@ -326,6 +333,7 @@ ufw_ensure_mode() {
   if [[ "$mode" == "open" ]]; then
     ufw allow "${SIP_LISTEN}/udp" comment 'onswitchopensips-sip-world' >/dev/null 2>&1 || true
     ufw allow "${SIP_LISTEN}/tcp" comment 'onswitchopensips-sip-world' >/dev/null 2>&1 || true
+    ufw allow "${SIP_TLS}/tcp" comment 'onswitchopensips-sip-world' >/dev/null 2>&1 || true
   fi
   echo "$mode" >"$MODE_FILE"
   echo "OK ufw mode=${mode} sip=${SIP_LISTEN}"
