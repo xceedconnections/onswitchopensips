@@ -80,9 +80,26 @@ open(cfg_path, "w", encoding="utf-8").write(cfg)
 print("cfg_changed=%s" % ("1" if changed else "0"))
 PY
 
+if ! opensips -c -f "$CFG"; then
+  echo "ERROR: opensips -c failed after trunk route patch — restoring $BAK" >&2
+  cp -a "$BAK" "$CFG"
+  opensips -c -f "$CFG" || true
+  exit 1
+fi
+
 # TLS 5061 so trunks set to TLS can connect (UDP/TCP 5060 stay the default).
+# OpenSIPS 3.6 tls_mgm requires a [domain] prefix on certificate parameters.
+ROUTE_OK="/tmp/opensips.cfg.trunk-routes.$$"
+cp -a "$CFG" "$ROUTE_OK"
 tls_changed=0
-if [[ -f /usr/lib/x86_64-linux-gnu/opensips/modules/proto_tls.so || -f /usr/lib64/opensips/modules/proto_tls.so ]]; then
+MODDIR=""
+for d in /usr/lib/x86_64-linux-gnu/opensips/modules /usr/lib64/opensips/modules /usr/lib/opensips/modules; do
+  if [[ -f "$d/proto_tls.so" ]]; then
+    MODDIR="$d"
+    break
+  fi
+done
+if [[ -n "$MODDIR" ]]; then
   DOMAIN=""
   if [[ -f "$INSTALL_CONF" ]]; then
     DOMAIN="$(grep -E '^ONSWITCHOPENSIPS_DOMAIN=' "$INSTALL_CONF" | tail -n1 | cut -d= -f2- | tr -d '[:space:]' || true)"
@@ -102,30 +119,44 @@ if [[ -f /usr/lib/x86_64-linux-gnu/opensips/modules/proto_tls.so || -f /usr/lib6
     cp -L "$KEY" /etc/opensips/tls-live/key.pem
     chown root:opensips /etc/opensips/tls-live/cert.pem /etc/opensips/tls-live/key.pem 2>/dev/null || true
     chmod 0640 /etc/opensips/tls-live/cert.pem /etc/opensips/tls-live/key.pem
-    python3 - "$CFG" "$PUBLIC_IP" <<'PY'
+    TLS_LIB=""
+    if [[ -f "$MODDIR/tls_openssl.so" ]]; then
+      TLS_LIB="tls_openssl.so"
+    elif [[ -f "$MODDIR/tls_wolfssl.so" ]]; then
+      TLS_LIB="tls_wolfssl.so"
+    fi
+    python3 - "$CFG" "$PUBLIC_IP" "$TLS_LIB" <<'PY'
 import sys
-path, public_ip = sys.argv[1], sys.argv[2]
+path, public_ip, tls_lib = sys.argv[1], sys.argv[2], sys.argv[3]
 text = open(path, encoding="utf-8", errors="replace").read()
 orig = text
+mods = []
+if tls_lib and ('loadmodule "%s"' % tls_lib) not in text:
+    mods.append('loadmodule "%s"' % tls_lib)
+if 'loadmodule "tls_mgm.so"' not in text:
+    mods.append('loadmodule "tls_mgm.so"')
 if 'loadmodule "proto_tls.so"' not in text:
+    mods.append('loadmodule "proto_tls.so"')
+if mods and 'loadmodule "proto_tcp.so"\n' in text:
     text = text.replace('loadmodule "proto_tcp.so"\n',
-                        'loadmodule "proto_tcp.so"\nloadmodule "tls_mgm.so"\nloadmodule "proto_tls.so"\n', 1)
-if 'modparam("tls_mgm"' not in text:
+                        'loadmodule "proto_tcp.so"\n' + "\n".join(mods) + "\n", 1)
+if 'modparam("tls_mgm", "server_domain"' not in text:
     block = (
-        'modparam("tls_mgm", "certificate", "/etc/opensips/tls-live/cert.pem")\n'
-        'modparam("tls_mgm", "private_key", "/etc/opensips/tls-live/key.pem")\n'
-        'modparam("tls_mgm", "tls_method", "TLSv1_2")\n'
-        'modparam("tls_mgm", "verify_cert", "0")\n'
-        'modparam("tls_mgm", "require_cert", "0")\n'
+        'modparam("tls_mgm", "server_domain", "default")\n'
+        'modparam("tls_mgm", "certificate", "[default]/etc/opensips/tls-live/cert.pem")\n'
+        'modparam("tls_mgm", "private_key", "[default]/etc/opensips/tls-live/key.pem")\n'
+        'modparam("tls_mgm", "tls_method", "[default]TLSv1_2")\n'
+        'modparam("tls_mgm", "verify_cert", "[default]0")\n'
+        'modparam("tls_mgm", "require_cert", "[default]0")\n'
     )
-    if 'loadmodule "proto_tls.so"\n' in text:
-        text = text.replace('loadmodule "proto_tls.so"\n', 'loadmodule "proto_tls.so"\n' + block, 1)
+    anchor = 'loadmodule "proto_tls.so"\n'
+    if anchor in text:
+        text = text.replace(anchor, anchor + block, 1)
     else:
         text = block + text
 sock = "socket=tls:0.0.0.0:5061 as %s:5061\n" % (public_ip or "0.0.0.0")
 if "socket=tls:" not in text:
     if "socket=tcp:" in text:
-        # insert after the TCP socket line
         lines = text.splitlines(True)
         out = []
         inserted = False
@@ -143,13 +174,19 @@ if text != orig:
 else:
     print("tls: already")
 PY
-    tls_changed=1
+    if opensips -c -f "$CFG"; then
+      tls_changed=1
+    else
+      echo "WARN: TLS 5061 patch failed opensips -c — keeping UDP/TCP trunk routes" >&2
+      cp -a "$ROUTE_OK" "$CFG"
+    fi
   else
     echo "WARN: TLS certs not found — UDP/TCP trunks still work"
   fi
 else
   echo "WARN: proto_tls.so missing — UDP/TCP trunks still work"
 fi
+rm -f "$ROUTE_OK"
 
 if ! opensips -c -f "$CFG"; then
   echo "ERROR: opensips -c failed — restoring $BAK" >&2
