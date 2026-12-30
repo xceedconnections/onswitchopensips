@@ -322,7 +322,12 @@
             if (push) { history.pushState({ osTab: tab.path }, '', tab.href); }
             else { history.replaceState({ osTab: tab.path }, '', tab.href); }
         } catch (e) { /* ignore */ }
-        try { frame.contentWindow.focus(); } catch (e2) { /* ignore */ }
+        try {
+            if (frame.contentDocument && frame.contentDocument.title) {
+                document.title = frame.contentDocument.title;
+            }
+        } catch (e2) { /* ignore */ }
+        try { frame.contentWindow.focus(); } catch (e3) { /* ignore */ }
     };
 
     var openTab = function (href, push) {
