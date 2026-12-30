@@ -95,6 +95,41 @@ if ($user && in_array($user['role'] ?? '', ['customer_owner', 'customer_tech'], 
             document.documentElement.setAttribute('data-theme', 'light');
             document.documentElement.setAttribute('data-font-size', 'small');
         }
+        try {
+            if (window.self !== window.top) {
+                document.documentElement.classList.add('os-in-frame');
+            }
+        } catch (e2) {
+            document.documentElement.classList.add('os-in-frame');
+        }
+    })();
+    </script>
+    <script>
+    (function () {
+        if (window.self === window.top) { return; }
+        try {
+            var framed = new URL(location.href);
+            if (framed.searchParams.get('embed') !== '1' && !/\/login\/?$/.test(framed.pathname)) {
+                framed.searchParams.set('embed', '1');
+                location.replace(framed.toString());
+                return;
+            }
+        } catch (e3) {}
+        var keepAlive = /\/(web-dialer|dialer)(\/|$)/.test(location.pathname);
+        window.osTabParked = false;
+        var rawInterval = window.setInterval.bind(window);
+        window.setInterval = function (fn, ms) {
+            if (typeof fn !== 'function') { return rawInterval.apply(window, arguments); }
+            var rest = Array.prototype.slice.call(arguments, 2);
+            return rawInterval(function () {
+                if (window.osTabParked && !keepAlive) { return; }
+                fn.apply(window, rest);
+            }, ms);
+        };
+        window.addEventListener('message', function (ev) {
+            if (ev.origin !== location.origin || !ev.data || ev.data.osTab == null) { return; }
+            window.osTabParked = ev.data.osTab === 'park' && !keepAlive;
+        });
     })();
     </script>
 </head>
@@ -102,12 +137,28 @@ if ($user && in_array($user['role'] ?? '', ['customer_owner', 'customer_tech'], 
 $customerAccountStatus = isset($customerAccountStatus) ? (string) $customerAccountStatus : null;
 $isCustomerSuspended = $customerAccountStatus === 'suspended';
 $isCustomerClosed = $customerAccountStatus === 'closed';
+$layoutReq = \Onswitchopensips\App::request();
+$isEmbed = (bool) $user && $layoutReq && (string) $layoutReq->query('embed', '') === '1';
+$isTabShell = (bool) $user && !$isEmbed && $layoutReq && strtoupper($layoutReq->method) === 'GET' && !$isCustomerClosed;
+$shellFrameSrc = '';
+if ($isTabShell && $layoutReq) {
+    $shellQuery = $layoutReq->query;
+    unset($shellQuery['embed']);
+    $shellQuery['embed'] = '1';
+    $shellFrameSrc = url($currentPath !== '' ? $currentPath : '/') . '?' . http_build_query($shellQuery);
+}
 $bodyExtra = '';
 if ($user && $isCustomerSuspended) {
     $bodyExtra .= ' os-account-suspended';
 }
 if ($user && $isCustomerClosed) {
     $bodyExtra .= ' os-account-closed';
+}
+if ($isEmbed) {
+    $bodyExtra .= ' os-embed';
+}
+if ($isTabShell) {
+    $bodyExtra .= ' os-tab-shell';
 }
 ?>
 <?php
@@ -389,17 +440,63 @@ if ($tabPath === '/') {
     }
     $tabIcon = $subIcons[$tabPath] ?? 'bi-window';
 }
+$tabMenus = [[
+    'path' => '/',
+    'title' => 'Dashboard',
+    'icon' => 'bi-speedometer2',
+    'href' => url('/'),
+]];
+foreach ($menu as $section) {
+    foreach ($section['items'] as $item) {
+        $menuItemPath = (string) ($item['path'] ?? '');
+        if ($menuItemPath === '') {
+            continue;
+        }
+        $tabMenus[] = [
+            'path' => $menuItemPath,
+            'title' => (string) ($item['label'] ?? $menuItemPath),
+            'icon' => $subIcons[$menuItemPath] ?? 'bi-window',
+            'href' => url($menuItemPath),
+        ];
+    }
+}
+$tabMenus[] = ['path' => '/account/profile', 'title' => 'My profile', 'icon' => 'bi-person-gear', 'href' => url('/account/profile')];
+$tabMenus[] = ['path' => '/account/password', 'title' => 'Change password', 'icon' => 'bi-key', 'href' => url('/account/password')];
+$tabMenusJson = json_encode($tabMenus, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '[]';
+$tabHere = url($currentPath !== '' ? $currentPath : '/');
+if ($layoutReq && $layoutReq->query) {
+    $hereQuery = $layoutReq->query;
+    unset($hereQuery['embed']);
+    if ($hereQuery) {
+        $tabHere .= '?' . http_build_query($hereQuery);
+    }
+}
 ?>
+<?php if (!$isEmbed): ?>
 <nav class="os-open-tabs" id="osOpenTabs" aria-label="Open menus"
      data-user="<?= e((string) ($user['id'] ?? '0')) ?>"
      data-path="<?= e($tabPath) ?>"
      data-title="<?= e($tabLabel) ?>"
      data-icon="<?= e($tabIcon) ?>"
-     data-href="<?= e(url($tabPath !== '' ? $tabPath : '/')) ?>"
-     data-home="<?= e(url('/')) ?>">
+     data-href="<?= e($tabHere) ?>"
+     data-home="<?= e(url('/')) ?>"
+     data-base="<?= e(base_url()) ?>"
+     data-menus="<?= e($tabMenusJson) ?>">
     <div class="os-open-tabs-row" data-os-open-tabs-row></div>
 </nav>
+<?php endif; ?>
 
+<?php if ($isTabShell): ?>
+<main class="os-main-top os-tab-host" id="osTabHost">
+    <div class="os-tab-frames" data-os-tab-frames>
+        <iframe class="os-tab-frame is-active"
+                data-os-tab-frame="<?= e($tabPath) ?>"
+                src="<?= e($shellFrameSrc) ?>"
+                title="<?= e($tabLabel) ?>"
+                allow="microphone; camera; autoplay"></iframe>
+    </div>
+</main>
+<?php else: ?>
 <main class="os-main-top">
     <?php if (!empty($killSwitch)): ?>
         <div class="alert alert-danger mb-3" role="alert">
@@ -430,6 +527,7 @@ if ($tabPath === '/') {
         <?= $content ?>
     <?php endif; ?>
 </main>
+<?php endif; ?>
 <?php if ($isCustomerClosed): ?>
 <div class="os-account-closed-lock" role="dialog" aria-modal="true" aria-labelledby="os-account-closed-title">
     <div class="os-account-closed-card">
@@ -462,7 +560,7 @@ if ($tabPath === '/') {
     </div>
 </main>
 <?php endif; ?>
-<?php if ($user): ?>
+<?php if ($user && !$isTabShell): ?>
 <div id="os-player" class="os-audio-dock" hidden>
     <div class="os-audio-dock-inner">
         <i class="bi bi-play-circle" aria-hidden="true"></i>
@@ -474,9 +572,12 @@ if ($tabPath === '/') {
 <?php endif; ?>
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
 <script src="<?= e(asset('js/app.js')) ?>"></script>
+<script src="<?= e(asset('js/open-tabs.js')) ?>"></script>
+<?php if (!$isTabShell): ?>
 <?php foreach (($pageScripts ?? []) as $src): ?>
 <script src="<?= e(asset((string) $src)) ?>"></script>
 <?php endforeach; ?>
+<?php endif; ?>
 <?php
 // Tawk.to chat widget — only when Settings → Chatbox is ON and both IDs are set.
 $tawkPropertyId = '';
@@ -490,7 +591,8 @@ try {
 } catch (\Throwable) {
     $tawkEnabled = false;
 }
-if ($tawkEnabled
+if (!$isEmbed
+    && $tawkEnabled
     && $tawkPropertyId !== ''
     && $tawkWidgetId !== ''
     && preg_match('/^[A-Za-z0-9_-]+$/', $tawkPropertyId)

@@ -40,6 +40,16 @@ final class Response
 
     public static function redirect(string $location, int $status = 302): self
     {
+        $req = App::request();
+        if (
+            $req
+            && (string) $req->query('embed', '') === '1'
+            && $location !== ''
+            && !str_contains($location, 'embed=1')
+            && (str_starts_with($location, '/') || ($req->basePath !== '' && str_starts_with($location, $req->basePath)))
+        ) {
+            $location .= (str_contains($location, '?') ? '&' : '?') . 'embed=1';
+        }
         return new self('', $status, ['Location' => $location]);
     }
 
@@ -77,9 +87,9 @@ final class Response
     {
         $h = [
             'X-Content-Type-Options' => 'nosniff',
-            'X-Frame-Options'        => 'DENY',
+            'X-Frame-Options'        => 'SAMEORIGIN',
             'Referrer-Policy'        => 'same-origin',
-            'Permissions-Policy'     => 'camera=(), microphone=(), geolocation=()',
+            'Permissions-Policy'     => 'camera=(self), microphone=(self), geolocation=()',
             'Content-Security-Policy' => (string) App::config('security.csp', "default-src 'self'"),
             'Cache-Control'          => 'no-store',
         ];

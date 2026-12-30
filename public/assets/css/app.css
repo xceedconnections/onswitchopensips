@@ -615,6 +615,56 @@ html:not(.os-sidebar-hidden) .os-nav-burger { display: none; }
   opacity: 1;
   background: var(--os-hover);
 }
+html.os-in-frame .os-sidebar,
+html.os-in-frame .os-sidebar-backdrop,
+html.os-in-frame .os-header,
+html.os-in-frame .os-open-tabs,
+html.os-in-frame .os-footer,
+body.os-embed .os-sidebar,
+body.os-embed .os-sidebar-backdrop,
+body.os-embed .os-header,
+body.os-embed .os-open-tabs,
+body.os-embed .os-footer {
+  display: none !important;
+}
+html.os-in-frame .os-shell,
+body.os-embed .os-shell {
+  margin-left: 0;
+  min-height: 100vh;
+}
+html.os-in-frame .os-audio-dock,
+body.os-embed .os-audio-dock { left: 0; }
+body.os-tab-shell .os-shell {
+  height: 100vh;
+  overflow: hidden;
+}
+body.os-tab-shell > .os-shell > .os-main-top.os-tab-host {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 0 var(--os-chrome-foot-h);
+  display: flex;
+}
+.os-tab-frames {
+  position: relative;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+}
+.os-tab-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  background: var(--os-bg);
+  visibility: hidden;
+  pointer-events: none;
+}
+.os-tab-frame.is-active {
+  visibility: visible;
+  pointer-events: auto;
+  z-index: 1;
+}
 .os-theme-toggle {
   display: inline-flex;
   align-items: center;
