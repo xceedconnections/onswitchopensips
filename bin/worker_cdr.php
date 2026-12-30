@@ -242,7 +242,52 @@ $drainQueue = static function () use ($pdo, $ingest, $processLimit, $commitBatch
     return $done;
 };
 
-$cycle = static function (int $cycleNum) use ($pdo, $prepaid, $limit, $spool, $accImporter, $commitBatch, $flushCommitChunk, $importOnly, $importSlice, $ingest, $drainQueue, &$lastChallengeAt, &$lastExpireAt, &$lastPurgeAt): int {
+$ingestPayloads = static function (array $items) use ($ingest, $commitBatch, $flushCommitChunk): int {
+    $done = 0;
+    if ($items === []) {
+        return 0;
+    }
+    $ingest->beginDrainPrefetch($items);
+    $chunk = [];
+    try {
+        foreach ($items as $item) {
+            $payload = is_array($item['payload'] ?? null) ? $item['payload'] : [];
+            $srcLabel = trim((string) ($item['source'] ?? 'worker'));
+            if ($srcLabel === '') {
+                $srcLabel = 'worker';
+            }
+            $prepared = $ingest->prepareIngest($payload, $srcLabel);
+            if (($prepared['status'] ?? '') === 'invalid') {
+                continue;
+            }
+            if (($prepared['status'] ?? '') === 'duplicate') {
+                $done++;
+                continue;
+            }
+            if (($prepared['status'] ?? '') === 'replace' && isset($prepared['id'], $prepared['plan']) && is_array($prepared['plan'])) {
+                $ingest->commitReplace((int) $prepared['id'], $prepared['plan']);
+                $done++;
+                continue;
+            }
+            if (($prepared['status'] ?? '') !== 'ready' || !isset($prepared['plan']) || !is_array($prepared['plan'])) {
+                continue;
+            }
+            $chunk[] = ['queue_id' => null, 'plan' => $prepared['plan']];
+            if (count($chunk) >= $commitBatch) {
+                $done += $flushCommitChunk($chunk);
+                $chunk = [];
+            }
+        }
+        if ($chunk !== []) {
+            $done += $flushCommitChunk($chunk);
+        }
+    } finally {
+        $ingest->endDrainPrefetch();
+    }
+    return $done;
+};
+
+$cycle = static function (int $cycleNum) use ($pdo, $prepaid, $limit, $spool, $accImporter, $commitBatch, $flushCommitChunk, $importOnly, $importSlice, $ingest, $drainQueue, $ingestPayloads, &$lastChallengeAt, &$lastExpireAt, &$lastPurgeAt): int {
     $done = 0;
     // Portal date-range delete writes this lock so ingest cannot recreate rows mid-purge.
     if (\Onswitchopensips\Services\Cdr\CdrSearchService::bulkDeletePaused()) {
@@ -277,13 +322,19 @@ $cycle = static function (int $cycleNum) use ($pdo, $prepaid, $limit, $spool, $a
             if ($hasNewAcc) {
                 $pulledCap = 0;
                 while ($pulledCap < 20000) {
-                    $pulled = $accImporter->import($importSlice);
-                    $pulledTotal += $pulled;
-                    $pulledCap += $importSlice;
-                    if ($pulled > 0 && !$importOnly) {
-                        $done += $drainQueue();
-                        $hasQueue = true;
+                    if ($importOnly) {
+                        $pulled = $accImporter->import($importSlice);
+                        $pulledTotal += $pulled;
+                    } else {
+                        $direct = $accImporter->pullDirect($importSlice);
+                        $pulled = count($direct);
+                        $pulledTotal += $pulled;
+                        if ($direct !== []) {
+                            $done += $ingestPayloads($direct);
+                        }
+                        $accImporter->ackDirect();
                     }
+                    $pulledCap += $importSlice;
                     if ($pulled <= 0) {
                         break;
                     }

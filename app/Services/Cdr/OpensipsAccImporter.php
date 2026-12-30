@@ -43,6 +43,11 @@ final class OpensipsAccImporter
     /** @var array<string, list<string>> */
     private array $prefetchOccurred = [];
     private ?\PDOStatement $legInsert = null;
+    private bool $directMode = false;
+    /** @var list<array{payload:array<string,mixed>,source:string}> */
+    private array $directPayloads = [];
+    /** @var list<array{table:string,maxId:int}> */
+    private array $pendingAcks = [];
 
     public function __construct(
         private PDO $portalDb,
@@ -72,6 +77,34 @@ final class OpensipsAccImporter
         // missed_calls duplicates acc for the same INVITE; skip those and keep missed-only calls.
         $queued += $this->importTable($os, 'missed_calls', $limit);
         return $queued;
+    }
+
+    /**
+     * Pull ACC / missed_calls payloads without writing the ingest queue.
+     * Cursor stays put until ackDirect(), so a crash retries the same rows as duplicates.
+     *
+     * @return list<array{payload:array<string,mixed>,source:string}>
+     */
+    public function pullDirect(int $limit = 200): array
+    {
+        $this->directMode = true;
+        $this->directPayloads = [];
+        $this->pendingAcks = [];
+        try {
+            $this->import($limit);
+            return $this->directPayloads;
+        } finally {
+            $this->directMode = false;
+        }
+    }
+
+    public function ackDirect(): void
+    {
+        foreach ($this->pendingAcks as $ack) {
+            $this->setLastId($ack['table'], $ack['maxId']);
+        }
+        $this->pendingAcks = [];
+        $this->directPayloads = [];
     }
 
     /** True when OpenSIPS has written ACC / missed_calls rows the importer has not consumed yet. */
@@ -301,10 +334,18 @@ final class OpensipsAccImporter
             }
             $pending[] = ['id' => $id, 'payload' => $payload];
         }
-        $queuedItems = $pending === [] ? [] : $this->queueImportedRows($pending, 'opensips_' . $table, $ins);
+        $queuedItems = [];
+        if ($this->directMode) {
+            $queuedItems = $pending;
+        } elseif ($pending !== []) {
+            $queuedItems = $this->queueImportedRows($pending, 'opensips_' . $table, $ins);
+        }
         $legPayloads = [];
         foreach ($queuedItems as $item) {
             $legPayloads[] = $item['payload'];
+            if ($this->directMode) {
+                $this->directPayloads[] = ['payload' => $item['payload'], 'source' => 'opensips_' . $table];
+            }
             $n++;
             if ($item['id'] > $maxId) {
                 $maxId = $item['id'];
@@ -330,7 +371,11 @@ final class OpensipsAccImporter
             $this->endAttemptPrefetch();
         }
         if ($maxId > $last) {
-            $this->setLastId($table, $maxId);
+            if ($this->directMode) {
+                $this->pendingAcks[] = ['table' => $table, 'maxId' => $maxId];
+            } else {
+                $this->setLastId($table, $maxId);
+            }
         }
         return $n;
     }
