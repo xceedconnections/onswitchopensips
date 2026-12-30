@@ -308,7 +308,8 @@ $cycle = static function (int $cycleNum) use ($pdo, $prepaid, $limit, $spool, $a
         $hasQueue = true;
     }
     $hasNewAcc = $accImporter !== null && $accImporter->hasNewAccountingRows();
-    $needChallenge = $accImporter !== null && ($now - $lastChallengeAt >= 1);
+    // 401 hold scan is cheap, but not on every 15ms idle poll.
+    $needChallenge = $accImporter !== null && ($now - $lastChallengeAt >= 2);
     // Idle fast-path: nothing new in ACC, queue, or spool — wait for the next INSERT.
     if (!$hasSpool && !$hasQueue && !$hasNewAcc && !$needChallenge) {
         return 0;

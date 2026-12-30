@@ -48,6 +48,10 @@ final class OpensipsAccImporter
     private array $directPayloads = [];
     /** @var list<array{table:string,maxId:int}> */
     private array $pendingAcks = [];
+    /** @var array<string,int> */
+    private array $lastIdCache = [];
+    private ?PDO $maxAccPdo = null;
+    private ?\PDOStatement $maxAccStmt = null;
 
     public function __construct(
         private PDO $portalDb,
@@ -118,15 +122,25 @@ final class OpensipsAccImporter
             return false;
         }
         $this->ensureStateTable();
-        foreach (['acc', 'missed_calls'] as $table) {
-            try {
-                $max = (int) $os->query('SELECT MAX(id) FROM `' . $table . '`')->fetchColumn();
-                if ($max > $this->lastId($table)) {
-                    return true;
-                }
-            } catch (\Throwable) {
+        try {
+            if ($this->maxAccStmt === null || $this->maxAccPdo !== $os) {
+                $this->maxAccPdo = $os;
+                $this->maxAccStmt = $os->prepare(
+                    'SELECT (SELECT COALESCE(MAX(id),0) FROM acc) AS acc_max,
+                            (SELECT COALESCE(MAX(id),0) FROM missed_calls) AS missed_max'
+                );
+            }
+            $this->maxAccStmt->execute();
+            $row = $this->maxAccStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+            $this->maxAccStmt->closeCursor();
+            if ((int) ($row['acc_max'] ?? 0) > $this->lastId('acc')) {
                 return true;
             }
+            if ((int) ($row['missed_max'] ?? 0) > $this->lastId('missed_calls')) {
+                return true;
+            }
+        } catch (\Throwable) {
+            return true;
         }
         return false;
     }
@@ -226,10 +240,15 @@ final class OpensipsAccImporter
 
     private function lastId(string $table): int
     {
+        if (isset($this->lastIdCache[$table])) {
+            return $this->lastIdCache[$table];
+        }
         $st = $this->portalDb->prepare('SELECT last_id FROM opensips_acc_import_state WHERE source_table = ?');
         $st->execute([$table]);
         $v = $st->fetchColumn();
-        return $v === false ? 0 : (int) $v;
+        $id = $v === false ? 0 : (int) $v;
+        $this->lastIdCache[$table] = $id;
+        return $id;
     }
 
     private function setLastId(string $table, int $id): void
@@ -239,6 +258,7 @@ final class OpensipsAccImporter
              ON DUPLICATE KEY UPDATE last_id = VALUES(last_id)'
         );
         $st->execute([$table, $id]);
+        $this->lastIdCache[$table] = $id;
     }
 
     private function importTable(PDO $os, string $table, int $limit): int

@@ -113,10 +113,22 @@ final class SipFirewallPolicyService
             if (!$f2b->available()) {
                 return;
             }
-            $f2b->ensureSip();
             $ips = (new SipPeerFirewallService())->listAllowedIps();
-            if ($ips !== []) {
+            sort($ips);
+            $sigFile = '/var/lib/onswitchopensips/sip-f2b-allow.sig';
+            $ensureStamp = '/var/lib/onswitchopensips/sip-f2b-ensure.stamp';
+            $sig = implode(',', $ips);
+            $prev = is_file($sigFile) ? trim((string) @file_get_contents($sigFile)) : '';
+            $ensureAge = is_file($ensureStamp) ? (time() - (int) @filemtime($ensureStamp)) : 9999;
+            if ($prev !== $sig || $ensureAge >= 600) {
+                $f2b->ensureSip();
+                @touch($ensureStamp);
+            }
+            if ($ips !== [] && $prev !== $sig) {
                 $f2b->unbanMany($ips, Fail2banService::JAIL_SIP);
+            }
+            if ($prev !== $sig) {
+                @file_put_contents($sigFile, $sig);
             }
         } catch (\Throwable $e) {
             error_log('[onswitchopensips] fail2ban allow sync: ' . $e->getMessage());
@@ -129,8 +141,6 @@ final class SipFirewallPolicyService
         $fw = new SipPeerFirewallService();
         if ($fw->available()) {
             $fw->purgeLegacy();
-            // Clear old DENY rules first so a re-activated IP can be allowed immediately.
-            $fw->syncDeny([]);
         }
         $keep = [];
         $deny = [];

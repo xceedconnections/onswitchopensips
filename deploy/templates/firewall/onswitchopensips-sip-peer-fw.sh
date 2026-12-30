@@ -135,6 +135,37 @@ clear_trunk_state() {
   rm -f "$(trunk_state_file "$1")" 2>/dev/null || true
 }
 
+norm_csv() {
+  local raw="${1:-}"
+  echo "$raw" | tr ', ' '\n' | sed '/^$/d' | sort -u | paste -sd, -
+}
+
+desired_ports() {
+  local extra="${1:-0}" ports=()
+  ports+=("$SIP_LISTEN")
+  ports+=("$SIP_TLS")
+  if [[ "$extra" != "0" && "$extra" != "$SIP_LISTEN" && "$extra" != "$SIP_TLS" ]]; then
+    ports+=("$extra")
+  fi
+  printf '%s\n' "${ports[@]}" | sort -n | uniq | paste -sd, -
+}
+
+user_state_unchanged() {
+  local user="$1" ips="$2" ports="$3"
+  read_state "$user" || return 1
+  [[ "$(norm_csv "${IPS:-${IP:-}}")" == "$(norm_csv "$ips")" ]] || return 1
+  [[ "$(norm_csv "${PORTS:-}")" == "$(norm_csv "$ports")" ]] || return 1
+  return 0
+}
+
+trunk_state_unchanged() {
+  local tid="$1" ips="$2" ports="$3"
+  read_trunk_state "$tid" || return 1
+  [[ "$(norm_csv "${IPS:-${IP:-}}")" == "$(norm_csv "$ips")" ]] || return 1
+  [[ "$(norm_csv "${PORTS:-}")" == "$(norm_csv "$ports")" ]] || return 1
+  return 0
+}
+
 # --- firewalld ---
 fw_remove_rule() {
   local ip="$1" port="$2" proto="$3"
@@ -239,6 +270,10 @@ fw_sync_trunk() {
 
 fw_ensure_mode() {
   local mode="$1"
+  if [[ "$(cat "$MODE_FILE" 2>/dev/null || true)" == "$mode" ]]; then
+    echo "OK firewalld mode=${mode} unchanged"
+    return
+  fi
   if [[ "$mode" == "open" ]]; then
     firewall-cmd --permanent --add-port="${SIP_LISTEN}/udp" >/dev/null 2>&1 || true
     firewall-cmd --permanent --add-port="${SIP_LISTEN}/tcp" >/dev/null 2>&1 || true
@@ -326,6 +361,10 @@ ufw_sync_trunk() {
 
 ufw_ensure_mode() {
   local mode="$1"
+  if [[ "$(cat "$MODE_FILE" 2>/dev/null || true)" == "$mode" ]]; then
+    echo "OK ufw mode=${mode} unchanged"
+    return
+  fi
   # Remove installer world-open comments and our managed world rules
   ufw_delete_comment "sip udp"
   ufw_delete_comment "sip tcp"
@@ -340,10 +379,16 @@ ufw_ensure_mode() {
 }
 
 cmd_sync() {
-  local user ip_list peer_port be
+  local user ip_list peer_port be ports ips_csv
   user="$(safe_user "${1:-}")"
   ip_list="$(safe_ips "${2:-}")"
   peer_port="$(safe_port "${3:-0}")"
+  ports="$(desired_ports "$peer_port")"
+  ips_csv="$(echo "$ip_list" | tr ' ' ',')"
+  if user_state_unchanged "$user" "$ips_csv" "$ports"; then
+    echo "OK sync user=${user} unchanged"
+    return
+  fi
   be="$(backend)"
   case "$be" in
     firewalld) fw_sync_user "$user" "$ip_list" "$peer_port" ;;
@@ -355,6 +400,10 @@ cmd_sync() {
 cmd_remove() {
   local user be
   user="$(safe_user "${1:-}")"
+  if [[ ! -f "$(state_file "$user")" ]]; then
+    echo "OK remove ${user} unchanged"
+    return
+  fi
   be="$(backend)"
   case "$be" in
     firewalld) fw_remove_user "$user"; firewall-cmd --reload >/dev/null 2>&1 || true; echo "OK firewalld removed ${user}" ;;
@@ -364,10 +413,16 @@ cmd_remove() {
 }
 
 cmd_sync_trunk() {
-  local tid ip_list sip_port be
+  local tid ip_list sip_port be ports ips_csv
   tid="$(safe_trunk "${1:-}")"
   ip_list="$(safe_ips "${2:-}")"
   sip_port="$(safe_port "${3:-5060}")"
+  ports="$(desired_ports "$sip_port")"
+  ips_csv="$(echo "$ip_list" | tr ' ' ',')"
+  if trunk_state_unchanged "$tid" "$ips_csv" "$ports"; then
+    echo "OK sync trunk=${tid} unchanged"
+    return
+  fi
   be="$(backend)"
   case "$be" in
     firewalld) fw_sync_trunk "$tid" "$ip_list" "$sip_port" ;;
@@ -379,6 +434,10 @@ cmd_sync_trunk() {
 cmd_remove_trunk() {
   local tid be
   tid="$(safe_trunk "${1:-}")"
+  if [[ ! -f "$(trunk_state_file "$tid")" ]]; then
+    echo "OK remove trunk ${tid} unchanged"
+    return
+  fi
   be="$(backend)"
   case "$be" in
     firewalld) fw_remove_trunk "$tid"; firewall-cmd --reload >/dev/null 2>&1 || true; echo "OK firewalld removed trunk ${tid}" ;;
@@ -423,8 +482,19 @@ ipt_flush_conntrack() {
   fi
 }
 
+DENY_FILE=/var/lib/onswitchopensips/sip-deny-disabled.ips
+
 cmd_sync_deny() {
-  local raw="${1:-}" be ip bin proto
+  local raw="${1:-}" be ip bin proto want
+  if [[ -z "$raw" || "$raw" == "-" ]]; then
+    want=""
+  else
+    want="$(norm_csv "$(safe_ips "$raw" | tr ' ' ',')")"
+  fi
+  if [[ -f "$DENY_FILE" && "$(cat "$DENY_FILE" 2>/dev/null || true)" == "$want" ]]; then
+    echo "OK deny-disabled unchanged"
+    return
+  fi
   be="$(backend)"
   ipt_clear_deny_disabled
   case "$be" in
@@ -450,11 +520,17 @@ cmd_sync_deny() {
       ipt_flush_conntrack "$ip"
     done
   fi
+  printf '%s' "$want" >"$DENY_FILE"
+  chmod 0640 "$DENY_FILE" 2>/dev/null || true
   echo "OK deny-disabled sip=${SIP_LISTEN} backend=${be}"
 }
 
 cmd_purge_legacy() {
-  local be
+  local be stamp=/var/lib/onswitchopensips/sip-legacy-purged
+  if [[ -f "$stamp" ]]; then
+    echo "OK legacy purge unchanged"
+    return
+  fi
   be="$(backend)"
   case "$be" in
     ufw)
@@ -469,6 +545,7 @@ cmd_purge_legacy() {
       echo "OK no firewall backend"
       ;;
   esac
+  touch "$stamp" 2>/dev/null || true
 }
 
 cmd_list() {
