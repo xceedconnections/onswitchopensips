@@ -9,7 +9,7 @@ PHP_BIN="${ONSWITCHOPENSIPS_PHP_BIN:-/usr/bin/php}"
 PHP_OPTS="-d opcache.enable_cli=1 -d opcache.validate_timestamps=1 -d memory_limit=128M"
 
 if [[ $# -lt 1 ]]; then
-  echo "usage: os-dial-ask INVITE|GATE|PROFILE|SIPLIM|CIDPICK|CLI|PING ..." >&2
+  echo "usage: os-dial-ask INVITE|GATE|PROFILE|SIPLIM|CIDPICK|CLI|STIR|PING ..." >&2
   exit 1
 fi
 CMD="$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')"
@@ -39,7 +39,7 @@ if [[ -S "$SOCK" ]]; then
       if [[ "$ERR_BODY" == DENY* || "$CMD" == "PING" ]]; then
         printf '%s\n' "$ERR_BODY"
         case "$CMD" in
-          GATE|PROFILE|CIDPICK|PING) exit 0 ;;
+          GATE|PROFILE|CIDPICK|STIR|PING) exit 0 ;;
           *) exit 1 ;;
         esac
       fi
@@ -55,6 +55,7 @@ case "$CMD" in
   SIPLIM) script="bin/dial-sip-limit-check.php" ;;
   CIDPICK) script="bin/dial-callerid-pick.php" ;;
   CLI) script="bin/cli-restrict-check.php" ;;
+  STIR) script="bin/dial-stir.php" ;;
   *) echo "ERR unknown"; exit 1 ;;
 esac
 path="$ROOT/$script"
@@ -64,6 +65,6 @@ OUT="$(ONSWITCHOPENSIPS_ENV_FILE="$ENV_FILE" $PHP_BIN $PHP_OPTS "$path" "$@" 2>/
 LINE="$(printf '%s\n' "$OUT" | awk 'NF{p=$0} END{print p}')"
 [[ -n "$LINE" ]] && printf '%s\n' "$LINE"
 case "$CMD" in
-  GATE|PROFILE|CIDPICK) exit 0 ;;
+  GATE|PROFILE|CIDPICK|STIR) exit 0 ;;
   *) exit "$RC" ;;
 esac

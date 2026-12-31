@@ -58,7 +58,7 @@ abstract class CrudController extends BaseController
     {
     }
 
-    /** Rebuild the dial snapshot after a watched settings table changes. Trunk groups are not watched. */
+    /** Rebuild the dial snapshot after a watched call-flow table changes, including trunk groups. */
     protected function rebuildDialCacheIfWatched(): void
     {
         if (DialSnapshotCache::watchesTable($this->repo()->table())) {

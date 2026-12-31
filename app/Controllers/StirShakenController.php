@@ -89,6 +89,7 @@ final class StirShakenController extends BaseController
             'name' => $data['name'],
             'status' => $data['status'],
         ]);
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('stir-cert');
         return $this->redirect($r, '/settings/stir-shaken/' . $result['id'] . '/edit', 'Certificate saved.');
     }
 
@@ -149,6 +150,7 @@ final class StirShakenController extends BaseController
                 'canWrite' => true,
             ], 422);
         }
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('stir-cert');
         $this->audit($r, 'update', 'stir_certificates', $id, [
             'name' => $cert['name'],
             'status' => $cert['status'],
@@ -182,6 +184,7 @@ final class StirShakenController extends BaseController
             );
         }
         $this->audit($r, 'delete', 'stir_certificates', $id, ['name' => $cert['name']], null);
+        \Onswitchopensips\Services\Dial\DialSnapshotCache::rebuildQuiet('stir-cert');
         return $this->redirect($r, '/settings/stir-shaken', 'Certificate deleted.');
     }
 

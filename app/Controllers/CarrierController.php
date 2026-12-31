@@ -112,6 +112,16 @@ final class CarrierController extends CrudController
             ['name' => 'cid_min_len', 'label' => 'Min CallerID length (digits)', 'type' => 'number', 'min' => 0, 'max' => 32, 'help' => 'After trunk CID rewrite (and From user if set). Leave blank to disable. Too short → 484.', 'section' => 'Dial & CLI'],
             ['name' => 'cid_max_len', 'label' => 'Max CallerID length (digits)', 'type' => 'number', 'min' => 0, 'max' => 32, 'help' => 'After trunk CID rewrite. Leave blank to disable. Too long → 484.', 'section' => 'Dial & CLI'],
             ['name' => 'qualify', 'label' => 'Probe gateway', 'type' => 'select', 'options' => SipPeerOptions::YES_NO, 'default' => 'yes', 'help' => 'OpenSIPS gateway ping=30s (OPTIONS). No = ping disabled.', 'section' => 'Limits'],
+            [
+                'name' => 'send_stir',
+                'label' => 'Send STIR/SHAKEN',
+                'type' => 'select',
+                'options' => ['0' => 'No — do not send PASSporT', '1' => 'Yes — sign with the SIP user certificate'],
+                'default' => '0',
+                'list' => true,
+                'help' => 'No = ignore the SIP user STIR certificate and send the call without an Identity / PASSporT header. Yes = sign only when that SIP user has a certificate and attestation. A missing passport never blocks the call on this switch.',
+                'section' => 'Dial & CLI',
+            ],
             ['name' => 'max_channels', 'label' => 'Channels', 'type' => 'int', 'min' => -1, 'max' => 1000000, 'required' => true, 'default' => '100', 'list' => true, 'help' => 'Max concurrent calls on this trunk (-1 = unlimited). When exceeded, OpenSIPS tries the next trunk in the group / plan.', 'section' => 'Limits'],
             ['name' => 'max_cps', 'label' => 'CPS (calls/sec)', 'type' => 'int', 'min' => -1, 'max' => 10000, 'required' => true, 'default' => '-1', 'list' => true, 'help' => 'Max new calls per second toward this trunk. -1 = unlimited. 0 is treated as 1. When exceeded, next route in the trunk group is tried.', 'section' => 'Limits'],
             ['name' => 'max_call_duration', 'label' => 'Max call duration (s)', 'type' => 'default_or_seconds', 'min' => 60, 'max' => 604800, 'default' => '0', 'list' => true, 'system_seconds' => (new \Onswitchopensips\Services\Settings\MaxCallDuration($this->db()))->systemDefault(), 'help' => 'Default uses system max call duration. Custom sets OpenSIPS max call duration on this gateway. SIP user / prepaid caps still apply.', 'section' => 'Limits'],
@@ -320,6 +330,9 @@ final class CarrierController extends CrudController
             if (array_key_exists('delayed_bye_count_buying', $row)) {
                 $row['delayed_bye_count_buying'] = ((int) $row['delayed_bye_count_buying'] === 1) ? 'Yes' : 'No';
             }
+            if (array_key_exists('send_stir', $row)) {
+                $row['send_stir'] = ((int) $row['send_stir'] === 1) ? 'Yes' : 'No';
+            }
         }
         unset($row);
         return $rows;
@@ -356,6 +369,7 @@ final class CarrierController extends CrudController
             } elseif ($existing === null) {
                 $data['codecs'] = SipCodecs::defaultStorage($this->db());
             }
+            $data['send_stir'] = ((string) ($data['send_stir'] ?? '0') === '1') ? 1 : 0;
             foreach (['add_prefix', 'from_user', 'from_domain', 'cid_add_prefix', 'cid_remove_prefix'] as $k) {
                 if (array_key_exists($k, $data) && ($data[$k] === null || $data[$k] === '')) {
                     $data[$k] = null;

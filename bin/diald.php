@@ -15,6 +15,7 @@ declare(strict_types=1);
  *   SIPLIM <user>
  *   CIDPICK <user> <dst>
  *   CLI <user> <cli_digits>
+ *   STIR <user> <dst> <trunk_id> [caller_id]
  *   PING
  *
  * Response:
@@ -29,6 +30,10 @@ $currentRoot = '/opt/onswitchopensips/current';
 $resolvedRoot = is_dir($currentRoot) ? realpath($currentRoot) : false;
 if (is_string($resolvedRoot) && is_file($resolvedRoot . '/app/bootstrap.php')) {
     $root = $resolvedRoot;
+}
+if (!is_file($root . '/app/bootstrap.php')) {
+    fwrite(STDERR, "diald release missing: {$root}\n");
+    exit(1);
 }
 require $root . '/app/bootstrap.php';
 
@@ -335,6 +340,24 @@ function diald_build_handler(): array
             return [$sipCid !== '' ? $sipCid : '', 1];
         }
 
+        if ($cmd === 'STIR') {
+            $user = preg_replace('/[^A-Za-z0-9_.\-]/', '', (string) ($parts[1] ?? '')) ?? '';
+            $dst = preg_replace('/\D+/', '', (string) ($parts[2] ?? '')) ?? '';
+            $tid = (int) preg_replace('/\D+/', '', (string) ($parts[3] ?? '0'));
+            $cli = preg_replace('/\D+/', '', (string) ($parts[4] ?? '')) ?? '';
+            try {
+                $stir = new \Onswitchopensips\Services\StirShaken\StirShakenCertificateService($state->pdo);
+                $res = $stir->identityForTrunk($tid, $user, $cli, $dst);
+            } catch (\Throwable) {
+                return ['OFF', 1];
+            }
+            if (empty($res['send']) || !is_string($res['identity'] ?? null) || $res['identity'] === '') {
+                return ['OFF', 1];
+            }
+            $identity = str_replace(["\r", "\n"], '', (string) $res['identity']);
+            return ['ON ' . $identity, 1];
+        }
+
         if ($cmd === 'CLI') {
             $user = preg_replace('/[^A-Za-z0-9_.\-]/', '', (string) ($parts[1] ?? '')) ?? '';
             $cli = preg_replace('/\D+/', '', (string) ($parts[2] ?? '')) ?? '';
@@ -407,7 +430,16 @@ if (function_exists('pcntl_async_signals')) {
 $workerMain = static function ($server) use (&$running): void {
     [$handle, $ensureDb] = diald_build_handler();
     $lastPing = time();
+    $rootCheckAt = 0;
     while ($running) {
+        if ((time() - $rootCheckAt) >= 15) {
+            $rootCheckAt = time();
+            $live = realpath('/opt/onswitchopensips/current');
+            if (!is_string($live) || !is_file($live . '/app/bootstrap.php') || $live !== $root) {
+                fwrite(STDERR, "diald release changed or missing; exiting for restart\n");
+                exit(1);
+            }
+        }
         $read = [$server];
         $write = null;
         $except = null;
@@ -480,9 +512,31 @@ if (!function_exists('pcntl_fork') || $workers <= 1) {
             }
         });
     }
+    $parentRootCheckAt = time();
     while ($running) {
+        if ((time() - $parentRootCheckAt) >= 15) {
+            $parentRootCheckAt = time();
+            $live = realpath('/opt/onswitchopensips/current');
+            if (!is_string($live) || !is_file($live . '/app/bootstrap.php') || $live !== $root) {
+                fwrite(STDERR, "diald release changed or missing; exiting for restart\n");
+                $running = false;
+                foreach ($pids as $p) {
+                    @posix_kill($p, SIGTERM);
+                }
+                break;
+            }
+        }
         $exited = pcntl_wait($status);
         if ($exited > 0 && $running) {
+            $live = realpath('/opt/onswitchopensips/current');
+            if (!is_string($live) || !is_file($live . '/app/bootstrap.php') || $live !== $root) {
+                fwrite(STDERR, "diald release changed or missing; exiting for restart\n");
+                $running = false;
+                foreach ($pids as $p) {
+                    @posix_kill($p, SIGTERM);
+                }
+                break;
+            }
             // restart one worker
             $pid = pcntl_fork();
             if ($pid === 0) {

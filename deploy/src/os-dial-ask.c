@@ -30,7 +30,7 @@
 #endif
 
 #define REQ_MAX 2048
-#define RESP_MAX 4096
+#define RESP_MAX 8192
 
 static void upper_cmd(char *s)
 {
@@ -49,6 +49,7 @@ static int soft_err_cmd(const char *cmd)
         || strcmp(cmd, "PROFILE") == 0
         || strcmp(cmd, "IPRESOLVE") == 0
         || strcmp(cmd, "CIDPICK") == 0
+        || strcmp(cmd, "STIR") == 0
         || strcmp(cmd, "PING") == 0;
 }
 
@@ -166,6 +167,8 @@ static int php_fallback(const char *cmd, int argc, char **argv)
         snprintf(script, sizeof(script), "%s/bin/dial-callerid-pick.php", root);
     } else if (strcmp(cmd, "CLI") == 0) {
         snprintf(script, sizeof(script), "%s/bin/cli-restrict-check.php", root);
+    } else if (strcmp(cmd, "STIR") == 0) {
+        snprintf(script, sizeof(script), "%s/bin/dial-stir.php", root);
     } else {
         fprintf(stderr, "ERR unknown\n");
         return 1;
@@ -206,7 +209,7 @@ int main(int argc, char **argv)
     int i;
 
     if (argc < 2) {
-        fprintf(stderr, "usage: os-dial-ask INVITE|GATE|PROFILE|IPRESOLVE|SIPLIM|CIDPICK|CLI|PING ...\n");
+        fprintf(stderr, "usage: os-dial-ask INVITE|GATE|PROFILE|IPRESOLVE|SIPLIM|CIDPICK|CLI|STIR|PING ...\n");
         return 1;
     }
 

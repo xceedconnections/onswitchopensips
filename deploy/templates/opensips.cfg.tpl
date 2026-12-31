@@ -469,7 +469,44 @@ route {
 	route(apply_trunk_dst_format);
 	route(store_delayed_bye);
 	route(acc_cli_gw);
+	route(apply_stir_identity);
 	route(relay);
+}
+
+# STIR/SHAKEN is per trunk. send_stir=0 strips Identity and still relays.
+# A missing passport never rejects the call on this switch.
+route[apply_stir_identity] {
+	remove_hf("Identity");
+	$var(stir_user) = $dlg_val(os_src);
+	if ($var(stir_user) == NULL || $(var(stir_user){s.len}) == 0) {
+		$var(stir_user) = $au;
+	}
+	$var(stir_dst) = $dlg_val(os_dst);
+	if ($var(stir_dst) == NULL || $(var(stir_dst){s.len}) < 3) {
+		$var(stir_dst) = $rU;
+	}
+	$var(stir_tid) = $dlg_val(tid);
+	if ($var(stir_tid) == NULL || $(var(stir_tid){s.len}) == 0) {
+		$var(stir_tid) = "0";
+	}
+	$var(stir_cli) = $dlg_val(os_cli);
+	if ($var(stir_cli) == NULL || $(var(stir_cli){s.len}) == 0) {
+		$var(stir_cli) = $fU;
+	}
+	$var(stir_out) = NULL;
+	if (!exec("/usr/local/sbin/os-dial-ask STIR $var(stir_user) $var(stir_dst) $var(stir_tid) $var(stir_cli)", , $var(stir_out))) {
+		return;
+	}
+	if ($var(stir_out) == NULL || $(var(stir_out){s.len}) < 8) {
+		return;
+	}
+	if (!($var(stir_out) =~ "^ON ")) {
+		return;
+	}
+	$var(stir_id) = $(var(stir_out){s.substr,3,8000});
+	if ($var(stir_id) != NULL && $(var(stir_id){s.len}) > 20) {
+		append_hf("Identity: $var(stir_id)\r\n");
+	}
 }
 
 # Persist Delayed Bye / MCD from trunk attrs onto the dialog (seconds; 0 = off)
@@ -1416,6 +1453,7 @@ failure_route[carrier_failover] {
 			route(apply_trunk_dst_format);
 			route(store_delayed_bye);
 			route(acc_cli_gw);
+			route(apply_stir_identity);
 			t_on_failure("carrier_failover");
 			route(relay);
 			exit;
@@ -1456,6 +1494,7 @@ failure_route[carrier_failover] {
 		route(apply_trunk_dst_format);
 		route(store_delayed_bye);
 		route(acc_cli_gw);
+		route(apply_stir_identity);
 		t_on_failure("carrier_failover");
 		t_relay();
 		exit;

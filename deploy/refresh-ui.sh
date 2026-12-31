@@ -147,6 +147,13 @@ if systemctl list-unit-files onswitchopensips-diald.service >/dev/null 2>&1; the
   if [[ "$diald_ok" != "1" ]]; then
     echo "WARN: diald did not answer PING after restart" >&2
   fi
+  live_rel="$(readlink -f "$OWN_OPT/current" 2>/dev/null || true)"
+  if [[ -n "$live_rel" && "$diald_cwd" != "$live_rel" ]]; then
+    echo "WARN: diald cwd ${diald_cwd:-missing} is not current ${live_rel}; restarting diald again" >&2
+    systemctl restart onswitchopensips-diald.service || true
+    diald_cwd="$(readlink -f "/proc/$(systemctl show -p MainPID --value onswitchopensips-diald.service)/cwd" 2>/dev/null || true)"
+    echo "diald cwd now ${diald_cwd:-unknown}"
+  fi
 fi
 
 # Detect PHP-FPM unit (8.3 preferred)
@@ -351,6 +358,31 @@ if [[ -f "$SRC/deploy/fix-invite-unauth-cdr.sh" && -f /etc/opensips/opensips.cfg
 fi
 if [[ -f "$SRC/deploy/fix-trunk-sip-compat.sh" && -f /etc/opensips/opensips.cfg ]]; then
   bash "$SRC/deploy/fix-trunk-sip-compat.sh" || echo "WARN: trunk SIP compatibility patch failed" >&2
+fi
+if [[ -f "$SRC/deploy/fix-stir-outbound.sh" && -f /etc/opensips/opensips.cfg ]]; then
+  bash "$SRC/deploy/fix-stir-outbound.sh" || echo "WARN: STIR outbound patch failed" >&2
+fi
+if [[ -f /etc/opensips/opensips.cfg ]] && ! grep -q 'route\[apply_stir_identity\]' /etc/opensips/opensips.cfg; then
+  echo "WARN: live OpenSIPS config is missing apply_stir_identity" >&2
+elif systemctl is-active --quiet opensips && grep -q 'route\[apply_stir_identity\]' /etc/opensips/opensips.cfg; then
+  cfg_mtime="$(stat -c %Y /etc/opensips/opensips.cfg 2>/dev/null || echo 0)"
+  started="$(systemctl show -p ActiveEnterTimestamp --value opensips 2>/dev/null || true)"
+  started_epoch="$(date -d "$started" +%s 2>/dev/null || echo 0)"
+  if [[ "$started_epoch" -ge "$cfg_mtime" && "$cfg_mtime" != "0" ]]; then
+    echo "OpenSIPS already running with the STIR route"
+  else
+    live_dlgs="$(opensips-cli -x mi dlg_list 2>/dev/null | grep -c '"callid"' || true)"
+    if [[ "${live_dlgs:-0}" == "0" ]]; then
+      systemctl restart opensips || echo "WARN: opensips restart failed" >&2
+      echo "OpenSIPS restarted to load STIR route (no live dialogs)"
+    else
+      echo "OpenSIPS STIR route is on disk; restart deferred while dialogs=${live_dlgs}"
+    fi
+  fi
+fi
+if [[ -f "$OWN_OPT/current/bin/dial_cache.php" ]]; then
+  runuser -u onswitchopensips -- env ONSWITCHOPENSIPS_ENV_FILE="${OWN_ETC}/onswitchopensips.env" \
+    php "$OWN_OPT/current/bin/dial_cache.php" --rebuild || echo "WARN: dial cache rebuild failed" >&2
 fi
 if systemctl is-active --quiet opensips; then
   echo "OpenSIPS: active"

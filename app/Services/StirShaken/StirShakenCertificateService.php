@@ -249,6 +249,48 @@ final class StirShakenCertificateService
      *
      * @param array<string,mixed> $account sip_accounts row
      */
+    /**
+     * Identity for one outbound trunk leg.
+     * Trunk send_stir=0 ignores the SIP user certificate and returns null.
+     * Missing cert or a signing error also returns null so the call can continue.
+     *
+     * @return array{send:bool,identity:?string}
+     */
+    public function identityForTrunk(int $trunkId, string $sipUser, string $origTn, string $destTn): array
+    {
+        $off = ['send' => false, 'identity' => null];
+        if ($trunkId <= 0 || $sipUser === '') {
+            return $off;
+        }
+        try {
+            $st = $this->db->prepare('SELECT send_stir FROM carrier_trunks WHERE id = ? LIMIT 1');
+            $st->execute([$trunkId]);
+            $send = $st->fetchColumn();
+            if ((int) $send !== 1) {
+                return $off;
+            }
+            $sip = $this->db->prepare(
+                'SELECT stir_certificate_id, stir_attestation, caller_id FROM sip_accounts WHERE username = ? LIMIT 1'
+            );
+            $sip->execute([$sipUser]);
+            $account = $sip->fetch(\PDO::FETCH_ASSOC);
+            if (!is_array($account)) {
+                return $off;
+            }
+            if ($origTn === '') {
+                $origTn = (string) ($account['caller_id'] ?? '');
+            }
+            $identity = $this->identityForOutbound($account, $origTn, $destTn);
+            if ($identity === null || $identity === '') {
+                return $off;
+            }
+            return ['send' => true, 'identity' => $identity];
+        } catch (\Throwable $e) {
+            error_log('[onswitchopensips] stir trunk: ' . $e->getMessage());
+            return $off;
+        }
+    }
+
     public function identityForOutbound(array $account, string $origTn, string $destTn): ?string
     {
         $attest = strtoupper(trim((string) ($account['stir_attestation'] ?? '')));

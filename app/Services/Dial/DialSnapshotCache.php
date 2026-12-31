@@ -15,7 +15,8 @@ use PDO;
  * Calls read this until a plan, prefix, tariff, rate, SIP user, trunk, provider,
  * CAP, DNC, CLI, or other call-flow setting changes. A change builds a new
  * generation and publishes it, so the previous snapshot is replaced.
- * Trunk-group membership is not stored here and does not trigger a rebuild.
+ * Trunk-group, trunk, rate, prefix, and SIP-user changes rebuild this snapshot
+ * before the save returns, so the next call uses the new values.
  */
 final class DialSnapshotCache
 {
@@ -34,6 +35,8 @@ final class DialSnapshotCache
         'prefixes',
         'customer_rate_overrides',
         'routing_rules',
+        'routing_plans',
+        'stir_certificates',
         'destination_policies',
         'callerid_groups',
         'ip_endpoints',
@@ -59,10 +62,8 @@ final class DialSnapshotCache
 
     public static function generation(): int
     {
-        $now = time();
-        if (self::$genLocal !== null && self::$genLocalAt === $now) {
-            return self::$genLocal;
-        }
+        // Read Redis every time. A one-second local cache left diald on the
+        // previous generation after a portal save rebuilt the snapshot.
         $r = self::redis();
         $gen = 0;
         if ($r !== null) {
@@ -73,7 +74,7 @@ final class DialSnapshotCache
             }
         }
         self::$genLocal = max(0, $gen);
-        self::$genLocalAt = $now;
+        self::$genLocalAt = time();
         return self::$genLocal;
     }
 
@@ -105,7 +106,14 @@ final class DialSnapshotCache
     public static function rebuildQuiet(string $reason): void
     {
         try {
-            self::rebuild(App::db(), $reason);
+            $res = self::rebuild(App::db(), $reason);
+            if (empty($res['ok'])) {
+                usleep(250000);
+                $res = self::rebuild(App::db(), $reason);
+            }
+            if (empty($res['ok'])) {
+                error_log('[onswitchopensips] dial cache rebuild (' . $reason . '): ' . (string) ($res['detail'] ?? 'failed'));
+            }
         } catch (\Throwable $e) {
             error_log('[onswitchopensips] dial cache rebuild (' . $reason . '): ' . $e->getMessage());
         }
@@ -179,8 +187,10 @@ final class DialSnapshotCache
                 $dirty = (string) $r->get(self::PREFIX . 'dirty');
             } while ($dirty === '1' && $passes < 3);
 
-            if ($oldGen > 0 && $oldGen !== $newGen) {
-                self::dropGeneration($r, $oldGen);
+            // Keep the previous generation. diald may still be reading it for a
+            // call that started while this rebuild was publishing the new one.
+            if ($oldGen > 1 && $oldGen < $newGen - 1) {
+                self::dropGeneration($r, $oldGen - 1);
             }
             if ($passes > 1) {
                 for ($g = $oldGen + 1; $g < $newGen; $g++) {
@@ -585,11 +595,12 @@ final class DialSnapshotCache
         $sipSql = "SELECT s.id, s.customer_id, s.username, s.routing_plan_id, s.dnc_group_id, s.caller_id_mode, s.caller_id,
                           s.media_policy, s.dtmf_pass, s.cid_min_len, s.cid_max_len, s.dst_format, s.dst_prefix_map,
                           s.callerid_group_id, s.max_channels, s.max_cps, s.rate_cap, s.rate_cap_type, s.status,
+                          s.stir_certificate_id, s.stir_attestation,
                           c.status AS customer_status, c.billing_mode, c.credit_limit, c.reserve_balance
                    FROM sip_accounts s
                    LEFT JOIN customers c ON c.id = s.customer_id";
         try {
-            $pdo->query('SELECT s.rate_cap_type, c.reserve_balance FROM sip_accounts s LEFT JOIN customers c ON c.id = s.customer_id LIMIT 0');
+            $pdo->query('SELECT s.rate_cap_type, s.stir_certificate_id, c.reserve_balance FROM sip_accounts s LEFT JOIN customers c ON c.id = s.customer_id LIMIT 0');
         } catch (\Throwable) {
             $sipSql = "SELECT s.id, s.customer_id, s.username, s.routing_plan_id, s.dnc_group_id, s.caller_id_mode, s.caller_id,
                               s.media_policy, s.dtmf_pass, s.cid_min_len, s.cid_max_len, s.dst_format, s.dst_prefix_map,
