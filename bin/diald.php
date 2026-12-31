@@ -427,7 +427,7 @@ if (function_exists('pcntl_async_signals')) {
     pcntl_async_signals(true);
 }
 
-$workerMain = static function ($server) use (&$running): void {
+$workerMain = static function ($server) use (&$running, $root): void {
     [$handle, $ensureDb] = diald_build_handler();
     $lastPing = time();
     $rootCheckAt = 0;

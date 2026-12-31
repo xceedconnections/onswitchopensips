@@ -122,9 +122,18 @@ fi
 # diald is a long-lived PHP process. After current switches it must reload or
 # later Disk Clean can delete the release directory it still has open.
 # Restarting diald does not restart OpenSIPS or rtpengine, so live calls stay up.
-if [[ -x "$SRC/deploy/bin/install-os-dial-ask" ]]; then
+if [[ -f "$SRC/deploy/bin/install-os-dial-ask" ]]; then
   bash "$SRC/deploy/bin/install-os-dial-ask" || echo "WARN: os-dial-ask install failed" >&2
 fi
+# A root-owned lock file blocks portal saves from publishing a new dial cache.
+if [[ -e /tmp/onswitchopensips-dial-cache.lock ]]; then
+  chown onswitchopensips:onswitchopensips /tmp/onswitchopensips-dial-cache.lock 2>/dev/null || true
+  chmod 0666 /tmp/onswitchopensips-dial-cache.lock 2>/dev/null || true
+fi
+install -d -m 0775 -o onswitchopensips -g onswitchopensips /var/lib/onswitchopensips
+touch /var/lib/onswitchopensips/dial-cache.lock
+chown onswitchopensips:onswitchopensips /var/lib/onswitchopensips/dial-cache.lock
+chmod 0666 /var/lib/onswitchopensips/dial-cache.lock
 if systemctl list-unit-files onswitchopensips-diald.service >/dev/null 2>&1; then
   if [[ -f "$SRC/deploy/templates/systemd/onswitchopensips-diald.service" ]]; then
     sed -e "s#@@OWN_OPT@@#${OWN_OPT}#g" -e "s#@@OWN_ETC@@#${OWN_ETC}#g" \

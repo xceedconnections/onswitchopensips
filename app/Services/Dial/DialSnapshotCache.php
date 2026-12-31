@@ -773,11 +773,19 @@ final class DialSnapshotCache
     /** @return resource|null */
     private static function lock()
     {
-        $path = sys_get_temp_dir() . '/onswitchopensips-dial-cache.lock';
+        $path = '/var/lib/onswitchopensips/dial-cache.lock';
+        if (!is_dir('/var/lib/onswitchopensips') || !is_writable('/var/lib/onswitchopensips')) {
+            $path = sys_get_temp_dir() . '/onswitchopensips-dial-cache.lock';
+        }
         $fh = @fopen($path, 'c');
+        if ($fh === false) {
+            $path = sys_get_temp_dir() . '/onswitchopensips-dial-cache.lock';
+            $fh = @fopen($path, 'c');
+        }
         if ($fh === false) {
             return null;
         }
+        @chmod($path, 0666);
         $deadline = time() + 120;
         while (!flock($fh, LOCK_EX | LOCK_NB)) {
             if (time() >= $deadline) {
