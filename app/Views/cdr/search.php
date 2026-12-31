@@ -8,7 +8,9 @@ $staff = !empty($showCost);
 $sort = is_string($query['sort'] ?? null) ? (string) $query['sort'] : 'setup_at';
 $dir = strtolower((string) ($query['dir'] ?? 'desc')) === 'asc' ? 'asc' : 'desc';
 $selectedDispositions = [];
-if (!empty($f['dispositions']) && is_array($f['dispositions'])) {
+if (!empty($f['disposition_all'])) {
+    $selectedDispositions[] = 'ALL';
+} elseif (!empty($f['dispositions']) && is_array($f['dispositions'])) {
     foreach ($f['dispositions'] as $d) {
         if (is_string($d) || is_int($d)) {
             $selectedDispositions[] = (string) $d;
@@ -22,17 +24,19 @@ if (!empty($f['dispositions']) && is_array($f['dispositions'])) {
         }
     }
 }
-// First visit: every disposition is selected so Call history / Latest CDR show all calls.
-if ($selectedDispositions === [] && (string) ($query['disp'] ?? '') !== '1') {
-    foreach ($dispositions as $dVal => $dLabel) {
-        $optVal = is_int($dVal) ? (string) $dLabel : (string) $dVal;
-        if ($optVal !== '') {
-            $selectedDispositions[] = $optVal;
-        }
-    }
+// First visit: answered calls only. ALL in the dropdown shows every disposition.
+if ($selectedDispositions === []) {
+    $selectedDispositions[] = 'ANSWERED';
 }
 $exportBase = [];
+if (!empty($f['disposition_all'])) {
+    $exportBase['disposition'] = ['ALL'];
+    $exportBase['disp'] = '1';
+}
 foreach ($f as $ek => $ev) {
+    if ($ek === 'disposition_all') {
+        continue;
+    }
     if ($ek === 'dispositions' && is_array($ev)) {
         $exportBase['disposition'] = $ev;
         continue;
@@ -147,7 +151,8 @@ if ($laterCdr && $periodLabel === '') {
     <div class="os-cdr-disp-row">
         <label class="form-label small mb-1" for="disposition">Disposition</label>
         <select class="form-select form-select-sm os-cdr-disp-select" id="disposition" name="disposition[]" multiple size="6"
-                title="Ctrl/Cmd+click or Shift+click to select multiple">
+                title="ALL shows every call. Ctrl/Cmd+click or Shift+click to select multiple dispositions">
+            <option value="ALL"<?= in_array('ALL', $selectedDispositions, true) ? ' selected' : '' ?>>ALL</option>
             <?php foreach ($dispositions as $dVal => $dLabel):
                 $optVal = is_int($dVal) ? (string) $dLabel : (string) $dVal;
                 $optLabel = is_int($dVal) ? (string) $dLabel : (string) $dLabel;
@@ -194,7 +199,10 @@ if ($laterCdr && $periodLabel === '') {
             $deleteFilterSnapshot[$fk] = (string) $fv;
         }
     }
-    if ($selectedDispositions !== []) {
+    if (in_array('ALL', $selectedDispositions, true)) {
+        $deleteFilterSnapshot['disposition'] = ['ALL'];
+        $deleteFilterSnapshot['disp'] = '1';
+    } elseif ($selectedDispositions !== []) {
         $deleteFilterSnapshot['disposition'] = $selectedDispositions;
     } else {
         $deleteFilterSnapshot['disp'] = '1';
@@ -353,6 +361,25 @@ if ($laterCdr && $periodLabel === '') {
 <?php endif; ?>
 </div>
 </div>
+<script>
+(function () {
+    var sel = document.getElementById('disposition');
+    if (!sel) return;
+    var prevAll = sel.querySelector('option[value="ALL"]') && sel.querySelector('option[value="ALL"]').selected;
+    sel.addEventListener('change', function () {
+        var opts = Array.prototype.slice.call(sel.options);
+        var all = opts.find(function (o) { return o.value === 'ALL'; });
+        if (!all) return;
+        var others = opts.filter(function (o) { return o.selected && o.value !== 'ALL'; });
+        if (all.selected && !prevAll) {
+            others.forEach(function (o) { o.selected = false; });
+        } else if (all.selected && others.length) {
+            all.selected = false;
+        }
+        prevAll = all.selected;
+    });
+})();
+</script>
 <?php if ($pageNum === 1): ?>
 <script>
 (function () {

@@ -38,12 +38,19 @@ final class CdrController extends BaseController
                 $f[$k] = $v;
             }
         }
-        $dispositions = $this->parseDispositions($r, $postFirst);
-        // First visit shows every call. disp=1 means the filter form was submitted with none selected (also show all).
-        if ($dispositions !== []) {
+        $parsed = $this->parseDispositions($r, $postFirst);
+        $wantAll = in_array('ALL', $parsed, true);
+        $dispositions = array_values(array_filter($parsed, static fn (string $d): bool => $d !== 'ALL'));
+        // First visit shows answered calls. ALL, or a submitted filter with nothing selected, shows every call.
+        if ($wantAll || ($this->dispositionShowAll($r, $postFirst) && $dispositions === [])) {
+            $f['disposition_all'] = true;
+        } elseif ($dispositions !== []) {
             $f['dispositions'] = $dispositions;
             // Keep legacy single key for older export/UI links (comma-joined).
             $f['disposition'] = implode(',', $dispositions);
+        } else {
+            $f['dispositions'] = ['ANSWERED'];
+            $f['disposition'] = 'ANSWERED';
         }
         if ($requireDates && empty($f['from'])) {
             [$from, $to] = $this->dateRange($r, 1);
@@ -68,6 +75,10 @@ final class CdrController extends BaseController
         $out = [];
         $add = static function (string $v) use (&$out): void {
             $v = trim($v);
+            if (strcasecmp($v, 'ALL') === 0) {
+                $out['ALL'] = 'ALL';
+                return;
+            }
             if ($v === '' || !isset(CdrSearchService::DISPOSITION_FILTERS[$v])) {
                 return;
             }
@@ -99,7 +110,10 @@ final class CdrController extends BaseController
     /** @param array<string,mixed> $query @param array<string,mixed> $f @return array<string,mixed> */
     private function withDispositionQuery(array $query, array $f, Request $r): array
     {
-        if (!empty($f['dispositions']) && is_array($f['dispositions'])) {
+        if (!empty($f['disposition_all'])) {
+            $query['disposition'] = ['ALL'];
+            $query['disp'] = '1';
+        } elseif (!empty($f['dispositions']) && is_array($f['dispositions'])) {
             $query['disposition'] = array_values($f['dispositions']);
             unset($query['disp']);
         } elseif ($this->dispositionShowAll($r, false)) {
