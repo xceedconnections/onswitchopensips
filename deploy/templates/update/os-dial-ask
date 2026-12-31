@@ -33,11 +33,16 @@ if [[ -S "$SOCK" ]]; then
       exit 0
     fi
     if [[ "$OUT" == ERR\ * ]]; then
-      printf '%s\n' "${OUT#ERR }"
-      case "$CMD" in
-        GATE|PROFILE|CIDPICK|PING) exit 0 ;;
-        *) exit 1 ;;
-      esac
+      ERR_BODY="${OUT#ERR }"
+      # Keep real DENY replies. Any other daemon error falls through to PHP CLI
+      # on the current release so a stale diald cannot skip prefix stripping.
+      if [[ "$ERR_BODY" == DENY* || "$CMD" == "PING" ]]; then
+        printf '%s\n' "$ERR_BODY"
+        case "$CMD" in
+          GATE|PROFILE|CIDPICK|PING) exit 0 ;;
+          *) exit 1 ;;
+        esac
+      fi
     fi
   fi
 fi

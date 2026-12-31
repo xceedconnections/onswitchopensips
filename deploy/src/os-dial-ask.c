@@ -236,9 +236,15 @@ int main(int argc, char **argv)
             return 0;
         }
         if (strncmp(resp, "ERR ", 4) == 0) {
-            fputs(resp + 4, stdout);
-            fputc('\n', stdout);
-            return soft_err_cmd(cmd) ? 0 : 1;
+            /* Real dial denies stay denies. A broken daemon (missing class,
+             * stale release) must not be treated as a successful prepare —
+             * OpenSIPS exec can ignore the exit code and route the raw digits. */
+            if (strncmp(resp + 4, "DENY", 4) == 0 || strcmp(cmd, "PING") == 0) {
+                fputs(resp + 4, stdout);
+                fputc('\n', stdout);
+                return soft_err_cmd(cmd) ? 0 : 1;
+            }
+            return php_fallback(cmd, argc - 2, argv + 2);
         }
         /* unexpected — treat as soft payload */
         fputs(resp, stdout);

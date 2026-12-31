@@ -19,8 +19,11 @@ RuntimeDirectory=onswitchopensips
 RuntimeDirectoryMode=0775
 ExecStart=/usr/bin/php -d opcache.enable_cli=1 -d memory_limit=256M @@OWN_OPT@@/current/bin/diald.php
 Restart=always
-RestartSec=2
-TimeoutStopSec=15
+RestartSec=1
+# Finish the in-flight dial helper reply, then exit. OpenSIPS keeps the SIP
+# dialog and rtpengine keeps media, so a diald restart does not drop calls.
+KillMode=mixed
+TimeoutStopSec=8
 KillSignal=SIGTERM
 StandardOutput=append:@@OWN_LOG@@/diald.log
 StandardError=append:@@OWN_LOG@@/diald.log

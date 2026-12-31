@@ -162,8 +162,28 @@ clean_apt() {
   rm -f /var/cache/apt/archives/*.deb /var/cache/apt/archives/partial/* 2>/dev/null || true
 }
 
+diald_release_dir() {
+  local pid cwd
+  pid="$(systemctl show -p MainPID --value onswitchopensips-diald.service 2>/dev/null || true)"
+  [[ -n "$pid" && "$pid" != "0" ]] || return 0
+  cwd="$(readlink -f "/proc/$pid/cwd" 2>/dev/null || true)"
+  printf '%s' "$cwd"
+}
+
+restart_diald_if_stale() {
+  local current="" cwd
+  current="$(readlink -f "$CURRENT_LINK" 2>/dev/null || true)"
+  cwd="$(diald_release_dir)"
+  [[ -n "$current" && -n "$cwd" ]] || return 0
+  if [[ "$cwd" != "$current" ]]; then
+    systemctl restart onswitchopensips-diald.service >/dev/null 2>&1 || true
+  fi
+}
+
 clean_releases() {
   [[ -d "$RELEASES_DIR" ]] || return 0
+  # diald must leave an old release before that directory is deleted.
+  restart_diald_if_stale
   local current=""
   current="$(readlink -f "$CURRENT_LINK" 2>/dev/null || true)"
   # Newest first by directory mtime

@@ -119,6 +119,36 @@ if systemctl list-unit-files onswitchopensips-worker.service >/dev/null 2>&1; th
   echo "Worker restarted on $REL"
 fi
 
+# diald is a long-lived PHP process. After current switches it must reload or
+# later Disk Clean can delete the release directory it still has open.
+# Restarting diald does not restart OpenSIPS or rtpengine, so live calls stay up.
+if [[ -x "$SRC/deploy/bin/install-os-dial-ask" ]]; then
+  bash "$SRC/deploy/bin/install-os-dial-ask" || echo "WARN: os-dial-ask install failed" >&2
+fi
+if systemctl list-unit-files onswitchopensips-diald.service >/dev/null 2>&1; then
+  if [[ -f "$SRC/deploy/templates/systemd/onswitchopensips-diald.service" ]]; then
+    sed -e "s#@@OWN_OPT@@#${OWN_OPT}#g" -e "s#@@OWN_ETC@@#${OWN_ETC}#g" \
+      -e "s#@@OWN_VAR@@#${OWN_VAR}#g" -e "s#@@OWN_LOG@@#/var/log/onswitchopensips#g" \
+      "$SRC/deploy/templates/systemd/onswitchopensips-diald.service" \
+      > /etc/systemd/system/onswitchopensips-diald.service
+    systemctl daemon-reload || true
+  fi
+  systemctl restart onswitchopensips-diald.service 2>/dev/null || systemctl start onswitchopensips-diald.service 2>/dev/null || true
+  diald_ok=0
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    if /usr/local/sbin/os-dial-ask PING 2>/dev/null | grep -q PONG; then
+      diald_ok=1
+      break
+    fi
+    sleep 0.3
+  done
+  diald_cwd="$(readlink -f "/proc/$(systemctl show -p MainPID --value onswitchopensips-diald.service)/cwd" 2>/dev/null || true)"
+  echo "diald restarted on ${diald_cwd:-unknown} ping=${diald_ok}"
+  if [[ "$diald_ok" != "1" ]]; then
+    echo "WARN: diald did not answer PING after restart" >&2
+  fi
+fi
+
 # Detect PHP-FPM unit (8.3 preferred)
 php_fpm_unit() {
   for s in php8.3-fpm php8.2-fpm php8.1-fpm php-fpm; do

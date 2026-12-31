@@ -23,6 +23,13 @@ declare(strict_types=1);
  */
 
 $root = dirname(__DIR__);
+// Always boot the live release. A process started before a portal deploy would
+// otherwise keep autoloading a release directory that Disk Clean later deletes.
+$currentRoot = '/opt/onswitchopensips/current';
+$resolvedRoot = is_dir($currentRoot) ? realpath($currentRoot) : false;
+if (is_string($resolvedRoot) && is_file($resolvedRoot . '/app/bootstrap.php')) {
+    $root = $resolvedRoot;
+}
 require $root . '/app/bootstrap.php';
 
 use Onswitchopensips\App;
@@ -61,7 +68,7 @@ if ($server === false) {
     exit(1);
 }
 @chmod($sock, 0666);
-fwrite(STDERR, "diald listening on {$sock} workers={$workers}\n");
+fwrite(STDERR, "diald listening on {$sock} workers={$workers} root={$root}\n");
 
 function diald_pdo_alive(\PDO $pdo): bool
 {
