@@ -111,10 +111,10 @@ final class CdrController extends BaseController
     private function withDispositionQuery(array $query, array $f, Request $r): array
     {
         if (!empty($f['disposition_all'])) {
-            $query['disposition'] = ['ALL'];
+            $query['disposition'] = 'ALL';
             $query['disp'] = '1';
         } elseif (!empty($f['dispositions']) && is_array($f['dispositions'])) {
-            $query['disposition'] = array_values($f['dispositions']);
+            $query['disposition'] = implode(',', array_values($f['dispositions']));
             unset($query['disp']);
         } elseif ($this->dispositionShowAll($r, false)) {
             $query['disp'] = '1';
